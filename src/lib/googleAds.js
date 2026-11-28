@@ -1,0 +1,68 @@
+const tag = 'AW-18601213116';
+const signup = tag + '/RwATCJ75r8EdELz536VF';
+export const ADS_CHOICE = 'bizctrl.google-ads-consent.v1';
+export const adsAvailable = import.meta.env.PROD && window.location.hostname === 'mybizctrl.site';
+let active = false;
+let configured = false;
+
+function command() {
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push(arguments);
+}
+
+export function syncGoogleAds() {
+  if (!adsAvailable) return false;
+  const location = window.location;
+  const query = new URLSearchParams(location.search);
+  const landing = location.pathname === '/' && [...query.keys()].every(key =>
+    ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].includes(key));
+  const owner = location.pathname === '/erp-register' && query.get('owner') === '1' &&
+    [...query.keys()].every(key => ['owner', 'plan', 'returnTo'].includes(key));
+  let allowed = false;
+  try {
+    allowed = (landing || owner) && ['', '#pricing', '#features'].includes(location.hash) &&
+      localStorage.getItem(ADS_CHOICE) === 'granted' &&
+      localStorage.getItem('bizctrl.marketing-consent.v1') === 'granted' &&
+      !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
+  } catch { /* Storage is unavailable. */ }
+  if (active !== allowed) {
+    active = allowed;
+    command('consent', 'update', { ad_storage: allowed ? 'granted' : 'denied',
+      ad_user_data: allowed ? 'granted' : 'denied', ad_personalization: 'denied' });
+  }
+  if (!allowed) return false;
+  if (!configured) {
+    if (!document.getElementById('bizctrl-google-analytics')) {
+      command('js', new Date());
+      const script = document.createElement('script');
+      script.id = 'bizctrl-google-ads';
+      script.async = true;
+      script.referrerPolicy = 'origin';
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + tag;
+      document.head.appendChild(script);
+    }
+    const page = new URL(location.pathname, location.origin);
+    if (landing) {
+      for (const key of ['gclid', 'gbraid', 'wbraid']) {
+        const value = query.get(key);
+        if (value && /^[A-Za-z0-9_-]{1,512}$/.test(value)) page.searchParams.set(key, value);
+      }
+    }
+    command('config', tag, { send_page_view: false, allow_ad_personalization_signals: false,
+      allow_enhanced_conversions: false, page_location: page.href, page_referrer: '' });
+    configured = true;
+  }
+  return true;
+}
+
+export function trackOwnerSignup(user) {
+  try {
+    if (!user?.id || !user.identities?.length || !syncGoogleAds()) return;
+    const key = 'bizctrl.ads.owner-signup.' + user.id;
+    if (localStorage.getItem(key)) return;
+    const transaction = crypto.randomUUID();
+    localStorage.setItem(key, transaction);
+    command('event', 'conversion', { send_to: signup, transaction_id: transaction,
+      page_location: window.location.origin + '/erp-register', page_referrer: '' });
+  } catch { /* Optional measurement must never interrupt registration. */ }
+}

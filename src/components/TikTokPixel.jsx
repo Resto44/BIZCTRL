@@ -1,3 +1,4 @@
+import { ADS_CHOICE, adsAvailable, syncGoogleAds } from '@/lib/googleAds';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createTikTokPixel, TIKTOK_MARKETING_CONSENT_KEY } from '@/lib/tiktokPixel';
@@ -36,11 +37,12 @@ export default function TikTokPixel() {
   useEffect(() => {
     const refresh = () => {
       pixel.update(pathname);
+      syncGoogleAds();
       setChoice(savedChoice());
       setShowChoices(false);
     };
     const sync = event => {
-      if (event.key === TIKTOK_MARKETING_CONSENT_KEY || event.key === null) refresh();
+      if (event.key === TIKTOK_MARKETING_CONSENT_KEY || event.key === ADS_CHOICE || event.key === null) refresh();
     };
     const openPreferences = () => setShowChoices(true);
     refresh();
@@ -55,11 +57,12 @@ export default function TikTokPixel() {
   }, [pathname, search, hash]);
 
   // No marketing banners or scripts without a real Pixel ID and production origin.
-  if (!pixel.enabled || privacyOptOut()) return null;
+  if ((!pixel.enabled && !adsAvailable) || privacyOptOut()) return null;
   if (!showChoices && (pathname !== '/' || choice !== null)) return null;
 
   function choose(value) {
     try {
+      window.localStorage.setItem(ADS_CHOICE, value);
       window.localStorage.setItem(TIKTOK_MARKETING_CONSENT_KEY, value);
     } catch {
       // If the browser blocks persistence, do not turn tracking on.
@@ -81,8 +84,8 @@ export default function TikTokPixel() {
     >
       <p className="font-semibold">Marketing measurement choices</p>
       <p className="mt-1 text-slate-700">
-        If you allow it, BizCTRL uses TikTok Pixel on this public page to measure advertising visits.
-        We do not share restaurant data or payment details with TikTok. Tracking is off unless you agree.
+        If you allow it, BizCTRL uses TikTok Pixel and Google Ads to measure advertising visits and new owner registrations.
+        We do not share restaurant data or payment details with these services. Tracking is off unless you agree.
         You can change your choice any time.
         {' '}<a className="underline" href="/privacy">Privacy policy</a>
       </p>
@@ -98,7 +101,7 @@ export default function TikTokPixel() {
 
 /** An ordinary footer control; never a floating status badge. */
 export function MarketingPrivacyButton() {
-  if (!pixel.enabled || privacyOptOut()) return null;
+  if ((!pixel.enabled && !adsAvailable) || privacyOptOut()) return null;
   return (
     <button type="button" aria-label="Change marketing tracking preferences" className="w-fit text-start hover:text-white"
       onClick={() => window.dispatchEvent(new Event('bizctrl:open-marketing-preferences'))}>
