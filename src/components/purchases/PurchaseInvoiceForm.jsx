@@ -37,7 +37,7 @@ import {
   Plus, Trash2, Package, Truck, AlertCircle, CheckCircle2,
   Paperclip, ScanLine, ChevronDown, ChevronUp,
   FileText, Save, X, PencilLine, Minus, UserRound,
-  Store, WalletCards, ClipboardCheck
+  WalletCards, ClipboardCheck
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -70,6 +70,47 @@ const emptyItem = () => ({
   tax: 0,
   line_total: 0,
 });
+
+function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onAdd, saving }) {
+  const { products = [], isLoading, isError, refetch } = usePurchaseProductsByCategory('', supplierId, '');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(new Set());
+  const label = (en, ar, fa) => ({ ar, fa }[lang] || en);
+  const added = new Set(items.filter(line => !multiSupplierMode || String(line.supplier_id) === supplierId)
+    .map(line => String(line.product_id)));
+  const visible = searchPurchaseProducts(products, search);
+  const pending = products.filter(product => selected.has(product.id) && !added.has(String(product.id)));
+  function toggle(id) {
+    setSelected(previous => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  return <Card className="space-y-2 p-3">
+    <strong>{label('Supplier products', 'منتجات المورد', 'محصولات سپلایر')}</strong>
+    <Input type="search" aria-label={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} placeholder={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} value={search} onChange={event => setSearch(event.target.value)} />
+    {isError ? <Button type="button" variant="outline" onClick={() => refetch()}>{label('Retry loading products', 'إعادة تحميل المنتجات', 'بارگیری دوباره محصولات')}</Button>
+      : isLoading ? <p role="status">{label('Loading products…', 'جارٍ تحميل المنتجات…', 'در حال بارگیری محصولات…')}</p>
+      : !visible.length ? <p role="status">{label('No matching products', 'لا توجد منتجات مطابقة', 'محصولی یافت نشد')}</p>
+      : <div className="max-h-64 overflow-y-auto divide-y">
+        {visible.map(product => {
+          const alreadyAdded = added.has(String(product.id));
+          return <label key={product.id} className="flex min-h-11 items-center gap-3 px-1 py-2">
+            <input type="checkbox" className="h-5 w-5 accent-blue-600" checked={alreadyAdded || selected.has(product.id)}
+              disabled={saving || alreadyAdded} onChange={() => toggle(product.id)} />
+            <span className="min-w-0"><strong>{product['name_' + lang] || product.name}</strong>
+              <small className="block text-slate-600">{[product.sku || product.barcode, product.unit].filter(Boolean).join(' · ')}</small></span>
+          </label>;
+        })}
+      </div>}
+    <Button type="button" disabled={saving || isError || !pending.length} onClick={() => {
+      onAdd(pending);
+      setSelected(new Set());
+    }}>{label('Add selected products', 'إضافة المنتجات المحددة', 'افزودن محصولات انتخاب‌شده')} ({pending.length})</Button>
+  </Card>;
+}
 
 const emptyPayment = () => ({
   _id: Math.random().toString(36).slice(2),
@@ -459,6 +500,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
   const [submitMode, setSubmitMode] = useState(null);
   const savingRef = useRef(false);
   const submissionRef = useRef({ invoice: null, completedPayments: new Set() });
+  const [catalogSupplier, setCatalogSupplier] = useState('');
   const [multiSupplierMode, setMultiSupplierMode] = useState(false);
   const batchRef = useRef({ mode: null, completed: new Map() });
   // activeRestaurantId already destructured above as restaurantId
@@ -582,6 +624,21 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
       return normalizePurchaseLine({ ...item, [field]: value });
     }));
   }, []);
+
+  const pickerSupplier = String((multiSupplierMode ? catalogSupplier : form.supplier_id) || '');
+  function addCatalogProducts(products) {
+    setItems(previous => {
+      const existing = new Set(previous.filter(line => !multiSupplierMode || String(line.supplier_id) === pickerSupplier)
+        .map(line => String(line.product_id)));
+      const additions = products.filter(product => !existing.has(String(product.id))).map(product =>
+        normalizePurchaseLine(selectPurchaseProduct({ ...emptyItem(), supplier_id: pickerSupplier }, product)));
+      if (!additions.length) return previous;
+      const retained = previous.filter(line => line.product_id || line.product_name || line.category_id || line.category ||
+        line.subcategory_id || line.brand || line.unit || Number(line.quantity) !== 1 || Number(line.unit_cost) ||
+        Number(line.tax) || Number(line.discount) || (line.supplier_id && String(line.supplier_id) !== pickerSupplier));
+      return [...retained, ...additions];
+    });
+  }
 
   const addItem = () => setItems(prev => [...prev, {
     ...emptyItem(), supplier_id: multiSupplierMode ? (prev[prev.length - 1]?.supplier_id || '') : '',
@@ -1006,6 +1063,15 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
             <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Total</p><p className="mt-1 truncate text-sm font-black text-blue-700 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{totals.grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
           </Card>
 
+          <Card className="space-y-2 p-3">
+            <Label>{lang === 'ar' ? 'فرع الاستلام' : lang === 'fa' ? 'شعبه دریافت‌کننده' : 'Receiving branch'} * {selectedBranchName && <span>· {selectedBranchName}</span>}</Label>
+            <BranchSelect value={form.branch}
+              onChange={value=>{
+                setForm(current=>({...current,branch:value}));
+                setExpenseLink({expense_id:null,expense_category_id:null});
+              }} />
+          </Card>
+
           <Card data-testid="purchase-supplier-mode" className="border-blue-200 bg-white p-3 sm:p-4">
             <label className="flex items-center gap-3 text-sm font-bold text-slate-900">
               <input type="checkbox" className="h-5 w-5 accent-blue-600" checked={multiSupplierMode}
@@ -1025,6 +1091,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
                     }
                   }
                   setMultiSupplierMode(enabled);
+                  if (enabled) setCatalogSupplier(form.supplier_id || '');
                   if (enabled && form.supplier_id) {
                     setItems(previous => previous.map(item => ({
                       ...item, supplier_id: item.supplier_id || form.supplier_id,
@@ -1074,6 +1141,15 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
           </Card>}
 
           {!multiSupplierMode && <Card className="space-y-2 border-blue-200 bg-white p-3" data-testid="purchase-quick-supplier"><Label>{lang==='ar'?'المورد':lang==='fa'?'سپلایر':'Supplier'} *</Label><Select disabled={Boolean(supplier)||saving} value={form.supplier_id||undefined} onValueChange={changeInvoiceSupplier}><SelectTrigger className="h-11"><SelectValue placeholder={lang==='ar'?'اختر المورد':lang==='fa'?'انتخاب سپلایر':'Select supplier...'}/></SelectTrigger><SelectContent>{suppliers.map(record=><SelectItem key={record.id} value={String(record.id)}>{record.name}</SelectItem>)}</SelectContent></Select></Card>}
+          {multiSupplierMode && <Card className="space-y-2 p-3">
+            <Label>{lang === 'ar' ? 'المورد' : lang === 'fa' ? 'سپلایر' : 'Supplier'}</Label>
+            <Select value={catalogSupplier || undefined} onValueChange={setCatalogSupplier} disabled={saving}>
+              <SelectTrigger><SelectValue placeholder={lang === 'ar' ? 'اختر المورد' : lang === 'fa' ? 'انتخاب سپلایر' : 'Select supplier…'} /></SelectTrigger>
+              <SelectContent>{suppliers.map(record => <SelectItem key={record.id} value={String(record.id)}>{record.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </Card>}
+          {pickerSupplier && <SupplierCatalogPicker key={pickerSupplier} supplierId={pickerSupplier} lang={lang} items={items}
+            multiSupplierMode={multiSupplierMode} onAdd={addCatalogProducts} saving={saving} />}
           <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">
             <button type="button" onClick={() => setShowLineItems(value => !value)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5" aria-expanded={showLineItems}>
               <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-blue-600 text-white"><Package className="h-5 w-5" /></span>
@@ -1100,13 +1176,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
             </div>
           </InvoiceAccordion>}
 
-          <InvoiceAccordion title="Branch" subtitle={selectedBranchName} icon={Store} verified={Boolean(form.branch)} open={openSection === 'branch'} onToggle={() => setOpenSection(current => current === 'branch' ? null : 'branch')}>
-            <div><Label className="mb-1.5 block text-xs text-slate-600">Receiving branch *</Label><BranchSelect value={form.branch}
-              onChange={value=>{
-                setForm(current=>({...current,branch:value}));
-                setExpenseLink({expense_id:null,expense_category_id:null});
-              }} /></div>
-          </InvoiceAccordion>
+
 
           {!multiSupplierMode ? <InvoiceAccordion title="Payment" subtitle={paymentMethodLabel} icon={WalletCards} open={openSection === 'payment'} onToggle={() => setOpenSection(current => current === 'payment' ? null : 'payment')} trailing={form.due_date ? <span className="hidden flex-none items-center gap-1 text-xs font-bold text-orange-600 sm:inline-flex"><span className="h-2 w-2 rounded-full bg-orange-500" />Due {form.due_date}</span> : null}>
             <div className="space-y-3">
