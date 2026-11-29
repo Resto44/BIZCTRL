@@ -1,3 +1,4 @@
+import { analytics } from '@/lib/analyticsRuntime';
 import { trackOwnerSignup } from '@/lib/googleAds';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -224,6 +225,7 @@ export default function ERPRegister() {
       const { data, error } = await supabase.auth.signUp({ email: clean.email, password: owner.password, options: { emailRedirectTo: `${window.location.origin}${ownerRegistrationPath}`, data: { role: 'owner', full_name: clean.fullName, company_name: clean.organization, branch_name: clean.branch, business_type: clean.portal, business_mode: clean.portal } } });
       if (error) throw error;
       trackOwnerSignup(data?.user);
+      analytics.ownerSignup(data?.user);
       if (data.session) navigate(postAuthenticationDestination, { replace: true });
       else { toast.success('Verify your email, then sign in as the organization owner.'); navigate(signInPath, { replace: true }); }
     } catch (error) { toast.error(error.message || 'Unable to create the owner account.'); } finally { setSubmitting(false); }

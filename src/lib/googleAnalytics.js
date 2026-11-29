@@ -38,22 +38,26 @@ export function createAnalytics({ window: win, document: doc, measurementId, pro
     win[disableKey] = optedOut || !page;
     if (storageConsent !== 'granted' && activeConsent !== 'denied') clearLegacyCookies();
     if (loaded && activeConsent !== storageConsent) {
-      command('consent', 'update', { analytics_storage: storageConsent, ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      command('consent', 'update', { analytics_storage: storageConsent });
       activeConsent = storageConsent;
     }
     if (win[disableKey]) { previous = null; return; }
     if (!loaded) {
       win.dataLayer = win.dataLayer || [];
-      command('consent', 'default', { analytics_storage: storageConsent, ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      const adsLoaded = doc.getElementById?.('bizctrl-google-ads');
+      if (adsLoaded) command('consent', 'update', { analytics_storage: storageConsent });
+      else command('consent', 'default', { analytics_storage: storageConsent, ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
       activeConsent = storageConsent;
       command('set', { ads_data_redaction: true, url_passthrough: false });
-      command('js', new Date());
+      if (!adsLoaded) command('js', new Date());
       command('config', measurementId, { ...page, send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_flags: 'SameSite=Lax;Secure' });
-      const script = doc.createElement('script');
-      script.async = true;
-      script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
-      script.id = 'bizctrl-google-analytics';
-      doc.head.appendChild(script);
+      if (!adsLoaded) {
+        const script = doc.createElement('script');
+        script.async = true;
+        script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
+        script.id = 'bizctrl-google-analytics';
+        doc.head.appendChild(script);
+      }
       loaded = true;
     }
     // Set safe defaults for automatic session/engagement events too.
@@ -73,5 +77,18 @@ export function createAnalytics({ window: win, document: doc, measurementId, pro
       }
     }
   }
-  return { enabled, update };
+  function ownerSignup(user) {
+    try {
+      if (!enabled || !user?.id || !user.identities?.length || win.location.pathname !== '/erp-register') return;
+      const params = new URLSearchParams(win.location.search);
+      if (params.get('owner') !== '1' || params.has('token')) return;
+      update('/erp-register');
+      if (!loaded || win[disableKey]) return;
+      const key = 'bizctrl.analytics.owner-signup.' + user.id;
+      if (win.localStorage.getItem(key)) return;
+      win.localStorage.setItem(key, '1');
+      command('event', 'sign_up', { ...analyticsPage('/erp-register'), method: 'email', send_to: measurementId });
+    } catch { /* Measurement must never interrupt registration. */ }
+  }
+  return { enabled, update, ownerSignup };
 }
