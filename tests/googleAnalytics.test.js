@@ -38,7 +38,7 @@ describe('background cookieless analytics', () => {
     win.localStorage.getItem = () => 'denied'; analytics.update('/reports');
     expect(win['ga-disable-G-TEST123']).toBe(true);
     expect(commands().filter(c => c[0] === 'event')).toHaveLength(1);
-    expect(commands().at(-1)).toEqual(['consent','update',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}]);
+    expect(commands().at(-1)).toEqual(['consent','update',{analytics_storage:'denied'}]);
     expect(writes).toHaveLength(3);
   });
   it('browser privacy signals override existing grants', () => {
@@ -66,4 +66,24 @@ describe('background cookieless analytics', () => {
     const component = readFileSync(new URL('../src/components/AnalyticsConsent.jsx', import.meta.url),'utf8');
     expect(component).toContain('return null;'); expect(component).not.toContain('<button'); expect(component).not.toContain('<section');
   });
+});
+
+it('routes one completed owner signup to GA4 when Ads loaded first', () => {
+  const { analytics, doc, win, commands } = setup();
+  win.location = new URL('https://mybizctrl.site/erp-register?owner=1');
+  const storage = new Map();
+  win.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  doc.getElementById = id => id === 'bizctrl-google-ads' ? {} : null;
+  analytics.update(win.location.pathname);
+  const user = { id: 'local-only-id', identities: [{}] };
+  analytics.ownerSignup({ ...user, identities: [] });
+  expect(commands().filter(c => c[1] === 'sign_up')).toHaveLength(0);
+  analytics.ownerSignup(user);
+  analytics.ownerSignup(user);
+  const sent = commands().filter(c => c[1] === 'sign_up');
+  expect(sent).toHaveLength(1);
+  expect(sent[0][2]).toMatchObject({ send_to: 'G-TEST123', method: 'email' });
+  expect(JSON.stringify(sent)).not.toContain(user.id);
+  expect(doc.head.appendChild).not.toHaveBeenCalled();
+  expect(commands()[0]).toEqual(['consent', 'update', { analytics_storage: 'denied' }]);
 });
