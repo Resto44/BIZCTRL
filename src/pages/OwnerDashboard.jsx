@@ -45,6 +45,7 @@ import { useRole } from '@/lib/RoleContext';
 import { useSubscription } from '@/lib/SubscriptionContext';
 import { normalizeSalesDashboardBranches } from '@/lib/salesDashboardBranches';
 import { useTenant } from '@/lib/TenantContext';
+import { useWorkspaceTabActive } from '@/lib/WorkspaceTabVisibilityContext';
 
 const REPORT_PAGES = [
   { key: 'executive', icon: BarChart3, labelKey: 'executive', fallback: 'Executive' },
@@ -143,6 +144,7 @@ class WidgetErrorBoundary extends React.Component {
 
 function OwnerDashboardContent() {
   const { currency, lang, isRTL } = useLanguage();
+  const workspaceTabActive = useWorkspaceTabActive();
   const { branches, activeRestaurant, ownerFilter } = useTenant();
   const { user } = useAuth();
   const { role, can } = useRole();
@@ -183,7 +185,7 @@ function OwnerDashboardContent() {
   const labelBranchIds = useMemo(() => [...new Set(normalizedBranches.map(b => b.id).filter(Boolean))].sort(), [normalizedBranches]);
   const branchLabelsQuery = useQuery({
     queryKey: ['owner-source-labels', activeRestaurant?.id, labelBranchIds],
-    enabled: Boolean(activeRestaurant?.id && role === 'owner' && isAllBranches && labelBranchIds.length),
+    enabled: workspaceTabActive && Boolean(activeRestaurant?.id && role === 'owner' && isAllBranches && labelBranchIds.length),
     staleTime: 30_000,
     queryFn: async () => {
       const rows = await Promise.all(labelBranchIds.map(async branchId => {
@@ -247,7 +249,9 @@ function OwnerDashboardContent() {
   const previousReferenceMonthStart = format(startOfMonth(previousReferenceDate), 'yyyy-MM-dd');
   const previousReferenceMonthEnd = period.previousEnd;
   const createdBy = user?.email || ownerFilter?.created_by || activeRestaurant?.created_by;
-  const enabled = !!(activeRestaurant?.id);
+  // Keep the mounted dashboard and its cache, but defer report reads while
+  // another workspace page is active. Realtime invalidation still marks stale data.
+  const enabled = !!(activeRestaurant?.id) && workspaceTabActive;
 
   const formatMoney = useCallback((value, decimals = 0) => `${String(currency || 'SAR').trim()} ${numeric(value).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`, [currency]);
 
@@ -347,7 +351,7 @@ function OwnerDashboardContent() {
       return data || [];
     },
     staleTime: 30000,
-    enabled: Boolean(createdBy) && activePage === 'price-control',
+    enabled: enabled && Boolean(createdBy) && activePage === 'price-control',
   });
 
   const periodSales = periodSalesQuery.data || [];
