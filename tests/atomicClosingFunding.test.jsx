@@ -20,6 +20,34 @@ describe('atomic closing wallet confirmation',()=>{
   act(()=>choices[1].props.onClick());expect(onChange).toHaveBeenCalledWith(expect.objectContaining({amount:289,source:'treasury'}));
   expect(mock.rpc.mock.calls.every(([name])=>name==='erp_closing_funding_accounts')).toBe(true);
  });
+ it('explains an empty account list and offers refresh without posting funding',async()=>{
+  mock.rpc.mockResolvedValue({data:[]});
+  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const onChange=vi.fn();
+  await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" branchKey="main" currency="SAR" restaurantCurrency="SAR" expectedCash={-1380.7} actualCash={65} lang="en" role="owner" onChange={onChange}/></QueryClientProvider>);});
+  await act(async()=>new Promise(r=>setTimeout(r,40)));
+  expect(tree.root.findByProps({'data-testid':'closing-wallet-empty'})).toBeTruthy();
+  expect(tree.root.findAllByProps({role:'radio'}).every(node=>node.props.disabled)).toBe(true);
+  expect(JSON.stringify(tree.toJSON())).toContain('Open Treasury accounts');
+  expect(JSON.stringify(tree.toJSON())).toContain('Refresh wallets');
+  expect(onChange).not.toHaveBeenCalled();
+  expect(mock.rpc.mock.calls.every(([name])=>name==='erp_closing_funding_accounts')).toBe(true);
+ });
+ it('blocks an ambiguous recorded currency without silently converting funds',async()=>{
+  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" currency="SAR" restaurantCurrency="$" expectedCash={-1380.7} actualCash={65} lang="en" role="owner" onChange={vi.fn()}/></QueryClientProvider>);});
+  expect(tree.root.findByProps({'data-testid':'closing-wallet-currency-mismatch'})).toBeTruthy();
+  expect(tree.root.findAllByProps({role:'radio'}).every(node=>node.props.disabled)).toBe(true);
+  expect(mock.rpc).not.toHaveBeenCalled();
+ });
+ it('distinguishes a missing branch cash destination from insufficient owner balance',async()=>{
+  mock.rpc.mockResolvedValue({data:[{id:'owner-wallet',currency:'SAR',account_type:'cash',available_balance:2000}]});
+  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" branchKey="main" currency="SAR" restaurantCurrency="SAR" expectedCash={-1380.7} actualCash={65} lang="en" role="owner" onChange={vi.fn()}/></QueryClientProvider>);});
+  await act(async()=>new Promise(r=>setTimeout(r,40)));
+  expect(tree.root.findAllByProps({role:'radio'}).every(node=>node.props.disabled)).toBe(true);
+  expect(JSON.stringify(tree.toJSON())).toContain('An active branch cash wallet is required');
+ });
  it('does not expose funding choices to other roles',async()=>{
   client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" currency="SAR" expectedCash={-100} actualCash={85} lang="en" role="employee" onChange={vi.fn()}/></QueryClientProvider>);});
