@@ -1,6 +1,4 @@
-@import './vazirmatn.css';
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&display=swap');
+/* Optional font stylesheets are loaded non-blockingly by main.jsx. */
 
 @tailwind base;
 @tailwind components;
