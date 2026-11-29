@@ -1,5 +1,5 @@
 import { buildClosingTrendIndex } from '@/lib/closingHistoryAnalytics';
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { supabase } from '@/api/supabaseClient';
@@ -13,7 +13,6 @@ import ClosingHistoryToolbar from '@/components/sales/ClosingHistoryToolbar';
 import EmptyState from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Plus, Download, SlidersHorizontal, BarChart3, Loader2 } from 'lucide-react';
-import { downloadCSV, downloadPDF, buildSalesCSV, buildSalesPDF } from '@/lib/exportUtils';
 import ExportDialog from '@/components/shared/ExportDialog';
 import SalesFilterSidebar from '@/components/sales/SalesFilterSidebar';
 import { useNotify } from '@/lib/useNotify';
@@ -24,15 +23,11 @@ import { useTenant } from '@/lib/TenantContext';
 import { useBranchScope } from '@/lib/BranchScopeContext';
 import { useRole, ROLES } from '@/lib/RoleContext';
 import { format } from 'date-fns';
-import CustomerCollections from '@/components/sales/CustomerCollections';
-import DailySummary from '@/components/sales/DailySummary';
-import CashRegister from '@/components/sales/CashRegister';
-import POSReconciliation from '@/components/sales/POSReconciliation';
-import {
-  generateSalesInvoiceNumber,
-  createSalesInvoice,
-  generateAndUploadPDF,
-} from '@/lib/salesInvoiceService';
+// Summary and export/PDF code are not needed to enter a closing.
+const CustomerCollections = lazy(() => import('@/components/sales/CustomerCollections'));
+const DailySummary = lazy(() => import('@/components/sales/DailySummary'));
+const CashRegister = lazy(() => import('@/components/sales/CashRegister'));
+const POSReconciliation = lazy(() => import('@/components/sales/POSReconciliation'));
 import { filterDailySalesRecords, toDailySalesCardRecord } from '@/lib/dailySalesPresentation';
 import { closingSaveErrorMessage, recordClosingOwnerPayment, saveClosingSession } from '@/lib/closing/ClosingRepository';
 import { dailyClosingDefaults } from '@/lib/closing/CashReconciliationLedger';
@@ -90,6 +85,7 @@ export default function Sales() {
   const [isOpeningNewClosing, setIsOpeningNewClosing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const exportInFlight = useRef(false);
   const [showFinancialPanel, setShowFinancialPanel] = useState(false);
   const [filters, setFilters] = useState({ branch: 'all', from: '', to: '', minTotal: '', maxTotal: '' });
   const [historyFilters, setHistoryFilters] = useState({ month: format(new Date(), 'yyyy-MM'), branch: 'all', cashier: 'all' });
@@ -450,6 +446,7 @@ export default function Sales() {
 
       // Generate and store permanent PDF in background
       try {
+        const { generateAndUploadPDF } = await import('@/lib/salesInvoiceService');
         await generateAndUploadPDF(invoice, 'BizCTRL', currency, { lang, dir, translateLiteral, branches });
         qc.invalidateQueries({ queryKey: ['sales_invoices'] });
       } catch (pdfErr) {
@@ -492,6 +489,7 @@ export default function Sales() {
     if (!savedClosing?._finalizedTransition || savedClosing?._idempotent) return;
 
     try {
+      const { generateSalesInvoiceNumber, createSalesInvoice } = await import('@/lib/salesInvoiceService');
       const invoiceNum = saleData.invoice_number || await generateSalesInvoiceNumber(saleData.restaurant_id, saleData.date);
       await createSalesInvoice({
         invoiceNumber: invoiceNum,
@@ -568,7 +566,11 @@ export default function Sales() {
     return payment;
   }, [invalidateSalesQueries, qc]);
 
-  const handleExport = ({ format: fmt, from, to, branch }) => {
+  const handleExport = async ({ format: fmt, from, to, branch }) => {
+    if (exportInFlight.current) return;
+    exportInFlight.current = true;
+    try {
+    const { downloadCSV, downloadPDF, buildSalesCSV, buildSalesPDF } = await import('@/lib/exportUtils');
     const data = sales.filter(s => {
       if (!s.date) return false;
       const inRange = (!from || s.date >= from) && (!to || s.date <= to);
@@ -588,6 +590,12 @@ export default function Sales() {
       downloadPDF({ filename: `${filename}.pdf`, title: t('daily_sales'), subtitle, headers, rows, totalsRow, lang, dir });
     }
     setShowExport(false);
+    } catch (error) {
+      console.warn('[Sales] Export failed:', error?.message || error);
+      toast.error(lang === 'fa' ? 'خروجی آماده نشد؛ دوباره تلاش کنید.' : lang === 'ar' ? 'تعذر التصدير، حاول مرة أخرى.' : 'Export failed. Please try again.');
+    } finally {
+      exportInFlight.current = false;
+    }
   };
 
   const activeFilterCount = [
@@ -644,12 +652,14 @@ export default function Sales() {
 
       {/* Financial Panel — toggled by Summary button */}
       {showFinancialPanel && (
+        <Suspense fallback={<p role="status" className="py-3 text-sm text-muted-foreground">{t('loading')}</p>}>
         <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <CustomerCollections date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
           <DailySummary date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
           <CashRegister date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
           <POSReconciliation date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
         </div>
+        </Suspense>
       )}
 
       {linked?.event?.entity==='daily_sales' && linked.record && <SalesListItem key={`notification-${linked.event.id}`} sale={toDailySalesCardRecord(linked.record)} trend={closingTrends.get(linked.record.id)} record={linked.record} expanded onToggleExpanded={null} onEdit={(sale)=>{if(isDriverSale(sale) && !canManageDriverSales) return;setNewClosingDefaults(null);setEditing(sale);setShowForm(false);}} onExport={()=>setShowExport(true)} onDelete={null} selected={false} onToggleSelect={null}/>}

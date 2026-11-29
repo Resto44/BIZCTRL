@@ -61,7 +61,7 @@ describe('Pharmacy Owner portal resilience', () => {
 
   it('keeps every owner dashboard data path tenant-scoped and safely disabled until a canonical organization exists', async () => {
     const dashboard = await readFile(dashboardPath, 'utf8');
-    expect(dashboard).toContain('const enabled = !!(activeRestaurant?.id);');
+    expect(dashboard).toContain('const enabled = !!(activeRestaurant?.id) && workspaceTabActive;');
     expect(dashboard).toContain('const fetchBranchScopedRows = useCallback(async (table, {');
     expect(dashboard).toContain(".eq('restaurant_id', activeRestaurant.id)");
     expect(dashboard).toContain("queryKey: ['sales_report_period', activeRestaurant?.id, selectedBranchId, period.currentStart, period.currentEnd]");
