@@ -106,6 +106,7 @@ export default function CustomerCreditSalesSource({
   const searchInputRef = useRef(null);
   const [localSearch, setLocalSearch] = useState(customerSearch || '');
   const [searchOpen, setSearchOpen] = useState(Boolean(customerSearch.trim()));
+  const [invoiceItemsRequested, setInvoiceItemsRequested] = useState(false);
   const selectedCustomer = customers.find((customer) => String(customer.id) === String(entry.customer_id));
   const hasSelectedCustomer = Boolean(entry.customer_id);
   const customerName = selectedCustomer?.customer_name || selectedCustomer?.name || entry.customer_name_snapshot || '';
@@ -349,7 +350,7 @@ export default function CustomerCreditSalesSource({
              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-snug text-amber-900">
               {lang==='ar'?'مهم: إذا سُجّل البيع الآجل بالفعل من كاشير POS، لا تُدخله مرة ثانية في إقفال المبيعات.':lang==='fa'?'مهم: اگر این فروش نسیه قبلاً از Cashier POS ثبت شده، دوباره در کلوزینگ وارد نکنید.':'Important: If this credit sale was already posted by POS, do not record it again in Sales Closing.'}
              </p>
-             <details className="min-w-0 rounded-xl border border-blue-100" open={hasItemizedLines || undefined}><summary className="min-h-11 cursor-pointer px-2 py-2.5 text-sm font-bold">{lang==='ar'?'أصناف الفاتورة (اختياري)':lang==='fa'?'اقلام فاکتور (اختیاری)':'Invoice items (optional)'}{hasItemizedLines ? ` · ${entry.items.length}` : ''}</summary><CustomerCreditInvoiceItems entry={entry} onUpdate={onUpdate} disabled={disabled||creditPosted} currency={currency} lang={lang} restaurantId={restaurantId} branchId={branchId}/></details>
+             <details className="min-w-0 rounded-xl border border-blue-100" open={hasItemizedLines || undefined} onToggle={event => { if (event.currentTarget.open) setInvoiceItemsRequested(true); }}><summary className="min-h-11 cursor-pointer px-2 py-2.5 text-sm font-bold">{lang==='ar'?'أصناف الفاتورة (اختياري)':lang==='fa'?'اقلام فاکتور (اختیاری)':'Invoice items (optional)'}{hasItemizedLines ? ` · ${entry.items.length}` : ''}</summary>{(invoiceItemsRequested || hasItemizedLines) && <CustomerCreditInvoiceItems entry={entry} onUpdate={onUpdate} disabled={disabled||creditPosted} currency={currency} lang={lang} restaurantId={restaurantId} branchId={branchId}/>}</details>
             </>}
             {isPayment ? (
               <div className="space-y-3">
