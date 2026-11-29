@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from '@/App.jsx';
 import '@/index.css';
+import localFontStylesheet from '@/vazirmatn.css?url';
 import {recoverModuleLoad} from '@/lib/moduleLoadRecovery';
 
 window.addEventListener('vite:preloadError', event => {
@@ -50,8 +51,28 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
+// Keep optional typography out of the first-paint critical path. System fonts
+// remain usable if a font host is slow, blocked, or unavailable offline.
+function loadOptionalFontStyles() {
+  const urls = [
+    localFontStylesheet,
+    'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap',
+    'https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&display=swap',
+  ];
+  for (const url of urls) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    link.media = 'print';
+    link.onload = () => { link.media = 'all'; };
+    link.onerror = () => { link.remove(); };
+    document.head.appendChild(link);
+  }
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <GlobalErrorBoundary>
     <App />
   </GlobalErrorBoundary>
-);
+ );
+loadOptionalFontStyles();
