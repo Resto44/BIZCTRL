@@ -14,6 +14,8 @@ export function syncGoogleAds() {
   if (!adsAvailable) return false;
   const location = window.location;
   const query = new URLSearchParams(location.search);
+  // Tag Assistant adds this parameter when starting a preview session.
+  query.delete('gtm_debug');
   const landing = location.pathname === '/' && [...query.keys()].every(key =>
     ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].includes(key));
   const owner = location.pathname === '/erp-register' && query.get('owner') === '1' &&
