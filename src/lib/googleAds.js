@@ -25,6 +25,10 @@ export function syncGoogleAds() {
       localStorage.getItem('bizctrl.marketing-consent.v1') === 'granted' &&
       !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
   } catch { /* Storage is unavailable. */ }
+  if (allowed && !configured && !document.getElementById('bizctrl-google-analytics')) {
+    command('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied',
+      ad_user_data: 'denied', ad_personalization: 'denied' });
+  }
   if (active !== allowed) {
     active = allowed;
     command('consent', 'update', { ad_storage: allowed ? 'granted' : 'denied',
