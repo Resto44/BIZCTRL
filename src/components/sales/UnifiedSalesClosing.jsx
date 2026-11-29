@@ -2161,7 +2161,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               fundingContent={cashContextReady ? <ClosingFundingPanel
                 key={`${activeRestaurant?.id}:${selectedBranchId}:${form.date}:${form.shift}:${effectiveCashierId}`}
                 restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch} date={form.date} shift={form.shift} cashierId={effectiveCashierId}
-                expectedCash={cashContextReady ? rawReconciliation.expectedCash : null} actualCash={actualCount} role={role} lang={lang} currency={currency} disabled={isSubmitting}
+                expectedCash={cashContextReady ? rawReconciliation.expectedCash : null} actualCash={actualCount} role={role} lang={lang} currency={currency} restaurantCurrency={activeRestaurant?.currency} disabled={isSubmitting}
                 value={activeFundingPlan} onChange={value => setFundingPlan(value ? {scope: fundingScope, value} : null)}
                 onPosted={async () => { setManagerApproved(false); await refetchCashLedger(); }}
               /> : null}
