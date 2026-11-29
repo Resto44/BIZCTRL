@@ -63,7 +63,7 @@ describe('ERP portal startup reliability', () => {
       source('../src/App.jsx'),
     ]);
     expect(owner).toContain("enabled: enabled && activePage === 'operations'");
-    expect(owner).toContain("enabled: Boolean(createdBy) && activePage === 'price-control'");
+    expect(owner).toContain("enabled: enabled && Boolean(createdBy) && activePage === 'price-control'");
     expect(app).toContain("navigate(home, { replace: true })");
     expect(app).toContain('<Navigate to="/onboarding" replace />');
   });
