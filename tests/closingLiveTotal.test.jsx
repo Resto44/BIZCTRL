@@ -59,13 +59,16 @@ describe('Persistent canonical closing total', () => {
     } finally { await act(async () => root.unmount()); rect.mockRestore(); viewport.remove(); }
   });
 
-  it('uses the same canonical total outside step content and inside both modal surfaces without moving posting actions', () => {
+  it('uses the same canonical total in the sticky header, inline sales sources and final review without moving posting actions', () => {
     const source = readFileSync('src/components/sales/UnifiedSalesClosing.jsx','utf8');
     expect(source).toContain('const totalSales = sumClosingMoney(cashSales, networkTotal, creditTotal, otherPaymentTotal);');
     const sticky = '<StickyClosingTotal active={workspaceTabActive} totalSales={totalSales} currency={currency} lang={lang} />';
     expect(source).toContain(sticky);
     expect(source.indexOf(sticky)).toBeLessThan(source.indexOf('data-testid="closing-step-sales"'));
-    expect(source.match(/<ClosingLiveTotal totalSales=\{totalSales\} currency=\{currency\} lang=\{lang\} compact \/>/g)).toHaveLength(2);
+    expect(source.match(/<ClosingLiveTotal totalSales=\{totalSales\} currency=\{currency\} lang=\{lang\} compact \/>/g)).toHaveLength(1);
+    const explorer = source.slice(source.indexOf('data-testid="closing-sales-sources-explorer"'), source.indexOf('data-testid="closing-cash-payments-link"'));
+    expect(explorer).toContain('value={totalSales}');
+    expect(explorer).toContain('data-closing-detail="sources"');
     expect(source).toContain('id="sales-closing-actions" tabIndex={-1}');
     expect(source).toContain('className="relative mt-4 mb-[calc(5.25rem+env(safe-area-inset-bottom))]');
     expect(source).toContain('formRef.current?.requestSubmit()');

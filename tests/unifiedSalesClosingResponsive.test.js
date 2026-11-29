@@ -23,15 +23,12 @@ describe('Unified Sales Closing workflow contract', () => {
     expect(workspace).toContain('<SimpleClosingCash');
     expect(reconciliationPanel).toContain('grid grid-cols-[minmax(0,1.35fr)_minmax(7.5rem,0.65fr)]');
     expect(workspace).not.toContain('pb-[calc(env(safe-area-inset-bottom)+7rem)]');
-    expect(workspace).toContain('env(safe-area-inset-bottom)+1.5rem');
+    expect(workspace).toContain('mb-[calc(5.25rem+env(safe-area-inset-bottom))]');
     expect(workspace).toContain('w-[calc(100vw-1.5rem)]');
   });
 
-  it('uses a compact card workspace, accessible mobile sheet and explicit final posting review', async () => {
-    const [workspace, sheet] = await Promise.all([
-      source('../src/components/sales/UnifiedSalesClosing.jsx'),
-      source('../src/components/ui/sheet.jsx'),
-    ]);
+  it('uses an inline sales sources explorer and explicit final posting review', async () => {
+    const workspace = await source('../src/components/sales/UnifiedSalesClosing.jsx');
     expect(workspace).toContain('data-testid="closing-compact-header"');
     expect(workspace).toContain('data-testid="closing-readiness-summary"');
     expect(workspace).toContain('data-testid="closing-blockers"');
@@ -51,11 +48,18 @@ describe('Unified Sales Closing workflow contract', () => {
     expect(workspace).toContain("ref={formRef} onSubmit={handleSubmit}");
     expect(workspace).toContain('formRef.current?.requestSubmit()');
     expect(workspace).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn}');
-    expect(workspace).toContain('SheetContent side="bottom"');
-    expect(workspace).toContain('Boolean(workspaceTabActive && showFullDetails)');
+    expect(workspace).not.toContain('SheetContent side="bottom"');
+    expect(workspace).toContain('data-testid="closing-sales-sources-explorer"');
+    expect(workspace).toContain('aria-expanded={showFullDetails}');
+    expect(workspace).toContain('aria-controls="closing-sales-sources-panel"');
     expect(workspace).toContain('Boolean(workspaceTabActive && showFinalizeReview)');
-    expect(sheet).toContain('SheetPrimitive.Portal');
-    expect(workspace).not.toContain('{showFullDetails && <div');
+    expect(workspace).toContain('{showFullDetails && <div');
+    expect(workspace.indexOf('data-testid="closing-sales-sources-explorer"')).toBeGreaterThan(workspace.indexOf('data-testid="closing-add-network-toggle"'));
+    expect(workspace.indexOf('data-testid="closing-sales-sources-explorer"')).toBeLessThan(workspace.indexOf('data-testid="closing-cash-payments-link"'));
+    expect(workspace).toContain("const [detailSection, setDetailSection] = useState('sources');");
+    for (const section of ['context', 'sources', 'credit', 'fields']) {
+      expect(workspace).toContain(`data-closing-detail="${section}" hidden={detailSection !== '${section}'}`);
+    }
     expect(workspace).not.toContain('Expected Cash = Opening Cash + Cash Sales.');
     expect(workspace).not.toContain('Cash Out = Credit Sales.');
   });
@@ -291,7 +295,9 @@ describe('Unified Sales Closing workflow contract', () => {
     ]);
 
     expect(workspace).toContain('const [showFullDetails, setShowFullDetails] = useState(false);');
-    expect(workspace).toContain('open={Boolean(workspaceTabActive && showFullDetails)}');
+    expect(workspace).toContain('aria-expanded={showFullDetails}');
+    expect(workspace).toContain("setDetailSection(section)");
+    expect(workspace).toContain('setClosingStep(0);');
     expect(workspace).not.toContain('goToNextWorkflowStep');
     expect(workspace).toContain('onSessionContextChange?.({');
     expect(workspace).toContain('isOpeningNewClosing = false');
@@ -368,6 +374,15 @@ describe('Unified Sales Closing workflow contract', () => {
   });
 });
 
+
+describe('Mobile zoom regression contract', () => {
+  it('keeps the operator viewport fixed and touch input text at least 16px', async () => {
+    const [html, css] = await Promise.all([source('../index.html'), source('../src/index.css')]);
+    expect(html).toContain('maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+    expect(css).toContain('font-size: max(16px, var(--erp-type-body));');
+    expect(css).toContain('touch-action: manipulation;');
+  });
+});
 
 describe('Sales source daily and historical balance contract', () => {
   it('derives all prior source balances in one stable-ID aggregate that excludes drafts and the current closing date', async () => {

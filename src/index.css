@@ -320,12 +320,17 @@ html :is(
 
 /* Mobile input controls need >=16px to avoid iOS focus zoom; desktop
    retains the shared 14px control label scale. */
-@media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
-  textarea,
-  select,
-  [role="combobox"] {
-    font-size: var(--erp-type-body);
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  html:root body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), textarea, select, [role="combobox"]) {
+    /* Higher specificity than compact utility text sizes; no global !important. */
+    font-size: max(16px, var(--erp-type-body));
+  }
+  input[type="date"], input[type="time"], input[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  button, a, input, textarea, select, [role="button"], [role="combobox"] {
+    touch-action: manipulation;
   }
 }
 

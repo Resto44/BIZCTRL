@@ -50,7 +50,9 @@ describe('mobile Sales Closing network entry', () => {
     expect(closing).toContain("openDetails('sources')");
     expect(closing).toContain('value={form.shift}');
     expect(closing).not.toContain('value={closingTr(form.shift)}');
-    expect(closing).toContain('min-h-0 flex-1 space-y-3 overflow-y-auto');
+    expect(closing).toContain('data-testid="closing-sales-sources-explorer"');
+    expect(closing).toContain('aria-controls="closing-sales-sources-panel"');
+    expect(closing).not.toContain('min-h-0 flex-1 space-y-3 overflow-y-auto');
     expect(closing).toContain('Back to closing');
     expect(closing.match(/<SimpleClosingCash/g)).toHaveLength(1);
   });
