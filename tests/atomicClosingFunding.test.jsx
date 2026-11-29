@@ -48,6 +48,25 @@ describe('atomic closing wallet confirmation',()=>{
   expect(tree.root.findAllByProps({role:'radio'}).every(node=>node.props.disabled)).toBe(true);
   expect(JSON.stringify(tree.toJSON())).toContain('An active branch cash wallet is required');
  });
+ it('allows only an owner to explicitly confirm real external cash, without posting on selection',async()=>{
+  mock.rpc.mockResolvedValue({data:[]});
+  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const onChange=vi.fn();
+  await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" currency="SAR" restaurantCurrency="SAR" expectedCash={-1440.7} actualCash={2} lang="en" role="owner" onChange={onChange}/></QueryClientProvider>);});
+  const button=()=>tree.root.findByProps({'data-testid':'closing-owner-external-select'});
+  expect(button().props.disabled).toBe(true);
+  act(()=>tree.root.findByProps({type:'checkbox'}).props.onChange({target:{checked:true}}));
+  expect(button().props.disabled).toBe(false);
+  act(()=>button().props.onClick());
+  expect(onChange).toHaveBeenCalledWith({source:'owner',source_account_id:null,destination_account_id:null,amount:1442.7,received:true});
+  expect(mock.rpc.mock.calls.every(([name])=>name==='erp_closing_funding_accounts')).toBe(true);
+ });
+ it('never exposes external capital contribution to branch managers',async()=>{
+  mock.rpc.mockResolvedValue({data:[]});
+  client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" currency="SAR" expectedCash={-100} actualCash={2} lang="en" role="manager" onChange={vi.fn()}/></QueryClientProvider>);});
+  expect(tree.root.findAllByProps({'data-testid':'closing-owner-external-cash'})).toHaveLength(0);
+ });
  it('does not expose funding choices to other roles',async()=>{
   client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   await act(async()=>{tree=create(<QueryClientProvider client={client}><ClosingWalletChoice restaurantId="r" branchId="branch" currency="SAR" expectedCash={-100} actualCash={85} lang="en" role="employee" onChange={vi.fn()}/></QueryClientProvider>);});
