@@ -80,6 +80,16 @@ describe('CustomerCreditSalesSource', () => {
     expect(tree.root.findAllByType('input').filter((node) => node.props.role === 'combobox')).toHaveLength(1);
   });
 
+  it('keeps selected-customer mode compact with one balance preview and optional invoice details', () => {
+    const tree = renderSource({ entry: { id: '1', customer_id: 'c1', amount: '50', items: [] } });
+    expect(tree.root.findAllByProps({ role: 'combobox' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ 'data-testid': 'credit-balance-preview' })).toHaveLength(1);
+    expect(tree.root.findByType('details').props.open).toBeUndefined();
+    expect(textOf(tree.root.findByType('summary'))).toContain('Invoice items (optional)');
+    expect(tree.root.findAllByProps({ 'aria-label': 'Change customer' })).toHaveLength(1);
+    tree.unmount();
+  });
+
   it('uses one amount input and switches accounting mode without retaining the old amount', () => {
     const onUpdate = vi.fn();
     const tree = renderSource({ onUpdate });
