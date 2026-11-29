@@ -47,13 +47,13 @@ const METRIC_TONES = {
 function Metric({ label, value, currency, tone, icon: Icon, projected = false, pendingLabel = 'Preview' }) {
   const colors = METRIC_TONES[tone];
   return (
-    <div data-testid={`customer-credit-metric-${tone}`} className={`min-w-0 rounded-2xl border p-2.5 sm:p-3 ${colors.card}`}>
+    <div data-testid={`customer-credit-metric-${tone}`} className={`min-w-0 rounded-xl border p-1.5 sm:p-2 ${colors.card}`}>
       <div className="flex items-center justify-between gap-1.5">
         <span className={`truncate text-[10px] font-bold sm:text-xs ${colors.label}`}>{label}</span>
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${colors.icon}`}><Icon className="h-3.5 w-3.5" /></span>
+        <span className={`hidden sm:flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${colors.icon}`}><Icon className="h-3.5 w-3.5" /></span>
       </div>
-      <div className={`mt-2 truncate text-sm font-black tabular-nums sm:text-lg ${colors.value}`} dir="ltr">{money(currency, value)}</div>
-      {projected && <div data-testid={`customer-credit-metric-${tone}-preview`} className="mt-1 text-[9px] font-bold leading-4 text-amber-700 sm:text-[10px]">{pendingLabel}</div>}
+      <div className={`mt-0.5 break-words text-xs font-black tabular-nums sm:text-base ${colors.value}`} dir="ltr">{money(currency, value)}</div>
+      {projected && <div data-testid={`customer-credit-metric-${tone}-preview`} className="sr-only">{pendingLabel}</div>}
     </div>
   );
 }
@@ -68,7 +68,7 @@ function TransactionTypeButton({ active, disabled, icon: Icon, label, tone, onCl
   return (
     <button
       type="button"
-      className={`flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-xl border px-2.5 text-xs font-black transition-colors sm:text-sm ${active ? activeClasses : inactiveClasses} disabled:cursor-not-allowed disabled:opacity-45`}
+      className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-black transition-colors sm:text-sm ${active ? activeClasses : inactiveClasses} disabled:cursor-not-allowed disabled:opacity-45`}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
@@ -226,13 +226,13 @@ export default function CustomerCreditSalesSource({
 
   return (
     <article
-      className={`min-w-0 rounded-3xl border bg-white p-4 shadow-sm sm:p-5 ${saleExceedsLimit || paymentExceedsDebt ? 'border-red-300' : 'border-slate-200'}`}
+      className={`min-w-0 rounded-2xl border bg-white p-2.5 shadow-sm sm:p-3 ${saleExceedsLimit || paymentExceedsDebt ? 'border-red-300' : 'border-slate-200'}`}
       data-testid="customer-credit-sales-source"
     >
       <header className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-black tracking-tight text-slate-950 sm:text-2xl">{closingTr("Customer Credit")}</h2>
-          <p className="mt-1 truncate text-xs font-medium text-slate-500 sm:text-sm">{closingTr("Sales Sources · Debt Management")}</p>
+          <h2 className="truncate text-base font-black tracking-tight text-slate-950 sm:text-lg">{closingTr("Customer Credit")}</h2>
+          <p className="truncate text-xs text-slate-500">{closingTr("Sales Sources · Debt Management")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {idx > 0 && !disabled && !creditPosted && (
@@ -240,12 +240,12 @@ export default function CustomerCreditSalesSource({
               <Trash2 className="h-4 w-4" />
             </Button>
           )}
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><ClipboardCheck className="h-5 w-5" /></span>
+          <span className="hidden sm:flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><ClipboardCheck className="h-5 w-5" /></span>
         </div>
       </header>
 
-      <div className="mt-6 space-y-5">
-        <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
+      <div className="mt-2 space-y-2.5">
+        {(!hasSelectedCustomer || searchOpen) && <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
           <Label className="mb-2 block text-xs font-bold text-slate-600 sm:text-sm">{closingTr("Customer")}</Label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
@@ -255,7 +255,7 @@ export default function CustomerCreditSalesSource({
               onChange={(event) => updateSearch(event.target.value)}
               onFocus={() => setSearchOpen(true)}
               placeholder={closingTr("Search by name, phone, or customer ID")}
-              className="h-14 w-full rounded-2xl border-slate-300 pl-12 pr-11 text-base shadow-none focus-visible:ring-blue-500"
+              className="min-h-11 w-full rounded-xl border-slate-300 pl-12 pr-11 text-base shadow-none focus-visible:ring-blue-500"
               autoComplete="off"
               inputMode="search"
               disabled={disabled}
@@ -297,29 +297,30 @@ export default function CustomerCreditSalesSource({
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {hasSelectedCustomer ? (
           <>
-            <div className="flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-black text-blue-700">{initialsFor(customerName)}</span>
+            <div className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-2 py-1.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-black text-blue-700">{initialsFor(customerName)}</span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-base font-black text-slate-950">{customerName || closingTr('Selected customer')}</div>
+                <div className="truncate text-sm font-black text-slate-950">{customerName || closingTr('Selected customer')}</div>
                 <div className="mt-0.5 truncate text-sm text-slate-500" dir="ltr">{customerIdentifier || '—'}</div>
               </div>
-              {!disabled && !creditPosted && <button type="button" className="rounded-full p-2 text-blue-600 hover:bg-blue-50" onClick={clearCustomer} aria-label={closingTr("Change customer")}><Pencil className="h-4 w-4" /></button>}
+              {!disabled && !creditPosted && <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-blue-600 hover:bg-blue-50" onClick={clearCustomer} aria-label={closingTr("Change customer")}><Pencil className="h-4 w-4" /></button>}
             </div>
 
             <div aria-live="polite" data-testid="credit-balance-cards">
-              <p className="mb-2 text-xs font-semibold text-slate-600">{showBalancePreview
+              <div data-testid={showBalancePreview ? "credit-balance-preview" : undefined}><p className="mb-1 text-xs font-semibold text-slate-600">{showBalancePreview
                 ? closingTr(isPayment ? 'After recording payment (preview)' : 'After finalizing closing (preview)')
-                : closingTr('Recorded balance')}</p>
-              <div className="grid grid-cols-3 gap-2">
+                : closingTr('Recorded balance')}{showBalancePreview && <span className="ms-1 text-[10px] text-amber-700">· {pendingLabel}</span>}</p>
+              <div className="grid grid-cols-3 gap-1.5">
               <Metric label={closingTr("Debt")} value={displayedDebt} currency={currency} tone="debt" icon={TrendingDown} projected={hasValidProjection} pendingLabel={pendingLabel} />
               <Metric label={closingTr("Limit")} value={creditLimit} currency={currency} tone="limit" icon={CreditCard} />
               <Metric label={closingTr("Available")} value={displayedAvailable} currency={currency} tone="available" icon={CircleCheck} projected={hasValidProjection} pendingLabel={pendingLabel} />
               </div>
-              {showBalancePreview && <p className="mt-2 text-xs text-slate-500">{closingTr('Recorded balance')}: <bdi dir="ltr">{money(currency, outstanding)}</bdi></p>}
+              {showBalancePreview && <p className="mt-1 text-xs text-slate-500">{closingTr('Recorded balance')}: <bdi dir="ltr">{money(currency, outstanding)}</bdi></p>}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
@@ -331,20 +332,13 @@ export default function CustomerCreditSalesSource({
               <Label className="mb-2 block text-xs font-bold text-slate-600 sm:text-sm">{isPayment ? closingTr('Payment Amount') : closingTr('Credit Sale Amount')}</Label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500" dir="ltr">{currency}</span>
-                <Input value={isPayment ? entry.payment_amount ?? '' : entry.amount ?? ''} onChange={(event) => updateAmount(event.target.value)} className="h-16 w-full rounded-2xl border-slate-400 pl-16 text-2xl font-medium tabular-nums shadow-none focus-visible:ring-blue-500" inputMode="decimal" type="text" placeholder={closingTr("0.00")} disabled={disabled || isRecordingPayment || (!isPayment && (creditPosted || hasItemizedLines))} aria-invalid={invalidAmount||!lineItemsValid} dir="ltr" aria-label={isPayment ? closingTr('Debt payment amount') : closingTr('Credit sale amount')} />
+                <Input value={isPayment ? entry.payment_amount ?? '' : entry.amount ?? ''} onChange={(event) => updateAmount(event.target.value)} className="min-h-11 w-full rounded-xl border-slate-400 pl-16 text-lg font-medium tabular-nums shadow-none focus-visible:ring-blue-500" inputMode="decimal" type="text" placeholder={closingTr("0.00")} disabled={disabled || isRecordingPayment || (!isPayment && (creditPosted || hasItemizedLines))} aria-invalid={invalidAmount||!lineItemsValid} dir="ltr" aria-label={isPayment ? closingTr('Debt payment amount') : closingTr('Credit sale amount')} />
               </div>
-              <div className="mt-3 flex items-start gap-2.5 rounded-2xl bg-blue-50 px-3.5 py-3 text-blue-900">
+              <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-blue-50 px-2 py-1.5 text-blue-900">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                 <p className="text-[11px] leading-5 sm:text-xs">{isPayment ? closingTr('This payment is recorded immediately in Debt Management. It never creates sales revenue.') : closingTr('This amount is recorded as a receivable when the Sales Closing is finalized. It does not add cash.')}</p>
               </div>
               {invalidAmount && <p role="alert" className="mt-2 text-xs text-red-700">{closingTr("Enter a positive amount with at most two decimal places.")}</p>}
-              {!invalidAmount && transactionAmount > 0 && !saleExceedsLimit && !paymentExceedsDebt && (isPayment || !creditPosted) && (
-                <div className="mt-3 rounded-xl border border-blue-100 p-3 text-xs" aria-live="polite" data-testid="credit-balance-preview">
-                  <p className="font-bold">{isPayment ? closingTr('After recording payment (preview)') : closingTr('After finalizing closing (preview)')}</p>
-                  <p className="mt-1">{closingTr("Debt:")}<bdi dir="ltr">{money(currency, projectedDebt)}</bdi></p>
-                  <p>{closingTr("Available:")}<bdi dir="ltr">{money(currency, Math.max(0, creditLimit - projectedDebt))}</bdi></p>
-                </div>
-              )}
               {!isPayment && creditPosted && <p className="mt-2 text-xs text-slate-600">{closingTr("This finalized credit sale is already posted. It will not add debt again.")}</p>}
               {(saleExceedsLimit || paymentExceedsDebt) && (
                 <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700" role="alert"><AlertTriangle className="h-4 w-4 shrink-0" />{saleExceedsLimit ? closingTr('Amount exceeds available credit.') : closingTr('Payment cannot exceed outstanding debt.')}</div>
@@ -352,10 +346,10 @@ export default function CustomerCreditSalesSource({
             </div>
 
             {!isPayment && <>
-             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+             <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-snug text-amber-900">
               {lang==='ar'?'مهم: إذا سُجّل البيع الآجل بالفعل من كاشير POS، لا تُدخله مرة ثانية في إقفال المبيعات.':lang==='fa'?'مهم: اگر این فروش نسیه قبلاً از Cashier POS ثبت شده، دوباره در کلوزینگ وارد نکنید.':'Important: If this credit sale was already posted by POS, do not record it again in Sales Closing.'}
              </p>
-             <CustomerCreditInvoiceItems entry={entry} onUpdate={onUpdate} disabled={disabled||creditPosted} currency={currency} lang={lang} restaurantId={restaurantId} branchId={branchId}/>
+             <details className="min-w-0 rounded-xl border border-blue-100" open={hasItemizedLines || undefined}><summary className="min-h-11 cursor-pointer px-2 py-2.5 text-sm font-bold">{lang==='ar'?'أصناف الفاتورة (اختياري)':lang==='fa'?'اقلام فاکتور (اختیاری)':'Invoice items (optional)'}{hasItemizedLines ? ` · ${entry.items.length}` : ''}</summary><CustomerCreditInvoiceItems entry={entry} onUpdate={onUpdate} disabled={disabled||creditPosted} currency={currency} lang={lang} restaurantId={restaurantId} branchId={branchId}/></details>
             </>}
             {isPayment ? (
               <div className="space-y-3">
@@ -372,14 +366,14 @@ export default function CustomerCreditSalesSource({
               </div>
             ) : (
               <div className="space-y-2">
-                <Button type="button" className="min-h-14 w-full rounded-2xl bg-blue-600 text-sm font-black hover:bg-blue-700" disabled={disabled || isRecordingPayment || invalidAmount || !lineItemsValid || transactionAmount <= 0 || saleExceedsLimit || !onReviewCreditSale} onClick={() => onReviewCreditSale(entry)}>
+                <Button type="button" className="min-h-11 w-full rounded-xl bg-blue-600 text-sm font-black hover:bg-blue-700" disabled={disabled || isRecordingPayment || invalidAmount || !lineItemsValid || transactionAmount <= 0 || saleExceedsLimit || !onReviewCreditSale} onClick={() => onReviewCreditSale(entry)}>
                   <ClipboardCheck className="h-5 w-5" />{closingTr("Review & Save with Closing")}</Button>
                 <p className="text-center text-xs text-slate-600" aria-live="polite">{closingTr("Credit Sale Saves with Sales Closing. Finalize Closing to record the debt.")}</p>
               </div>
             )}
           </>
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-2 py-2 text-center">
             <UserCheck className="mx-auto h-6 w-6 text-slate-400" />
             <p className="mt-2 text-sm font-bold text-slate-800">{closingTr("Select a Debt Management customer")}</p>
             <p className="mt-1 text-xs text-slate-500">{closingTr("Debt, limit and available credit appear after selection.")}</p>
