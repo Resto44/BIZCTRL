@@ -1,8 +1,8 @@
 import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { createAnalytics, ANALYTICS_CONSENT_KEY } from '@/lib/googleAnalytics';
+import { ANALYTICS_CONSENT_KEY } from '@/lib/googleAnalytics';
 
-const analytics = createAnalytics({ window, document, measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID, production: import.meta.env.PROD });
+import { analytics } from '@/lib/analyticsRuntime';
 
 // No banner. Only a previously saved explicit grant permits analytics cookies.
 export default function GoogleAnalytics() {
