@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import BranchSelect from '@/components/shared/BranchSelect';
 import { formatCurrency } from '@/lib/helpers';
 import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
-import { summarizePayrollWorkspace, filterPayrollWorkspace } from '@/lib/payrollWorkspaceSummary';
+import { summarizePayrollWorkspace, filterPayrollWorkspace, payrollBranchScope } from '@/lib/payrollWorkspaceSummary';
 import PayrollBatchPayment from './PayrollBatchPayment';
 import PayrollRefund from './PayrollRefund';
 import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
@@ -36,7 +36,7 @@ function safeToFixed(value, decimals = 1) {
 export default function PayrollReport() {
   const { currency, translateLiteral, lang } = useLanguage();
   const label = (en, ar, fa) => lang === 'ar' ? ar : lang === 'fa' ? fa : en;
-  const { activeRestaurant } = useTenant();
+  const { activeRestaurant, branches: tenantBranches } = useTenant();
   const [confirmPaid, setConfirmPaid] = useState(null);
   const [paymentAccount,setPaymentAccount] = useState('');
   const [paymentAmount,setPaymentAmount] = useState('');
@@ -108,27 +108,26 @@ export default function PayrollReport() {
   const rows = useMemo(() => {
     const filteredEmp = (Array.isArray(employees) ? employees : []).filter(e =>
       e && e.is_active !== false &&
-      e.restaurant_id === activeRestaurant?.id &&
-      (filterBranch === 'all' || e.branch === filterBranch)
+      e.restaurant_id === activeRestaurant?.id
     );
 
     const currentRows = filteredEmp.map(emp => {
       // Check if payroll already finalized for this employee this month
       const existing = (Array.isArray(payrollRuns) ? payrollRuns : []).find(r => r && r.employee_id === emp.id && r.month === month);
-      if (existing) return { ...existing, branch: emp.branch || '', _saved: true };
+      if (existing) return { ...existing, _saved: true, ...payrollBranchScope({...existing,_saved:true},emp,tenantBranches || []) };
 
       const empAttendance = (Array.isArray(attendanceAll) ? attendanceAll : []).filter(r => r && r.employee_id === emp.id && r.date >= from && r.date <= to);
       const empBonuses = (Array.isArray(bonusesAll) ? bonusesAll : []).filter(b => b && b.employee_id === emp.id && b.date >= from && b.date <= to);
       const empAdvances = (Array.isArray(advancesAll) ? advancesAll : []).filter(a => a && a.employee_id === emp.id && a.month === month);
-      return buildPayrollRow(emp, empAttendance, empBonuses, empAdvances, rulesAll);
+      const draft = buildPayrollRow(emp, empAttendance, empBonuses, empAdvances, rulesAll);
+      return { ...draft, ...payrollBranchScope(draft,emp,tenantBranches || []) };
     });
     // Preserve financial history if an employee was later deactivated.
     const listedIds = new Set(currentRows.map(r => String(r.employee_id)));
     const archived = payrollRuns.filter(r => !listedIds.has(String(r.employee_id)))
-      .filter(r => filterBranch === 'all' || employees.some(e => String(e.id) === String(r.employee_id) && e.branch === filterBranch))
-      .map(r => ({ ...r, branch: employees.find(e => String(e.id) === String(r.employee_id))?.branch || '', _saved: true }));
-    return [...currentRows, ...archived];
-  }, [employees, filterBranch, month, attendanceAll, bonusesAll, advancesAll, rulesAll, payrollRuns, from, to, activeRestaurant?.id]);
+      .map(r => ({ ...r, _saved: true, ...payrollBranchScope({...r,_saved:true},employees.find(e => String(e.id) === String(r.employee_id)),tenantBranches || []) }));
+    return [...currentRows, ...archived].filter(r => filterBranch === 'all' || r.branch === filterBranch);
+  }, [employees, filterBranch, month, attendanceAll, bonusesAll, advancesAll, rulesAll, payrollRuns, from, to, activeRestaurant?.id, tenantBranches]);
 
   const updateRun = useMutation({
     mutationFn: ({ id, data }) => base44.entities.PayrollRun.update(id, data),
@@ -137,7 +136,7 @@ export default function PayrollReport() {
 
   const createRun = useMutation({
     mutationFn: d => base44.entities.PayrollRun.create(d),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll_runs', month] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll_runs', activeRestaurant?.id, month] }),
   });
 
   const saving = createRun.isPending || updateRun.isPending || paymentBusy;
@@ -222,7 +221,7 @@ export default function PayrollReport() {
       const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
       return `"${safe.replace(/"/g, '""')}"`;
     };
-    const csvRows = visibleRows.map(r => [r.employee_name, r.branch, r.base_salary,
+    const csvRows = visibleRows.map(r => [r.employee_name, r.branch_label || label('Unverified branch','فرع غير موثق','شعبه تأییدنشده'), r.base_salary,
       r.bonuses, r.deductions, r.advances, r.final_salary, r.settlement_currency ? r.treasury_paid_amount : '',r.settlement_currency||'',r.status || 'draft']);
     const csv = '\uFEFF' + [headers, ...csvRows].map(r => r.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -267,7 +266,8 @@ export default function PayrollReport() {
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
           [label('Draft estimate','تقدير المسودة','برآورد پیش‌نویس'),totals.estimated,'text-slate-700'],
-          [label('Recorded unpaid','غير مدفوع حسب السجل','بدهی ثبت‌شده'),totals.outstanding,'text-red-600'],
+          [label('Treasury payable','مستحقات قابلة للسداد من الخزينة','معاش قابل پرداخت از خزانه'),totals.treasuryOutstanding,'text-red-600'],
+          [label('Legacy unpaid · review','مستحقات سابقة تحتاج مطابقة','بدهی تاریخی نیازمند تطبیق'),totals.legacyOutstanding,'text-amber-700'],
           [label('Treasury paid','مدفوع من الخزينة','پرداخت ثبت‌شده خزانه'),totals.treasuryPaid,'text-emerald-700'],
           [label('Marked paid (legacy)','مدفوع يدوياً (سابق)','پرداخت علامت‌خورده (قدیمی)'),totals.legacyPaid,'text-slate-700'],
           [label('Advances in calculation','السلف في الاحتساب','مساعده در محاسبه'),totals.advances,'text-amber-700'],
@@ -277,7 +277,7 @@ export default function PayrollReport() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base" type="search" aria-label={label('Search employees','بحث الموظفين','جستجوی کارمند')} placeholder={label('Search employee or branch','ابحث عن موظف أو فرع','جستجوی کارمند یا شعبه')} value={search} onChange={e=>setSearch(e.target.value)}/>
         <select className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base" aria-label={label('Payroll status','حالة الراتب','وضعیت معاش')} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
-          <option value="all">{label('All statuses','جميع الحالات','تمام وضعیت‌ها')}</option><option value="draft">{label('Draft','مسودة','پیش‌نویس')}</option><option value="finalized">{label('Approved / unpaid','معتمد / غير مدفوع','تأییدشده / پرداخت‌نشده')}</option><option value="paid">{label('Marked paid (legacy)','مدفوع يدوياً','پرداخت علامت‌خورده')}</option>
+          <option value="all">{label('All statuses','جميع الحالات','تمام وضعیت‌ها')}</option><option value="draft">{label('Draft','مسودة','پیش‌نویس')}</option><option value="finalized">{label('Approved / unpaid','معتمد / غير مدفوع','تأییدشده / پرداخت‌نشده')}</option><option value="paid">{label('Paid / marked paid','مدفوع / مؤكد يدوياً','پرداخت‌شده / علامت‌خورده')}</option>
         </select>
       </div>
 
@@ -308,7 +308,7 @@ export default function PayrollReport() {
             <div className="flex items-start justify-between gap-2 mb-2">
               <div>
                 <p className="font-semibold text-sm">{row.employee_name}</p>
-                <p className="text-xs text-muted-foreground">{row.branch}</p>
+                <p className="text-xs text-muted-foreground">{row.branch_label || label('Unverified branch','فرع غير موثق','شعبه تأییدنشده')}</p>
               </div>
               <Badge className={STATUS_COLORS[row.status || 'draft']}>{row.status === 'paid' ? (row.settlement_currency ? label('Paid','مدفوع','پرداخت‌شده') : label('Marked paid','مدفوع يدوياً','پرداخت علامت‌خورده')) : row.status === 'finalized' ? (toNumber(row.treasury_paid_amount)>0 ? label('Partial','مدفوع جزئياً','پرداخت قسمتی') : label('Approved','معتمد','تأییدشده')) : label('Draft','مسودة','پیش‌نویس')}</Badge>
             </div>
