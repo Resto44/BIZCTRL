@@ -1,0 +1,54 @@
+# Payroll ERP 2.0 — implementation design (not deployed)
+Date: 2026-11-30. Scope: restaurant and retail, multi-tenant and multi-branch, EN/AR/FA. Default accounting model: accrual; no external bank transfer or WPS submission is implied.
+
+## Verified baseline
+- src/pages/Payroll.jsx hosts attendance, roster, bonuses, report, performance, analytics and rules.
+- src/lib/payrollEngine.js computes base + bonuses - attendance deductions - advances, default 26 working days. It clamps negative net to zero; it is not an authoritative server-side payroll posting engine.
+- PayrollReport.jsx persists finalized payroll_runs and directly changes status to paid; its confirmation explicitly says no Treasury withdrawal.
+- employees, payroll_runs and salary_advances have tenant/restaurant and branch scope. payroll_runs lacks paid_date, currency and payment-account linkage. Existing payroll_runs and salary_advances RLS uses generic scope policies; payroll-specific least privilege needs review before release.
+- employeeFixedBudget.js calculates contractual base-pay budget, not accrued expense; flags manual salary categories as conflict.
+- wallet_transactions supports account_id, amount, direction, currency, reference_id, restaurant_id and branch_id. treasurySettlementPeriods recognizes owner_salary_payment. Existing Treasury posting and cash movement contracts must be reused after verification.
+
+## UX
+Payroll landing: month, branch, status, search, refresh; compact summary of draft estimates, approved gross earnings, net payable, paid, outstanding, advances and exceptions. Clearly separate budget from posted amounts. Default owner view consolidated; branch manager limited to assigned branch. No loading gate for unrelated chart, payslip or export.
+Monthly payroll: selected employees, base/allowances/overtime/bonuses, deductions, advance applied, payable, paid, remaining, status, details. Desktop responsive table; mobile compact cards, expand on demand; fixed action bar respects safe areas. Batch prepare/approve with preview, no automatic payment. Employee profile links payroll history.
+Pay salary: individual or batch selection, confirmed actual payment date, source Treasury account, method, amount per employee, reference, optional receipt, preview available balance and total after transaction; explicit confirmation. Partial payment allowed. One account per batch; different accounts use separate batches. External bank execution is not part of this flow. Print/download payslip after approval and receipts after payment; private access only. Advance request/approval/disbursement/recovery shown separately. Reports: monthly/branch/employee, overdue, reconciliation, CSV/PDF lazy-loaded.
+
+## Domain model (proposed, no DDL applied)
+- Existing employees: effective-dated compensation contract/history table (base, allowance types, currency, working calendar, effective dates), attendance snapshot and employee identifier. No historical payroll recalculation from current salary or branch.
+- payroll_periods: tenant/restaurant, month, currency, period dates, status open/locked, approved-by/at, unique tenant/month/currency. Multi-branch preparation; approval scope explicit.
+- payroll_runs: extend existing table with immutable branch snapshot, currency, period, contract snapshot/version, gross earnings, approved deductions, advance applied, liability and audit metadata. Preserve old IDs and legacy paid markers. One original run per employee/month, corrections via adjustment entries, never overwrite paid records.
+- payroll_components: itemized earning/deduction/advance allocation, provenance/source ID, effective date, amount, ruleset version.
+- payroll_payment_batches and payroll_payment_allocations: request UUID, immutable scope, account, method, actual payment date, reference, authorized actor, amount, payment/ledger linkage, reversal linkage. Unique request within tenant; replay same payload returns same result; changed payload conflicts.
+- salary advances: request and payment separate; only verified disbursement creates receivable; allocation reduces receivable and payroll payable, unallocated balance carries forward. Existing legacy advances reconciled rather than presumed paid.
+- payroll accounting events: immutable expense/payable/receivable links, wallet transaction and applicable cash movement IDs. Unique event/source references. No duplicate expense via both generic Expenses and payroll.
+- audit events: approvals, payout, reversal, export and scope changes. No sensitive bank info in logs.
+
+## Money and workflow
+Use exact numeric currency scale on server (currency-specific; SAR two decimals); no float as authoritative amount. Explicit attendance calendar and compensation effective dates. Approved overtime/allowances/bonus; distinguish lawful deductions, unpaid leave and advances. Never default missing attendance to absence or silently approve unsupported values. Net = gross - approved deductions - advance allocation; over-recovery is an exception with explicit carry-forward, not clamp and lose receivable.
+Draft -> calculated -> review -> approved/finalized -> partially_paid -> paid. Draft/approved zero net can close via a distinct no-payment action, never create zero wallet withdrawal. Reversal is compensating event; closed month uses approved adjustment in an open period with original reference. Derived payment status based on unreversed verified allocations, not an editable status field. Legacy paid rows with no evidence display legacy/reconciliation-required, never re-pay automatically.
+Accounting: on accrual recognize earned compensation (gross less applicable wage reductions, not cash advances); separately recognize statutory withholding liabilities where relevant and allocate employee advance receivable; on salary payment debit payroll payable, credit Treasury cash/bank. Advance disbursement debits employee receivable and credits Treasury; later recovery clears receivable. P&L recognizes expense once on earned period, not on payment. Fixed salary budget is planning only; reconcile existing manually allocated salary categories before activating payroll actuals. Cash drawer payout affects closing only if actually sourced from that drawer; do not count a bank payout as drawer cash. Owner-funded branch salary uses existing owner settlement classification with actual source account, not duplicate owner expense. Example: base 3500 + approved extras 300 - wage deductions 100 = expense 3700; recover previously paid advance 500 -> remaining payable 3200. Paying 2000 leaves 1200, final payment clears it.
+
+## Server contract (proposed)
+prepare_payroll_period(scope, month): validate allowed branch and effective contracts, return draft estimate with input versions, warnings; paginated.
+approve_payroll_batch(scope, ids, input_versions, request_id): owner/authorized approver only, recompute from authoritative source rows, lock run/period and validate exact snapshot; idempotent accrual posting.
+record_payroll_payment(scope, account_id, allocations, date, reference, request_id): validate authenticated actor, payroll-specific permission, scope for EVERY allocation, active account ownership/branch/currency/method, matching approved run and positive amount <= unpaid. Use existing Treasury transaction semantics and shared lock convention with competing wallet operations; deterministic lock order, recalculate balance under locks. Write payment allocations, wallet debit, applicable cash movement and payable settlement atomically; return committed result. No unverified success or negative wallet. Bank transfer is recorded only when actually executed externally. No service-role credentials in client.
+reverse_payroll_payment(payment_id, reason, request_id): owner-authorized, linked compensating accounting/Treasury records, no hard delete; re-open payable as appropriate and prevent replay.
+Restrict table writes that bypass these RPCs, including existing direct mark-paid routes, after backwards compatibility and access review. Prefer SECURITY INVOKER; if privileged code required use private schema and explicit actor authorization. RLS deny anonymous, separate payroll view/prepare/approve/pay/reverse/export permissions; employee self-service only own records with verified identity mapping. Do not expose all payroll amounts to cashier. Private payslips, short-lived authorized access.
+
+## Migration and rollout
+1. Inventory all existing paid/finalized rows and linked payment evidence, duplicate employee/month, missing branch/currency, advances, manual salary expense categories, historic branch transfers; aggregate-only review, no assumed currency or payment. 
+2. Add backward-compatible schema, RLS and audit; dry-run migrations in isolated environment; no backfill money without reconciled evidence.
+3. Authoritative calculation, approval/accrual and payment/reversal RPCs; integration tests with representative tenants and competing wallet debits. Align existing Treasury/report source-of-truth before activation.
+4. Compact multilingual workspace and payslips; progressive data fetching, scoped paginated queries, lazy PDF/chart modules; preserve employee budget display and existing attendance.
+5. Feature flag per tenant, reconciliation preview, limited pilot; compare expense/liability/cash totals; gate release on browser and financial tests. Saudi-specific labor/GOSI/WPS rules and export formats require verified current requirements and authorized provider integration before any compliance claim. Configurable jurisdiction, no hard-coded legal rates.
+
+## Acceptance
+- Distinct tenants/branches cannot read or pay other employees even via direct API. Manager without payment permission rejected; cashier cannot read payroll.
+- Draft estimate not expense; approved amount immutable; partial payments and exact final balance; zero-net no withdrawal; excess advance exception retained.
+- Concurrent requests never overdraw account or pay run twice; same request retry returns same result; injected failure rolls back ALL ledger/allocation writes. Reversal auditable and restores balances exactly once.
+- Legacy paid without evidence excluded from payable queue until reconciled; no synthetic payment or historic ledger insertion.
+- Attendance/contract changes after finalization do not rewrite snapshots; employee transfer/deactivation retains original branch history.
+- Expenses, P&L, payroll payable, advance receivable, Treasury and drawer reconciled, no duplicate fixed salary cost; no cash movement for bank payout.
+- Bulk selection and partial payout UI with 10/100/1000 employees, pagination, Safari iOS/Chrome mobile/desktop, RTL and keyboard accessibility, no duplicate click.
+- PDF/CSV content matches verified period and scope, sensitive data private; failures visible. Measure actual first-load and payment latency before making speed claims.
