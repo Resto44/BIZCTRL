@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/helpers';
 import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
 import { summarizePayrollWorkspace, filterPayrollWorkspace } from '@/lib/payrollWorkspaceSummary';
 import PayrollBatchPayment from './PayrollBatchPayment';
+import PayrollRefund from './PayrollRefund';
 import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
 
 const STATUS_COLORS = {
@@ -338,7 +339,8 @@ export default function PayrollReport() {
             {row._saved && !row.settlement_currency && ['finalized','paid'].includes(row.status) && <p className="mb-2 text-xs text-amber-700">{label('Legacy payroll — reconciliation required before Treasury payment','راتب سابق — يلزم المطابقة قبل الدفع من الخزينة','معاش تاریخی — قبل از پرداخت نیاز به تطبیق دارد')}</p>}
             {/* Actions */}
             {role === 'owner' && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {row._saved && row.settlement_currency && toNumber(row.treasury_paid_amount)>0 && <PayrollRefund row={row} restaurantId={activeRestaurant.id} disabled={saving||loadingData||loadingError}/>}
                 {(!row.status || row.status === 'draft') && (
                   <Button size="sm" variant="outline" className="flex-1 text-xs min-h-11" onClick={() => setConfirmFinalize(row)} disabled={saving || loadingData || loadingError || invalidRules.length > 0}>
                     Finalize
