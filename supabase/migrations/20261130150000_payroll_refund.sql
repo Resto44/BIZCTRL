@@ -1,3 +1,11 @@
+-- A client must not create a refund-shaped transaction without a linked payroll reversal.
+CREATE OR REPLACE FUNCTION payroll_private.guard_wallet() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+ IF TG_OP<>'INSERT' AND (OLD.reference_id LIKE 'payroll:%' OR OLD.transaction_type='owner_salary_refund') THEN RAISE EXCEPTION 'PAYROLL_TREASURY_IMMUTABLE'; END IF;
+ IF TG_OP<>'DELETE' AND (NEW.reference_id LIKE 'payroll:%' OR NEW.transaction_type='owner_salary_refund') AND current_user IN ('authenticated','anon') THEN RAISE EXCEPTION 'PAYROLL_USE_SETTLEMENT_RPC'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END; $$;
 -- Compensating owner payroll refund; actual money returned, no deletion or new expense.
 CREATE UNIQUE INDEX IF NOT EXISTS payroll_reversal_original_unique ON public.wallet_transactions(reference_id) WHERE transaction_type='owner_salary_refund' AND reference_id LIKE 'payroll:reverse:%';
 CREATE OR REPLACE FUNCTION payroll_private.reverse_payment(p_run uuid,p_payment uuid,p_request uuid,p_reason text,p_confirm boolean)
