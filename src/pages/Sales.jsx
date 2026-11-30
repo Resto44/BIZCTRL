@@ -435,13 +435,13 @@ export default function Sales() {
   const autoGenerateInvoice = async (saleData, saleId) => {
     // Fired in background — do NOT await this in handleSave to keep UI fast.
     try {
-      // Give the DB a moment to process the trigger
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Fetch the generated invoice from the DB
-      const invoices = asRecordArray(await base44.entities.SalesInvoice.filter({ sale_id: saleId }));
-      const invoice = invoices[0] || null;
-
+      // The canonical invoice is committed by the server trigger together with
+      // the closing. Never allocate another number or pick a legacy duplicate.
+      if (!saleData.restaurant_id || !saleData.invoice_number) return;
+      const { data: invoice, error } = await supabase.from('sales_invoices')
+        .select('*').eq('restaurant_id', saleData.restaurant_id)
+        .eq('sale_id', saleId).eq('invoice_number', saleData.invoice_number).maybeSingle();
+      if (error) throw error;
       if (!invoice) return;
 
       // Generate and store permanent PDF in background
@@ -482,38 +482,17 @@ export default function Sales() {
     setExpandedClosingId(null);
   }, []);
 
-  const runClosingFinalizationSideEffects = useCallback(async (saleData, savedClosing, previousClosing, proofUrl, ocr) => {
-    // The database has already committed the finalization. Run legacy downstream
-    // integrations only for the one successful state transition, never for an
-    // idempotent retry or an ordinary draft save.
+  const runClosingFinalizationSideEffects = (savedClosing, previousClosing) => {
     if (!savedClosing?._finalizedTransition || savedClosing?._idempotent) return;
-
-    try {
-      const { generateSalesInvoiceNumber, createSalesInvoice } = await import('@/lib/salesInvoiceService');
-      const invoiceNum = saleData.invoice_number || await generateSalesInvoiceNumber(saleData.restaurant_id, saleData.date);
-      await createSalesInvoice({
-        invoiceNumber: invoiceNum,
-        saleId: savedClosing.id,
-        saleData: savedClosing,
-        restaurantId: saleData.restaurant_id,
-        createdBy: saleData.created_by || user?.email,
-      });
-    } catch (error) {
-      console.warn('[Sales] Closing invoice creation failed after finalization:', error?.message || error);
-    }
-
     // Wallet-first settlement is part of the canonical finalization transaction.
-    // Customer Credit receivables are written in the finalized Closing database
-    // transaction. Do not create a second post-commit debt or payment record.
+    // The database trigger also creates the canonical sales invoice. The client
+    // must never create a second invoice or allocate another invoice number.
     invalidateCustomerReceivableQueries(qc);
-
-    autoGenerateInvoice(savedClosing, savedClosing.id);
-    try {
-      await notif.sale({ branch: savedClosing.branch, amount: dailySalesTotal(savedClosing), action: previousClosing ? 'update' : 'create' });
-    } catch (error) {
-      console.warn('[Sales] Closing finalization notification failed:', error?.message || error);
-    }
-  }, [autoSettle, notif, user?.email]);
+    void autoGenerateInvoice(savedClosing, savedClosing.id);
+    // Notification delivery is supplemental; do not block the committed save.
+    void Promise.resolve().then(() => notif.sale({ branch: savedClosing.branch, amount: dailySalesTotal(savedClosing), action: previousClosing ? 'update' : 'create' }))
+      .catch(error => console.warn('[Sales] Closing finalization notification failed:', error?.message || error));
+  };
 
   const handleSave = async (data, proofUrl, ocr) => {
     const activeBranch = branches.find((branch) => String(branch.id) === String(selectedBranchId));
@@ -547,9 +526,13 @@ export default function Sales() {
     };
     try {
       const saved = await saveClosingSession({ payload, closingId: editing?.id || null });
-      await runClosingFinalizationSideEffects(payload, saved, editing, proofUrl, ocr);
       setEditing(saved);
+      // Seed only the exact current history cache from the committed response.
+      // The scoped server refresh still runs, but must not delay acknowledgment.
+      qc.setQueryData(['sales', activeRestaurant?.id, selectedBranchId, selectedBranchKey, isAllBranches], previous =>
+        Array.isArray(previous) ? [saved, ...previous.filter(row => row.id !== saved.id)] : previous);
       invalidateSalesQueries();
+      runClosingFinalizationSideEffects(saved, editing);
       return saved;
     } catch (error) {
       error.userMessage = error.userMessage || closingSaveErrorMessage(error);
