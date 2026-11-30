@@ -1,4 +1,4 @@
-import { buildFullSalesAnalyticsReport } from '@/lib/fullSalesAnalyticsReport';
+import { buildReportPurchasedProducts } from '@/lib/fullSalesAnalyticsReport';
 import { fetchReportStockConsumption } from '@/lib/reportStockConsumption';
 /**
  * Reports.jsx — ERP Sales Analytics Dashboard
@@ -9,8 +9,9 @@ import { fetchReportStockConsumption } from '@/lib/reportStockConsumption';
  * Cost Control, Profit Analysis, PDF Report.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useMemo, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useWorkspaceTabActive } from '@/lib/WorkspaceTabVisibilityContext';
 import { supabase } from '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
@@ -39,7 +40,6 @@ import {
   computeProfitAnalysis,
   generateRecommendations,
 } from '@/services/salesAnalyticsEngine';
-import { generateSalesAnalyticsPDF } from '@/lib/salesAnalyticsPdf';
 import { buildOperationsPdfReport } from '@/lib/operationsPdfReport';
 import PaymentAnalyticsERP from '@/components/reports/PaymentAnalyticsERP';
 import { SALES_REPORT_PERIODS, salesReportDateRange, buildSalesReportSnapshot, salesReportGrowth } from '@/lib/salesReportPeriod';
@@ -123,6 +123,9 @@ function KPICard({ label, value, sub, trend, icon: Icon, color = 'blue' }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function Reports() {
   const { t, currency, lang, dir } = useLanguage();
+  const queryClient = useQueryClient();
+  const workspaceTabActive = useWorkspaceTabActive();
+  const pdfInFlight = useRef(false);
   const { branches, activeRestaurant, isBranchScoped } = useTenant();
   const {
     selectedBranchId,
@@ -141,17 +144,18 @@ export default function Reports() {
     fa: {branch:'شعبه',all:'تمام شعبه‌ها',selected:'نمایش اطلاعات',period:'دوره گزارش',today:'امروز',yesterday:'دیروز',week:'این هفته',month:'این ماه',year:'امسال',from:'از',to:'تا',confirmed:'فقط فروشات نهایی',netMargin:'حاشیه فایده خالص',grossMargin:'حاشیه فایده ناخالص',cost:'خریدهای تأییدشده',variable:'مصارف متغیر',fixed:'سهم مصارف ثابت',transactions:'بستن‌های نهایی فروش',average:'میانگین روزانه فروش',sales:'فروشات',cash:'فروشات نقد',network:'فروشات شبکه',credit:'فروشات نسیه',other:'منابع دیگر',growth:'مقایسه با دوره پیشین',noGrowth:'فروشات قابل مقایسه موجود نیست',warning:'پیش‌نویس و تحویل وجه نقد در فروش شامل نیست. شبکه و نسیه بخشی از فروش‌اند.',reference:'بخش‌های پایین تحلیل تاریخی ماه و سال تقویمی را نشان می‌دهند.',error:'اطلاعات گزارش کامل بارگذاری نشد. خروجی PDF موقتاً غیرفعال است.',periodTitle:'خلاصه دوره انتخاب‌شده'},
   })[lang] || null;
   const copy = ui || {branch:'Branch', all:'All branches', selected:'Showing data for', period:'Report period', today:'Today', yesterday:'Yesterday', week:'This week', month:'This month', year:'This year', from:'From', to:'To', confirmed:'Finalized sales only', netMargin:'Net margin', grossMargin:'Gross margin', cost:'Approved purchases', variable:'Variable expenses', fixed:'Allocated fixed costs', transactions:'Finalized closings', average:'Average daily sales', sales:'Sales', cash:'Cash sales', network:'Network sales', credit:'Credit sales', other:'Other revenue', growth:'Compared with prior period', noGrowth:'No comparable previous sales', warning:'Confirmed closings only.', reference:'Historical calendar views below.', error:'Report data unavailable', periodTitle:'Selected period summary'};
-  const { revenueSources, isLoading: loadingSources } = useSalesSources({
+  const { revenueSources, isLoading: loadingSources, error: sourcesError } = useSalesSources({
     branchId: isAllBranches ? undefined : selectedBranchId,
   });
 
   // Reports inherit the same tenant-authorized UUID selection as the Owner dashboard.
   // A branch UUID is always combined with the active restaurant ID; there is no
   // branch-name fallback and no independent report-page selection state.
-  const hasScope = Boolean(activeRestaurant?.id);
+  const hasScope = Boolean(activeRestaurant?.id && (isAllBranches || selectedBranchId));
+  const readEnabled = hasScope && workspaceTabActive;
   // Every page is tenant + authorized branch scoped. The old 2,000-row limit
   // silently truncated year reports; page by 500 and fail closed on errors.
-  const fetchReportRows = async (table, legacyColumn = 'branch', orderColumn = 'date') => {
+  const fetchReportRows = async (table, legacyColumn = 'branch', orderColumn = 'date', filter = q => q) => {
     if (!activeRestaurant?.id) return [];
     const load = async applyScope => {
       const all = [];
@@ -160,7 +164,7 @@ export default function Reports() {
         let q = supabase.from(table).select('*').eq('restaurant_id', activeRestaurant.id)
           .gte(orderColumn, earliestReportDate).lte(orderColumn, end)
           .order(orderColumn, { ascending: false }).order('id', { ascending: false });
-        q = applyScope(q).range(offset, offset + 499);
+        q = applyScope(filter(q)).range(offset, offset + 499);
         const { data, error } = await q;
         if (error) throw error;
         all.push(...(data || []));
@@ -212,23 +216,23 @@ export default function Reports() {
   // ── Data fetching ──────────────────────────────────────────────────────────
   const { data: sales = [], isLoading: loadingSales, isError: salesError } = useQuery({
     queryKey: ['sales', 'reports', activeRestaurant?.id, selectedBranchId],
-    queryFn: async () => (await fetchReportRows('daily_sales')).filter(row => ['finalized','locked'].includes(row.closing_state)),
+    queryFn: async () => (await fetchReportRows('daily_sales', 'branch', 'date', q => q.in('closing_state', ['finalized','locked']))).filter(row => ['finalized','locked'].includes(row.closing_state)),
     staleTime: 120000,
-    enabled: hasScope,
+    enabled: readEnabled,
   });
 
   // Driver collections are a verified SUBSET of finalized Sales Closing.
   // Failed or truncated driver reads block PDF export rather than claim zero.
-  const {data:driverSalesEntries=[],isLoading:loadingDriverEntries,isError:driverEntriesError}=useQuery({
+  const driverEntriesOptions = {
     queryKey:['pdf_driver_sales_entries',activeRestaurant?.id,selectedBranchId,earliestReportDate,todayReportDate],
     queryFn:()=>fetchReportRows('driver_sales_entries',null),
-    staleTime:60000,enabled:hasScope,
-  });
-  const {data:pdfDrivers=[],isLoading:loadingPdfDrivers,isError:pdfDriversError}=useQuery({
+    staleTime:60000,
+  };
+  const pdfDriversOptions = {
     queryKey:['pdf_drivers',activeRestaurant?.id,selectedBranchId],
     queryFn:()=>fetchOperationsRows('drivers',{legacyColumn:null}),
-    staleTime:60000,enabled:hasScope,
-  });
+    staleTime:60000,
+  };
 
   const { data: purchases = [], isLoading: loadingPurchases, isError: purchasesError } = useQuery({
     queryKey: ['purchases_erp', activeRestaurant?.id, selectedBranchId],
@@ -240,22 +244,21 @@ export default function Reports() {
       );
     },
     staleTime: 120000,
-    enabled: hasScope,
+    enabled: readEnabled,
   });
 
   const { data: expenses = [], isLoading: loadingExpenses, isError: expensesError } = useQuery({
     queryKey: ['expenses', 'reports', activeRestaurant?.id, selectedBranchId],
     queryFn: () => fetchReportRows('expenses', 'branch_key'),
     staleTime: 120000,
-    enabled: hasScope,
+    enabled: readEnabled,
   });
 
-  const { data: walletTransactions = [], isLoading: loadingWallet, isError: walletError } = useQuery({
+  const walletOptions = {
     queryKey: ['wallet_transactions', 'reports', activeRestaurant?.id, selectedBranchId],
     queryFn: () => fetchReportRows('wallet_transactions', 'branch', 'transaction_date'),
     staleTime: 60000,
-    enabled: hasScope,
-  });
+  };
 
   // Expense categories — needed for fixed vs variable proration
   const { data: expenseCategories = [], isLoading: loadingCategories, isError: categoriesError } = useQuery({
@@ -267,27 +270,38 @@ export default function Reports() {
       return (data||[]).filter(c=>isAllBranches||!c.branch_id||String(c.branch_id)===String(selectedBranchId));
     },
     staleTime: 300000,
-    enabled: hasScope,
+    enabled: readEnabled,
   });
 
-  const {data: reportInventory = [],isLoading:loadingInventory,isError:inventoryError} = useQuery({
+  // The first screen requires only finalized sales, approved purchases,
+  // expenses, expense categories and the canonical revenue source configuration.
+  const isLoading = !hasScope || loadingSales || loadingPurchases || loadingExpenses || loadingSources || loadingCategories;
+  const hasReportError = Boolean(salesError || purchasesError || expensesError || categoriesError || sourcesError);
+  const secondaryEnabled = readEnabled && !isLoading && !hasReportError;
+  const inventoryOptions = {
     queryKey:['report_inventory_snapshot',activeRestaurant?.id,selectedBranchId],
-    queryFn:()=>fetchOperationsRows('inventory'),enabled:hasScope,staleTime:60000,
-  });
-  const {data: reportStockMovements = [],isLoading:loadingMovements,isError:movementsError} = useQuery({
+    queryFn:()=>fetchOperationsRows('inventory'),staleTime:60000,
+  };
+  const movementOptions = {
     queryKey:['report_stock_movements',activeRestaurant?.id,selectedBranchId,reportRange.from,reportRange.to],
     queryFn:()=>fetchReportStockConsumption({db:supabase,restaurantId:activeRestaurant.id,
       branchId:isAllBranches?null:selectedBranchId,range:reportRange}),
-    enabled:hasScope,staleTime:60000,
-  });
-  const {data: reportDebts = [],isLoading:loadingDebts,isError:debtsError} = useQuery({
+    staleTime:60000,
+  };
+  const debtOptions = {
     queryKey:['report_open_debts_snapshot',activeRestaurant?.id,selectedBranchId],
-    queryFn:()=>fetchOperationsRows('debt_records'),enabled:hasScope,staleTime:60000,
-  });
-  const isLoading = loadingSales || loadingPurchases || loadingExpenses || loadingSources || loadingCategories ||
-    loadingInventory || loadingMovements || loadingDebts || loadingWallet || loadingDriverEntries || loadingPdfDrivers;
-  const hasReportError = salesError || purchasesError || expensesError || categoriesError ||
-    inventoryError || movementsError || debtsError || walletError || driverEntriesError || pdfDriversError;
+    queryFn:()=>fetchOperationsRows('debt_records'),staleTime:60000,
+  };
+  const {data:walletTransactions=[],isSuccess:walletReady,isError:walletError}=useQuery({...walletOptions,enabled:secondaryEnabled});
+  const {data:reportInventory=[],isSuccess:inventoryReady,isError:inventoryError}=useQuery({...inventoryOptions,enabled:secondaryEnabled});
+  const {data:reportStockMovements=[],isSuccess:movementsReady,isError:movementsError}=useQuery({...movementOptions,enabled:secondaryEnabled});
+  const operationsReady = inventoryReady && movementsReady && !inventoryError && !movementsError;
+  const operationReadError = inventoryError || movementsError;
+  const reportDataStatus = (error) => (
+    <p role={error?'alert':'status'} className="rounded-lg border p-3 text-sm text-muted-foreground">
+      {error ? copy.error : t('loading')}
+    </p>
+  );
 
   const periodSnapshot = useMemo(() => buildSalesReportSnapshot({
     sales,purchases,expenses,expenseCategories,revenueSources,
@@ -326,12 +340,12 @@ export default function Reports() {
 
   // Finance and operations pages both use the same period selection; the
   // branch rows cannot contain data outside the report's authorized scope.
-  const operationsReport = useMemo(()=>buildOperationsPdfReport({
+  const operationsReport = useMemo(()=>operationsReady ? buildOperationsPdfReport({
     branches:scopedBranches,sales,purchases,expenses,expenseCategories,
     inventory:reportInventory,inventoryTransactions:reportStockMovements,
-    customerDebts:reportDebts,range:reportRange,revenueSources,
-  }),[scopedBranches,sales,purchases,expenses,expenseCategories,reportInventory,
-      reportStockMovements,reportDebts,reportRange,revenueSources]);
+    range:reportRange,revenueSources,
+  }) : null,[operationsReady,scopedBranches,sales,purchases,expenses,expenseCategories,reportInventory,
+      reportStockMovements,reportRange,revenueSources]);
 
   const branchPerf = useMemo(
     () => computeBranchPerformance(scopedBranches, sales, purchases, expenses, revenueSources, expenseCategories),
@@ -353,22 +367,45 @@ export default function Reports() {
     [executive, cost, branchPerf]
   );
 
-  const fullAnalytics = useMemo(()=>buildFullSalesAnalyticsReport({
-    sales,purchases,walletTransactions,driverSalesEntries,drivers:pdfDrivers,snapshot:periodSnapshot,previousSnapshot,
-    operationsReport,range:reportRange,revenueSources,branches:scopedBranches,lang,historyAvailable:true,
-  }),[sales,purchases,walletTransactions,driverSalesEntries,pdfDrivers,periodSnapshot,previousSnapshot,operationsReport,reportRange,revenueSources,scopedBranches,lang]);
-  const productQtyAnalytics = {
-    monthlyProducts:fullAnalytics.products.map(p=>({productId:p.id,productName:p.name,totalQuantity:p.quantity,unit:p.unit,totalCost:p.cost})),
-  };
+  const productQtyAnalytics = useMemo(() => ({
+    monthlyProducts:buildReportPurchasedProducts(purchases,reportRange).map(p=>({productId:p.id,productName:p.name,totalQuantity:p.quantity,unit:p.unit,totalCost:p.cost})),
+  }),[purchases,reportRange]);
 
   // ── PDF Generation ─────────────────────────────────────────────────────────
-  const [pdfStatus, setPdfStatus] = useState('idle'); // idle | generating | done | error
+  const [pdfStatus, setPdfStatus] = useState('idle');
   const [pdfError, setPdfError] = useState(null);
+  const reportScope = JSON.stringify([activeRestaurant?.id,selectedBranchId,reportRange.from,reportRange.to]);
+  const reportScopeRef = useRef(reportScope);
+  reportScopeRef.current = reportScope;
 
-  const handleGeneratePDF = useCallback(async () => {
+  const handleGeneratePDF = async () => {
     if (hasReportError || isLoading) return;
+    if (pdfInFlight.current) return;
+    pdfInFlight.current = true;
     setPdfStatus('generating');setPdfError(null);
     try {
+      // PDF-only sources are fetched only after an explicit export request.
+      // Shared queries reuse any in-flight on-screen fetch and cached data.
+      const [pdfWallet,pdfInventory,pdfMovements,reportDebts,driverSalesEntries,pdfDrivers,{generateSalesAnalyticsPDF},{buildFullSalesAnalyticsReport}] = await Promise.all([
+        queryClient.fetchQuery(walletOptions),
+        queryClient.fetchQuery(inventoryOptions),
+        queryClient.fetchQuery(movementOptions),
+        queryClient.fetchQuery(debtOptions),
+        queryClient.fetchQuery(driverEntriesOptions),
+        queryClient.fetchQuery(pdfDriversOptions),
+        import('@/lib/salesAnalyticsPdf'),
+        import('@/lib/fullSalesAnalyticsReport'),
+      ]);
+      if (reportScopeRef.current !== reportScope) { setPdfStatus('idle'); return; }
+      const operationsReport = buildOperationsPdfReport({
+        branches:scopedBranches,sales,purchases,expenses,expenseCategories,
+        inventory:pdfInventory,inventoryTransactions:pdfMovements,
+        customerDebts:reportDebts,range:reportRange,revenueSources,
+      });
+      const fullAnalytics = buildFullSalesAnalyticsReport({
+        sales,purchases,walletTransactions:pdfWallet,driverSalesEntries,drivers:pdfDrivers,snapshot:periodSnapshot,previousSnapshot,
+        operationsReport,range:reportRange,revenueSources,branches:scopedBranches,lang,historyAvailable:true,
+      });
       await generateSalesAnalyticsPDF({
         snapshot:periodSnapshot,previousSnapshot,growth:periodGrowth,
         range:reportRange, branchLabel:isAllBranches?copy.all:selectedBranchLabel,
@@ -380,20 +417,10 @@ export default function Reports() {
       console.error('PDF report generation failed',e);
       setPdfError(e.message || 'PDF generation failed');
       setPdfStatus('error');
+    } finally {
+      pdfInFlight.current = false;
     }
-  },[hasReportError,isLoading,periodSnapshot,previousSnapshot,periodGrowth,reportRange,isAllBranches,copy.all,selectedBranchLabel,activeRestaurant?.name,currency,lang,dir,operationsReport,fullAnalytics]);
-
-  // ── Loading state ──────────────────────────────────────────────────────────
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center space-y-2">
-          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
-          <p className="text-sm text-muted-foreground">{t('loading')}</p>
-        </div>
-      </div>
-    );
-  }
+  };
 
   // ── PDF button ─────────────────────────────────────────────────────────────
   const PDFButton = (
@@ -460,6 +487,8 @@ export default function Reports() {
       )}
 
       {hasReportError && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{copy.error}</div>}
+      {isLoading && !hasReportError && <div role="status" className="rounded-xl border bg-background p-4"><div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t('loading')}</div><div className="mt-3 h-24 animate-pulse rounded-xl bg-muted" /></div>}
+      {!isLoading && !hasReportError && <>
       <Section title={copy.periodTitle} icon={Activity} defaultOpen>
         <div data-testid="sales-period-summary" className="space-y-3">
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-4 text-white shadow-lg shadow-blue-700/10">
@@ -597,6 +626,7 @@ export default function Reports() {
 
       {/* ── 5. NETWORK ANALYTICS ─────────────────────────────────────────── */}
       <Section title={t('network_analytics_section')} icon={Wifi}>
+        {!walletReady || walletError ? reportDataStatus(walletError) : <>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2">
           <KPICard label={t('today_network')}     value={fmtC(network.todayNetwork, currency)}     icon={Wifi}    color="blue" />
           <KPICard label={t('yesterday_network')} value={fmtC(network.yesterdayNetwork, currency)} icon={Wifi}    color="slate" />
@@ -607,6 +637,7 @@ export default function Reports() {
           <KPICard label={t('pending_settlement')} value={fmtC(network.pending, currency)}    icon={AlertTriangle} color={network.pending > 0 ? 'amber' : 'green'} />
           <KPICard label={t('net_difference')}     value={fmtC(network.difference, currency)} icon={Minus}        color={network.difference >= 0 ? 'blue' : 'red'} />
         </div>
+        </>}
       </Section>
 
       {/* ── 6. BRANCH PERFORMANCE ────────────────────────────────────────── */}
@@ -785,7 +816,7 @@ export default function Reports() {
         <div className="mt-3 border-t pt-3 space-y-2">
           <p className="text-xs font-semibold">{lang==='fa'?'مصرف و فروش ثبت‌شدهٔ انبار':lang==='ar'?'الاستهلاك والبيع المسجل للمخزون':'Recorded inventory usage and sales'}</p>
           <p className="text-xs text-muted-foreground">{lang==='fa'?'خریداری به معنی مصرف نیست. واحدهای متفاوت جمع نمی‌شوند.':lang==='ar'?'الشراء لا يعني الاستهلاك. لا تُجمع الوحدات المختلفة.':'Purchases are not consumption. Different units are kept separate.'}</p>
-          {operationsReport.consumption.length ? operationsReport.consumption.map(p=>(
+          {!operationsReady ? reportDataStatus(operationReadError) : operationsReport.consumption.length ? operationsReport.consumption.map(p=>(
             <div key={p.id+':'+p.unit} className="flex flex-wrap justify-between gap-2 text-xs border-b py-2">
               <strong>{p.name}</strong><span>{lang==='fa'?'مصرف':lang==='ar'?'مستهلك':'Used'}: {p.usedQuantity} {p.unit}</span>
               <span>{lang==='fa'?'فروش':lang==='ar'?'مباع':'Sold'}: {p.soldQuantity} {p.unit}</span>
@@ -823,6 +854,7 @@ export default function Reports() {
           </div>
         </div>
       </Section>
+      </>}
     </div>
   );
 }
