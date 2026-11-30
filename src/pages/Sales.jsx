@@ -485,6 +485,8 @@ export default function Sales() {
   const runClosingFinalizationSideEffects = (savedClosing, previousClosing) => {
     if (!savedClosing?._finalizedTransition || savedClosing?._idempotent) return;
     // Wallet-first settlement is part of the canonical finalization transaction.
+    // Customer Credit receivables are written in the finalized Closing database
+    // transaction; no client-side debt write is permitted.
     // The database trigger also creates the canonical sales invoice. The client
     // must never create a second invoice or allocate another invoice number.
     invalidateCustomerReceivableQueries(qc);
