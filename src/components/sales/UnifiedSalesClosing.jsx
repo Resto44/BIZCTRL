@@ -1700,11 +1700,8 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      if (customerCreditSales.some((entry) => (Number(entry.amount) || 0) > 0 && entry.customer_id)) {
-        // Refresh the display snapshot immediately before save. The transactional
-        // RPC re-reads the same canonical rows under lock before it persists.
-        await refetchCustomers();
-      }
+      // The transactional finalization RPC validates canonical credit under lock.
+      // An extra display refresh here cannot change the submitted form snapshot.
       console.log('[UnifiedSalesClosing] Building payload...');
       // The credit source is saved as a regular sales-source snapshot for audit
       // and revenue presentation; the corresponding outstanding balance is
@@ -1829,8 +1826,14 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       const saved = await onSubmit(payload);
       setFundingPlan(null);
       setSavedClosing(saved || { id: initial?.id || null, status: 'saved' });
-      invalidateCustomerReceivableQueries(queryClient);
-      await Promise.all([refetchCustomers(), refetchCashLedger(), queryClient.invalidateQueries({queryKey: ['simple-closing-funding']})]);
+      // Finalized credit and cash queries are invalidated by the parent exactly
+      // once. Do not hold the saving state after an authoritative commit.
+      if (saved?.closing_state === 'finalized') {
+        void queryClient.invalidateQueries({queryKey: ['simple-closing-funding']});
+      } else {
+        // Draft stays editable: refresh the ledger before allowing finalization.
+        await refetchCashLedger();
+      }
       console.log('[UnifiedSalesClosing] onSubmit(payload) SUCCESS');
 
     } catch (err) {
