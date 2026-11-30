@@ -4,17 +4,20 @@ const cents = value => {
   return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
 };
 export function summarizePayrollWorkspace(rows = []) {
-  const totals = {estimated:0, approved:0, outstanding:0, legacyPaid:0, bonuses:0, deductions:0, advances:0, count:0};
+  const totals = {estimated:0, approved:0, outstanding:0, legacyPaid:0, treasuryPaid:0, bonuses:0, deductions:0, advances:0, count:0};
   for (const row of rows) {
     if (!row) continue;
     totals.count++;
     const amount = cents(row.final_salary);
     if (row._saved && row.status === 'paid') {
       totals.approved += amount;
-      totals.legacyPaid += amount;
+      if (row.settlement_currency) totals.treasuryPaid += cents(row.treasury_paid_amount);
+      else totals.legacyPaid += amount;
     } else if (row._saved && row.status === 'finalized') {
       totals.approved += amount;
-      totals.outstanding += amount;
+      const paid = row.settlement_currency ? cents(row.treasury_paid_amount) : 0;
+      totals.treasuryPaid += paid;
+      totals.outstanding += Math.max(0,amount-paid);
     } else {
       totals.estimated += amount;
     }
