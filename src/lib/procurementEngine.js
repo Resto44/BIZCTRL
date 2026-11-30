@@ -14,6 +14,7 @@
 import { supabase } from '@/api/supabaseClient';
 import { format } from 'date-fns';
 import {normalizePurchaseInvoiceDates} from './purchaseInvoiceDates.js';
+import {processPurchaseProductGroups} from './purchasePostingConcurrency.js';
 
 // ── Approval Threshold ─────────────────────────────────────────────────────
 const AUTO_APPROVE_THRESHOLD = 5000;
@@ -309,8 +310,7 @@ export async function processApprovedInvoice(invoice, createdBy) {
 
   // 1. Update inventory for each line item. Additional document-level costs are
   // allocated once, proportionally, through the existing inventory-cost model.
-  for (const item of inventoryLines) {
-    if (!item.product_id) continue;
+  await processPurchaseProductGroups(inventoryLines, async item => {
     await updateInventoryOnPurchase({
       productId:    item.product_id,
       productName:  item.product_name,
@@ -323,7 +323,7 @@ export async function processApprovedInvoice(invoice, createdBy) {
       supplierName: invoice.supplier_name,
       invoiceId:    invoice.id,
     });
-  }
+  });
 
   // 2. Create supplier debt record if not fully paid
   const paidAmount = invoice.paid_amount || 0;
