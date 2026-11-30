@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import BranchSelect from '@/components/shared/BranchSelect';
 import { formatCurrency } from '@/lib/helpers';
 import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
+import { summarizePayrollWorkspace, filterPayrollWorkspace } from '@/lib/payrollWorkspaceSummary';
 import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
 
 const STATUS_COLORS = {
@@ -31,13 +32,16 @@ function safeToFixed(value, decimals = 1) {
 }
 
 export default function PayrollReport() {
-  const { currency, translateLiteral } = useLanguage();
+  const { currency, translateLiteral, lang } = useLanguage();
+  const label = (en, ar, fa) => lang === 'ar' ? ar : lang === 'fa' ? fa : en;
   const { activeRestaurant } = useTenant();
   const [confirmPaid, setConfirmPaid] = useState(null);
   const { role } = useRole();
   const qc = useQueryClient();
   const [month, setMonth] = useState(currentMonth());
   const [filterBranch, setFilterBranch] = useState('all');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [confirmFinalize, setConfirmFinalize] = useState(null);
   const [generating, setGenerating] = useState(false);
 
@@ -53,31 +57,32 @@ export default function PayrollReport() {
     queryFn: () => fetchRows('employees', q => q.eq('restaurant_id', activeRestaurant.id).order('full_name')),
     enabled: !!activeRestaurant?.id,
   });
-  const { data: attendanceAll = [], isError: attendanceError } = useQuery({
+  const { data: attendanceAll = [], isLoading: loadingAttendance, isError: attendanceError } = useQuery({
     queryKey: ['payroll-attendance', activeRestaurant?.id, month],
     queryFn: () => fetchRows('attendance', q => q.eq('restaurant_id', activeRestaurant.id).gte('date', from).lte('date', to)),
     enabled: !!activeRestaurant?.id,
   });
-  const { data: bonusesAll = [], isError: bonusesError } = useQuery({
+  const { data: bonusesAll = [], isLoading: loadingBonuses, isError: bonusesError } = useQuery({
     queryKey: ['payroll-bonuses', activeRestaurant?.id, month],
     queryFn: () => fetchRows('employee_bonuses', q => q.eq('restaurant_id', activeRestaurant.id).gte('date', from).lte('date', to)),
     enabled: !!activeRestaurant?.id,
   });
-  const { data: advancesAll = [], isError: advancesError } = useQuery({
+  const { data: advancesAll = [], isLoading: loadingAdvances, isError: advancesError } = useQuery({
     queryKey: ['payroll-advances', activeRestaurant?.id, month],
     queryFn: () => fetchRows('salary_advances', q => q.eq('restaurant_id', activeRestaurant.id).eq('month', month)),
     enabled: !!activeRestaurant?.id,
   });
-  const { data: rulesAll = [], isError: rulesError } = useQuery({
+  const { data: rulesAll = [], isLoading: loadingRules, isError: rulesError } = useQuery({
     queryKey: ['payroll-rules', activeRestaurant?.id],
     queryFn: () => fetchRows('deduction_rules', q => q.eq('restaurant_id', activeRestaurant.id).order('created_date')),
     enabled: !!activeRestaurant?.id,
   });
-  const { data: payrollRuns = [], isError: runsError } = useQuery({
+  const { data: payrollRuns = [], isLoading: loadingRuns, isError: runsError } = useQuery({
     queryKey: ['payroll_runs', activeRestaurant?.id, month],
     queryFn: () => fetchRows('payroll_runs', q => q.eq('month', month).eq('restaurant_id', activeRestaurant.id)),
     enabled: !!activeRestaurant?.id,
   });
+  const loadingData = !activeRestaurant?.id || loadingEmployees || loadingAttendance || loadingBonuses || loadingAdvances || loadingRules || loadingRuns;
   const loadingError = employeesError || attendanceError || bonusesError || advancesError || rulesError || runsError;
   const invalidRules = rulesAll.filter(rule => rule.deduction_type === 'daily_fraction'
     && !(Number(rule.amount) > 0 && Number(rule.amount) <= 1));
@@ -119,7 +124,7 @@ export default function PayrollReport() {
 
   const saving = createRun.isPending || updateRun.isPending;
   const handleFinalize = async (row) => {
-    if (saving || loadingError || invalidRules.length || !activeRestaurant?.id || row.status === 'paid') return;
+    if (saving || loadingData || loadingError || invalidRules.length || !activeRestaurant?.id || row.status === 'paid') return;
     try {
       if (row._saved) {
         if (row.status !== 'draft') throw new Error('Only draft payroll can be finalized.');
@@ -159,7 +164,7 @@ export default function PayrollReport() {
   };
 
   const handleMarkPaid = async (row) => {
-    if (!row?._saved || saving || row.status !== 'finalized') return;
+    if (!row?._saved || saving || loadingData || loadingError || row.status !== 'finalized') return;
     try {
       // Status is a manual payment acknowledgment, not a Treasury transfer.
       // payroll_runs does not have a paid_date column.
@@ -178,13 +183,14 @@ export default function PayrollReport() {
   };
 
   const exportCSV = () => {
+    if (loadingData || loadingError) return;
     const headers = ['Employee','Branch','Base Salary','Bonuses','Deductions','Advances','Final Salary','Status'];
     const csvCell = value => {
       const raw = String(value ?? '');
       const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
       return `"${safe.replace(/"/g, '""')}"`;
     };
-    const csvRows = rows.map(r => [r.employee_name, r.branch, r.base_salary,
+    const csvRows = visibleRows.map(r => [r.employee_name, r.branch, r.base_salary,
       r.bonuses, r.deductions, r.advances, r.final_salary, r.status || 'draft']);
     const csv = '\uFEFF' + [headers, ...csvRows].map(r => r.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -195,14 +201,9 @@ export default function PayrollReport() {
     URL.revokeObjectURL(url);
   };
 
-  const totals = useMemo(() => ({
-    base: rows.reduce((s, r) => s + toNumber(r?.base_salary), 0),
-    bonuses: rows.reduce((s, r) => s + toNumber(r?.bonuses), 0),
-    deductions: rows.reduce((s, r) => s + toNumber(r?.deductions), 0),
-    advances: rows.reduce((s, r) => s + toNumber(r?.advances), 0),
-    final: rows.reduce((s, r) => s + toNumber(r?.final_salary), 0),
-    unpaid: rows.filter(r => r?.status === 'finalized').reduce((s, r) => s + toNumber(r?.final_salary), 0),
-  }), [rows]);
+  const visibleRows = useMemo(() => filterPayrollWorkspace(rows,search,statusFilter),[rows,search,statusFilter]);
+  const totals = useMemo(() => summarizePayrollWorkspace(rows),[rows]);
+  const ready = !loadingData && !loadingError;
 
   // Deduction warnings (>20% of base)
   const highDeductions = rows.filter(r => r && toNumber(r.base_salary) > 0 && (toNumber(r.deductions) / toNumber(r.base_salary)) > 0.2);
@@ -214,39 +215,37 @@ export default function PayrollReport() {
         <input type="month" value={month} onChange={e => setMonth(e.target.value)}
           className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm flex-1" />
         <div className="min-w-0"><BranchSelect value={filterBranch} onChange={setFilterBranch} includeAll /></div>
-        <Button size="sm" variant="outline" onClick={exportCSV}><Download className="w-3.5 h-3.5" /></Button>
+        <Button size="sm" variant="outline" aria-label={label("Export CSV","تصدير CSV","خروجی CSV")} disabled={!ready} onClick={exportCSV}><Download className="w-3.5 h-3.5" /></Button>
       </div>
 
       {!activeRestaurant?.id && <p className="text-sm text-amber-700">{translateLiteral('Select a business to view payroll')}</p>}
-      {loadingEmployees && <p className="text-sm text-muted-foreground">{translateLiteral('Loading...')}</p>}
+      {activeRestaurant?.id && loadingData && <p className="text-sm text-muted-foreground">{translateLiteral('Loading...')}</p>}
       {loadingError && <Card className="p-3 border-red-200 text-red-700 text-sm">
         {translateLiteral('Unable to load payroll data. Check access and try again.')}
       </Card>}
       {invalidRules.length > 0 && <Card className="p-3 border-amber-300 text-amber-700 text-sm">
         {translateLiteral('Some deduction rules have invalid daily fractions. Finalization is blocked until these rules are corrected.')}
       </Card>}
-      {/* Totals */}
-      <div className="grid grid-cols-2 gap-2">
-        <Card className="p-3 text-center">
-          <Users className="w-4 h-4 mx-auto mb-1 text-primary" />
-          <p className="text-base font-bold">{formatCurrency(totals.final, currency)}</p>
-          <p className="text-xs text-muted-foreground">Total Payroll</p>
-        </Card>
-        <Card className="p-3 text-center bg-red-50 border-red-100">
-          <AlertTriangle className="w-4 h-4 mx-auto mb-1 text-red-500" />
-          <p className="text-base font-bold text-red-600">{formatCurrency(totals.unpaid, currency)}</p>
-          <p className="text-xs text-red-500">Unpaid</p>
-        </Card>
-        <Card className="p-3 text-center bg-emerald-50 border-emerald-100">
-          <Gift className="w-4 h-4 mx-auto mb-1 text-emerald-600" />
-          <p className="text-sm font-bold text-emerald-700">{formatCurrency(totals.bonuses, currency)}</p>
-          <p className="text-xs text-emerald-600">Bonuses</p>
-        </Card>
-        <Card className="p-3 text-center bg-amber-50 border-amber-100">
-          <TrendingDown className="w-4 h-4 mx-auto mb-1 text-amber-600" />
-          <p className="text-sm font-bold text-amber-700">{formatCurrency(totals.deductions, currency)}</p>
-          <p className="text-xs text-amber-600">Deductions</p>
-        </Card>
+      {ready && <>
+      <div className="rounded-xl bg-blue-700 p-4 text-white">
+        <p className="text-xs text-blue-100">{label('Approved payroll','الرواتب المعتمدة','معاشات تأییدشده')} · {month}</p>
+        <p className="text-2xl font-bold tabular-nums">{formatCurrency(totals.approved,currency)}</p>
+        <p className="text-xs text-blue-100">{totals.count} {label('employees / records','موظفون / سجلات','کارمند / رکورد')}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {[
+          [label('Draft estimate','تقدير المسودة','برآورد پیش‌نویس'),totals.estimated,'text-slate-700'],
+          [label('Recorded unpaid','غير مدفوع حسب السجل','بدهی ثبت‌شده'),totals.outstanding,'text-red-600'],
+          [label('Marked paid (legacy)','مدفوع يدوياً (سابق)','پرداخت علامت‌خورده (قدیمی)'),totals.legacyPaid,'text-emerald-700'],
+          [label('Advances in calculation','السلف في الاحتساب','مساعده در محاسبه'),totals.advances,'text-amber-700'],
+        ].map(([name,value,color])=><Card key={name} className="min-w-0 p-3"><p className="text-xs text-muted-foreground">{name}</p><p className={`break-words text-base font-bold tabular-nums ${color}`}>{formatCurrency(value,currency)}</p></Card>)}
+      </div>
+      <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{label('Legacy paid markers do not verify Treasury transfers. Reconcile actual payments before relying on these balances.','علامات الدفع القديمة لا تثبت التحويلات من الخزينة. طابق المدفوعات الفعلية أولاً.','وضعیت پرداخت قدیمی اثبات برداشت از خزانه نیست. ابتدا پرداخت واقعی را تطبیق دهید.')}</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <input className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base" type="search" aria-label={label('Search employees','بحث الموظفين','جستجوی کارمند')} placeholder={label('Search employee or branch','ابحث عن موظف أو فرع','جستجوی کارمند یا شعبه')} value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base" aria-label={label('Payroll status','حالة الراتب','وضعیت معاش')} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+          <option value="all">{label('All statuses','جميع الحالات','تمام وضعیت‌ها')}</option><option value="draft">{label('Draft','مسودة','پیش‌نویس')}</option><option value="finalized">{label('Approved / unpaid','معتمد / غير مدفوع','تأییدشده / پرداخت‌نشده')}</option><option value="paid">{label('Marked paid (legacy)','مدفوع يدوياً','پرداخت علامت‌خورده')}</option>
+        </select>
       </div>
 
       {/* Deduction warnings */}
@@ -268,20 +267,20 @@ export default function PayrollReport() {
 
       {/* Employee rows */}
       <div className="space-y-2">
-        {loadingError ? null : rows.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <p className="text-center py-8 text-muted-foreground text-sm">{translateLiteral("No assigned employees found. Assign the restaurant to legacy employee records before finalizing payroll.")}</p>
-        ) : rows.map((row, i) => (
+        ) : visibleRows.map((row, i) => (
           <Card key={row.employee_id || i} className="p-3">
             <div className="flex items-start justify-between gap-2 mb-2">
               <div>
                 <p className="font-semibold text-sm">{row.employee_name}</p>
                 <p className="text-xs text-muted-foreground">{row.branch}</p>
               </div>
-              <Badge className={STATUS_COLORS[row.status || 'draft']}>{row.status || 'draft'}</Badge>
+              <Badge className={STATUS_COLORS[row.status || 'draft']}>{row.status === 'paid' ? label('Marked paid','مدفوع يدوياً','پرداخت علامت‌خورده') : row.status === 'finalized' ? label('Approved','معتمد','تأییدشده') : label('Draft','مسودة','پیش‌نویس')}</Badge>
             </div>
 
             {/* Attendance summary */}
-            <div className="flex gap-3 text-xs mb-2">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs mb-2">
               <span className="text-emerald-600">✓ {toNumber(row.present_days)} present</span>
               <span className="text-red-500">✗ {toNumber(row.absent_days)} absent</span>
               <span className="text-amber-600">⏱ {toNumber(row.late_days)} late</span>
@@ -303,13 +302,13 @@ export default function PayrollReport() {
             {role === 'owner' && (
               <div className="flex gap-2">
                 {(!row.status || row.status === 'draft') && (
-                  <Button size="sm" variant="outline" className="flex-1 text-xs h-7" onClick={() => setConfirmFinalize(row)} disabled={saving || loadingError || invalidRules.length > 0}>
+                  <Button size="sm" variant="outline" className="flex-1 text-xs min-h-11" onClick={() => setConfirmFinalize(row)} disabled={saving || loadingData || loadingError || invalidRules.length > 0}>
                     Finalize
                   </Button>
                 )}
                 {row.status === 'finalized' && (
-                  <Button size="sm" variant="outline" className="flex-1 text-xs h-7 text-emerald-600" onClick={() => setConfirmPaid(row)} disabled={saving}>
-                    <CheckCircle2 className="w-3 h-3 mr-1" /> Mark Paid
+                  <Button size="sm" variant="outline" className="flex-1 text-xs min-h-11 text-emerald-600" onClick={() => setConfirmPaid(row)} disabled={saving || loadingData || loadingError}>
+                    <CheckCircle2 className="w-3 h-3 mr-1" /> {label("Acknowledge actual payment","تأكيد دفع فعلي","تأیید پرداخت واقعی")}
                   </Button>
                 )}
               </div>
@@ -318,6 +317,7 @@ export default function PayrollReport() {
         ))}
       </div>
 
+      </>}
       <AlertDialog open={!!confirmPaid} onOpenChange={v => !v && setConfirmPaid(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>{translateLiteral('Confirm salary payment')}</AlertDialogTitle></AlertDialogHeader>
@@ -326,7 +326,7 @@ export default function PayrollReport() {
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel>{translateLiteral('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction disabled={saving} onClick={() => handleMarkPaid(confirmPaid)}>{translateLiteral('Mark Paid')}</AlertDialogAction>
+            <AlertDialogAction disabled={saving || loadingData || loadingError} onClick={() => handleMarkPaid(confirmPaid)}>{translateLiteral('Mark Paid')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -338,11 +338,11 @@ export default function PayrollReport() {
               <AlertDialogTitle>Finalize Payroll?</AlertDialogTitle>
             </AlertDialogHeader>
             <p className="text-sm text-muted-foreground">
-              Finalize payroll for <strong>{confirmFinalize.employee_name}</strong> ({confirmFinalize.month})?
+              Finalize payroll for <strong>{confirmFinalize.employee_name}</strong> ({month})?
             </p>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction disabled={saving || loadingError || invalidRules.length > 0} onClick={() => handleFinalize(confirmFinalize)}>Finalize</AlertDialogAction>
+              <AlertDialogAction disabled={saving || loadingData || loadingError || invalidRules.length > 0} onClick={() => handleFinalize(confirmFinalize)}>Finalize</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
