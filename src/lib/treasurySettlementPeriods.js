@@ -59,7 +59,7 @@ export function computeBranchSettlements(transactions, branches = []) {
     } else if (OWNER_EXPENSE_FOR_BRANCH_TYPES.includes(transactionType(tx))) {
       entry.ownerExpenseForBranch += type === 'owner_salary_refund' ? -amount : amount;
       if (!entry.lastExpenseDate || transactionDate(tx) > entry.lastExpenseDate) entry.lastExpenseDate = transactionDate(tx);
-      entry.history.push({ ...tx, ledgerRole: 'expense' });
+      entry.history.push({ ...tx, ledgerRole: type === 'owner_salary_refund' ? 'refund' : 'expense' });
     }
   });
 
