@@ -996,7 +996,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
           ? updatePurchaseInvoice({ invoiceId: invoice.id, invoiceData: invoicePayload, items: cleanItems, additionalCosts: cleanCosts, createdBy: user?.email, mode })
           : createPurchaseInvoice({ invoiceData: invoicePayload, items: cleanItems, additionalCosts: cleanCosts, createdBy: user?.email, mode }),
         payments: validPayments,
-        savePayment: (saved, pmt) => (supplier ? postSupplierPayment : addInvoicePayment)({requestId: pmt.requestId ||= crypto.randomUUID(), invoiceId: saved.id, amount: parseFloat(pmt.amount), paymentMethod: pmt.payment_method, notes: pmt.notes, date: pmt.date, createdBy: user?.email }),
+        savePayment: (saved, pmt) => (saved.supplier_id ? postSupplierPayment : addInvoicePayment)({requestId: pmt.requestId ||= crypto.randomUUID(), invoiceId: saved.id, amount: parseFloat(pmt.amount), paymentMethod: pmt.payment_method, notes: pmt.notes, date: pmt.date, createdBy: user?.email }),
         onInvoiceSaved: saved => setForm(current => ({ ...current, status: saved.status })),
       });
 
