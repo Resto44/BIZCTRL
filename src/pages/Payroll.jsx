@@ -30,7 +30,7 @@ export default function Payroll({ embedded = false }) {
   return (
     <div>
       {!embedded && <PageHeader title={t('payroll')} />}
-      <Tabs defaultValue="attendance">
+      <Tabs defaultValue={isOwner ? "report" : "attendance"}>
         <div className="mb-4 max-w-full overflow-x-auto overscroll-x-contain pb-2" role="region" aria-label="Payroll sections" tabIndex={0}>
         <TabsList className="flex w-max min-w-full flex-nowrap justify-start gap-1">
           <TabsTrigger value="attendance" className="shrink-0 gap-1 whitespace-nowrap px-3 text-xs">
