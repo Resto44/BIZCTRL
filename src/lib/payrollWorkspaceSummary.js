@@ -4,7 +4,7 @@ const cents = value => {
   return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
 };
 export function summarizePayrollWorkspace(rows = []) {
-  const totals = {estimated:0, approved:0, outstanding:0, legacyPaid:0, treasuryPaid:0, bonuses:0, deductions:0, advances:0, count:0};
+  const totals = {estimated:0, approved:0, outstanding:0, legacyPaid:0, treasuryPaid:0, treasuryOutstanding:0, legacyOutstanding:0, bonuses:0, deductions:0, advances:0, count:0};
   for (const row of rows) {
     if (!row) continue;
     totals.count++;
@@ -17,7 +17,10 @@ export function summarizePayrollWorkspace(rows = []) {
       totals.approved += amount;
       const paid = row.settlement_currency ? cents(row.treasury_paid_amount) : 0;
       totals.treasuryPaid += paid;
-      totals.outstanding += Math.max(0,amount-paid);
+      const remaining = Math.max(0,amount-paid);
+      totals.outstanding += remaining;
+      if (row.settlement_currency && row.branch_id) totals.treasuryOutstanding += remaining;
+      else totals.legacyOutstanding += remaining;
     } else {
       totals.estimated += amount;
     }
@@ -30,5 +33,19 @@ export function summarizePayrollWorkspace(rows = []) {
 export function filterPayrollWorkspace(rows, search, status) {
   const term = String(search || '').trim().toLocaleLowerCase();
   return rows.filter(row => (status === 'all' || (row.status || 'draft') === status)
-    && (!term || [row.employee_name,row.branch].some(value => String(value || '').toLocaleLowerCase().includes(term))));
+    && (!term || [row.employee_name,row.branch,row.branch_label].some(value => String(value || '').toLocaleLowerCase().includes(term))));
+}
+
+// Historical finalized/paid rows retain their recorded branch, never the employee's current assignment.
+export function payrollBranchScope(row, employee, branches = []) {
+  const historical = row?._saved && ['finalized','paid'].includes(row.status);
+  const source = historical ? row : employee || row;
+  const id = source?.branch_id;
+  const key = historical ? null : source?.branch;
+  const match = id ? branches.find(b => b.id === id) : key ? branches.find(b => (b.key || b.branch_key) === key) : null;
+  return {
+    branch: match?.key || match?.branch_key || (historical ? '' : key || ''),
+    branch_label: match?.label || match?.name || '',
+    branch_unresolved: !match,
+  };
 }
