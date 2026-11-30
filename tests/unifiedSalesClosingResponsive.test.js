@@ -245,7 +245,9 @@ describe('Unified Sales Closing workflow contract', () => {
     expect(workspace).toContain('Closing already completed for this branch and shift.');
     expect(sales).toContain("import { closingSaveErrorMessage, recordClosingOwnerPayment, saveClosingSession } from '@/lib/closing/ClosingRepository';");
     expect(sales).toContain('const saved = await saveClosingSession({ payload, closingId: editing?.id || null });');
-    expect(sales).toContain('await runClosingFinalizationSideEffects(payload, saved, editing, proofUrl, ocr);');
+    expect(sales).toContain('runClosingFinalizationSideEffects(saved, editing);');
+    expect(sales).not.toContain('await runClosingFinalizationSideEffects');
+    expect(sales).toContain("qc.setQueryData(['sales', activeRestaurant?.id, selectedBranchId, selectedBranchKey, isAllBranches]");
   });
 
   it('clears automatic totals when the closing scope changes and blocks a save when ERP source reads fail', async () => {
@@ -269,7 +271,11 @@ describe('Unified Sales Closing workflow contract', () => {
 
     expect(sales).toContain('if (!savedClosing?._finalizedTransition || savedClosing?._idempotent) return;');
     const guard = sales.indexOf('if (!savedClosing?._finalizedTransition || savedClosing?._idempotent) return;');
-    expect(sales.indexOf('await createSalesInvoice')).toBeGreaterThan(guard);
+    expect(sales.indexOf('void autoGenerateInvoice(savedClosing, savedClosing.id)')).toBeGreaterThan(guard);
+    expect(sales).not.toContain('createSalesInvoice');
+    expect(sales).not.toContain('generateSalesInvoiceNumber');
+    expect(sales).toContain(".eq('sale_id', saleId).eq('invoice_number', saleData.invoice_number)");
+    expect(sales).not.toContain('await new Promise(resolve => setTimeout(resolve, 1000))');
     expect(sales).toContain('Wallet-first settlement is part of the canonical finalization transaction.');
     expect(sales).not.toContain('autoWalletTx(savedClosing, savedClosing.id, previousClosing)');
     expect(sales).not.toContain('autoSettle(savedClosing, savedClosing.id, proofUrl || null, ocr || null, previousClosing)');
