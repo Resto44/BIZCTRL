@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44, supabase } from '@/api/base44Client';
 import { useTenant } from '@/lib/TenantContext';
@@ -36,6 +36,14 @@ export default function PayrollReport() {
   const label = (en, ar, fa) => lang === 'ar' ? ar : lang === 'fa' ? fa : en;
   const { activeRestaurant } = useTenant();
   const [confirmPaid, setConfirmPaid] = useState(null);
+  const [paymentAccount,setPaymentAccount] = useState('');
+  const [paymentAmount,setPaymentAmount] = useState('');
+  const [paymentReference,setPaymentReference] = useState('');
+  const [paymentConfirmed,setPaymentConfirmed] = useState(false);
+  const [paymentBusy,setPaymentBusy] = useState(false);
+  const [paymentError,setPaymentError] = useState('');
+  const paymentLock = useRef(false);
+  const paymentRequest = useRef(null);
   const { role } = useRole();
   const qc = useQueryClient();
   const [month, setMonth] = useState(currentMonth());
@@ -82,6 +90,14 @@ export default function PayrollReport() {
     queryFn: () => fetchRows('payroll_runs', q => q.eq('month', month).eq('restaurant_id', activeRestaurant.id)),
     enabled: !!activeRestaurant?.id,
   });
+  const {data: paymentAccounts=[],isLoading:loadingPaymentAccounts,isError:paymentAccountsError}=useQuery({
+    queryKey:['payroll_treasury_accounts',activeRestaurant?.id,confirmPaid?.settlement_currency],
+    queryFn:()=>fetchRows('treasury_accounts',q=>q.eq('restaurant_id',activeRestaurant.id)
+      .eq('currency',confirmPaid.settlement_currency).eq('is_active',true).is('branch_id',null).is('branch_key',null)
+      .in('account_type',['cash','bank','digital_wallet']).order('account_name')),
+    enabled:role==='owner' && !!activeRestaurant?.id && !!confirmPaid?.settlement_currency,
+    select:accounts=>accounts.filter(a=>!a.legacy_wallet_key||['owner_cash','owner_network'].includes(a.legacy_wallet_key)),
+  });
   const loadingData = !activeRestaurant?.id || loadingEmployees || loadingAttendance || loadingBonuses || loadingAdvances || loadingRules || loadingRuns;
   const loadingError = employeesError || attendanceError || bonusesError || advancesError || rulesError || runsError;
   const invalidRules = rulesAll.filter(rule => rule.deduction_type === 'daily_fraction'
@@ -122,7 +138,7 @@ export default function PayrollReport() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll_runs', month] }),
   });
 
-  const saving = createRun.isPending || updateRun.isPending;
+  const saving = createRun.isPending || updateRun.isPending || paymentBusy;
   const handleFinalize = async (row) => {
     if (saving || loadingData || loadingError || invalidRules.length || !activeRestaurant?.id || row.status === 'paid') return;
     try {
@@ -163,35 +179,49 @@ export default function PayrollReport() {
     }
   };
 
-  const handleMarkPaid = async (row) => {
-    if (!row?._saved || saving || loadingData || loadingError || row.status !== 'finalized') return;
+  const openPayment = row => {
+    if (!row?._saved || !row.settlement_currency || row.status!=='finalized') return;
+    setPaymentAccount('');setPaymentAmount(String(Math.max(0,toNumber(row.final_salary)-toNumber(row.treasury_paid_amount))));
+    setPaymentReference('');setPaymentConfirmed(false);setPaymentError('');paymentRequest.current=null;
+    setConfirmPaid(row);
+  };
+  const remainingPayment = Math.round((toNumber(confirmPaid?.final_salary)-toNumber(confirmPaid?.treasury_paid_amount))*100)/100;
+  const canPay = !!confirmPaid?.settlement_currency && confirmPaid.restaurant_id===activeRestaurant?.id &&
+    !paymentBusy && !loadingPaymentAccounts && !paymentAccountsError &&
+    paymentAccounts.some(a=>a.id===paymentAccount) && /^\d+(?:\.\d{1,2})?$/.test(paymentAmount) &&
+    Number(paymentAmount)>0 && Number(paymentAmount)<=remainingPayment && paymentReference.trim().length>=3 && paymentConfirmed;
+  const handleRecordPayment = async () => {
+    if (!canPay || paymentLock.current || role!=='owner') return;
+    paymentLock.current=true;setPaymentBusy(true);setPaymentError('');
     try {
-      // Status is a manual payment acknowledgment, not a Treasury transfer.
-      // payroll_runs does not have a paid_date column.
-      const { data: changed, error: updateError } = await supabase.from('payroll_runs')
-        .update({ status: 'paid' }).eq('id', row.id)
-        .eq('restaurant_id', activeRestaurant.id).eq('status', 'finalized')
-        .select('id').maybeSingle();
-      if (updateError) throw updateError;
-      if (!changed) throw new Error('Payroll status changed. Refresh before retrying.');
-      qc.invalidateQueries({ queryKey: ['payroll_runs'] });
-      toast.success(translateLiteral('Payment recorded'));
-      setConfirmPaid(null);
-    } catch (error) {
-      toast.error(error?.message || translateLiteral('Unable to update payroll'));
-    }
+      const payload={p_run:confirmPaid.id,p_account:paymentAccount,p_amount:Number(paymentAmount),
+        p_reference:paymentReference.trim(),p_confirm:true};
+      const signature=JSON.stringify(payload);
+      if(!paymentRequest.current || paymentRequest.current.signature!==signature){
+        paymentRequest.current={signature,id:crypto.randomUUID()};
+      }
+      const {data,error}=await supabase.rpc('erp_record_payroll_payment',{...payload,p_request:paymentRequest.current.id});
+      if(error)throw error;
+      if(data?.id!==confirmPaid.id)throw new Error('Server did not confirm payment; refresh before retrying.');
+      qc.setQueryData(['payroll_runs',activeRestaurant.id,month],old=>Array.isArray(old)?old.map(r=>r.id===data.id?{...r,...data}:r):old);
+      for(const key of ['payroll_runs','wallet_transactions','treasury_accounts','treasury_owner_central_transactions','payroll_treasury_accounts','payroll-dashboard-history'])void qc.invalidateQueries({queryKey:[key]});
+      paymentRequest.current=null;setConfirmPaid(null);toast.success(label('Treasury payment recorded','تم تسجيل دفعة الخزينة','پرداخت خزانه ثبت شد'));
+    } catch(error) {
+      const message=error?.message||label('Payment could not be recorded','تعذر تسجيل الدفع','پرداخت ثبت نشد');
+      setPaymentError(message);toast.error(message);
+    } finally {paymentLock.current=false;setPaymentBusy(false);}
   };
 
   const exportCSV = () => {
     if (loadingData || loadingError) return;
-    const headers = ['Employee','Branch','Base Salary','Bonuses','Deductions','Advances','Final Salary','Status'];
+    const headers = ['Employee','Branch','Base Salary','Bonuses','Deductions','Advances','Final Salary','Treasury paid','Settlement currency','Status'];
     const csvCell = value => {
       const raw = String(value ?? '');
       const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
       return `"${safe.replace(/"/g, '""')}"`;
     };
     const csvRows = visibleRows.map(r => [r.employee_name, r.branch, r.base_salary,
-      r.bonuses, r.deductions, r.advances, r.final_salary, r.status || 'draft']);
+      r.bonuses, r.deductions, r.advances, r.final_salary, r.settlement_currency ? r.treasury_paid_amount : '',r.settlement_currency||'',r.status || 'draft']);
     const csv = '\uFEFF' + [headers, ...csvRows].map(r => r.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
@@ -236,7 +266,8 @@ export default function PayrollReport() {
         {[
           [label('Draft estimate','تقدير المسودة','برآورد پیش‌نویس'),totals.estimated,'text-slate-700'],
           [label('Recorded unpaid','غير مدفوع حسب السجل','بدهی ثبت‌شده'),totals.outstanding,'text-red-600'],
-          [label('Marked paid (legacy)','مدفوع يدوياً (سابق)','پرداخت علامت‌خورده (قدیمی)'),totals.legacyPaid,'text-emerald-700'],
+          [label('Treasury paid','مدفوع من الخزينة','پرداخت ثبت‌شده خزانه'),totals.treasuryPaid,'text-emerald-700'],
+          [label('Marked paid (legacy)','مدفوع يدوياً (سابق)','پرداخت علامت‌خورده (قدیمی)'),totals.legacyPaid,'text-slate-700'],
           [label('Advances in calculation','السلف في الاحتساب','مساعده در محاسبه'),totals.advances,'text-amber-700'],
         ].map(([name,value,color])=><Card key={name} className="min-w-0 p-3"><p className="text-xs text-muted-foreground">{name}</p><p className={`break-words text-base font-bold tabular-nums ${color}`}>{formatCurrency(value,currency)}</p></Card>)}
       </div>
@@ -276,7 +307,7 @@ export default function PayrollReport() {
                 <p className="font-semibold text-sm">{row.employee_name}</p>
                 <p className="text-xs text-muted-foreground">{row.branch}</p>
               </div>
-              <Badge className={STATUS_COLORS[row.status || 'draft']}>{row.status === 'paid' ? label('Marked paid','مدفوع يدوياً','پرداخت علامت‌خورده') : row.status === 'finalized' ? label('Approved','معتمد','تأییدشده') : label('Draft','مسودة','پیش‌نویس')}</Badge>
+              <Badge className={STATUS_COLORS[row.status || 'draft']}>{row.status === 'paid' ? (row.settlement_currency ? label('Paid','مدفوع','پرداخت‌شده') : label('Marked paid','مدفوع يدوياً','پرداخت علامت‌خورده')) : row.status === 'finalized' ? (toNumber(row.treasury_paid_amount)>0 ? label('Partial','مدفوع جزئياً','پرداخت قسمتی') : label('Approved','معتمد','تأییدشده')) : label('Draft','مسودة','پیش‌نویس')}</Badge>
             </div>
 
             {/* Attendance summary */}
@@ -298,6 +329,11 @@ export default function PayrollReport() {
               </div>
             </div>
 
+            {row.settlement_currency && row._saved && <div className="mb-2 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-lg bg-emerald-50 p-2 text-emerald-800"><p>{label('Treasury paid','مدفوع من الخزينة','پرداخت خزانه')}</p><strong>{formatCurrency(toNumber(row.treasury_paid_amount),row.settlement_currency)}</strong></div>
+              <div className="rounded-lg border p-2"><p>{label('Remaining','المتبقي','باقی‌مانده')}</p><strong>{formatCurrency(Math.max(0,toNumber(row.final_salary)-toNumber(row.treasury_paid_amount)),row.settlement_currency)}</strong></div>
+            </div>}
+            {row._saved && !row.settlement_currency && ['finalized','paid'].includes(row.status) && <p className="mb-2 text-xs text-amber-700">{label('Legacy payroll — reconciliation required before Treasury payment','راتب سابق — يلزم المطابقة قبل الدفع من الخزينة','معاش تاریخی — قبل از پرداخت نیاز به تطبیق دارد')}</p>}
             {/* Actions */}
             {role === 'owner' && (
               <div className="flex gap-2">
@@ -306,9 +342,9 @@ export default function PayrollReport() {
                     Finalize
                   </Button>
                 )}
-                {row.status === 'finalized' && (
-                  <Button size="sm" variant="outline" className="flex-1 text-xs min-h-11 text-emerald-600" onClick={() => setConfirmPaid(row)} disabled={saving || loadingData || loadingError}>
-                    <CheckCircle2 className="w-3 h-3 mr-1" /> {label("Acknowledge actual payment","تأكيد دفع فعلي","تأیید پرداخت واقعی")}
+                {row.status === 'finalized' && row.settlement_currency && toNumber(row.final_salary)>toNumber(row.treasury_paid_amount) && (
+                  <Button size="sm" variant="outline" className="flex-1 text-xs min-h-11 text-emerald-600" onClick={() => openPayment(row)} disabled={saving || loadingData || loadingError}>
+                    <CheckCircle2 className="w-3 h-3 mr-1" /> {label("Record Treasury payment","تسجيل دفعة الخزينة","ثبت پرداخت از خزانه")}
                   </Button>
                 )}
               </div>
@@ -318,15 +354,26 @@ export default function PayrollReport() {
       </div>
 
       </>}
-      <AlertDialog open={!!confirmPaid} onOpenChange={v => !v && setConfirmPaid(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>{translateLiteral('Confirm salary payment')}</AlertDialogTitle></AlertDialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {translateLiteral('Verify payment before marking paid. This action does not withdraw from Treasury.')}
-          </p>
+      <AlertDialog open={!!confirmPaid} onOpenChange={v => !v && !paymentLock.current && setConfirmPaid(null)}>
+        <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">
+          <AlertDialogHeader><AlertDialogTitle>{label('Record salary payment','تسجيل دفع الراتب','ثبت پرداخت معاش')}</AlertDialogTitle></AlertDialogHeader>
+          <p className="text-sm font-medium">{confirmPaid?.employee_name} · {confirmPaid?.month}</p>
+          <p className="text-sm">{label('Remaining','المتبقي','باقی‌مانده')}: {formatCurrency(remainingPayment,confirmPaid?.settlement_currency||currency)}</p>
+          <label className="text-xs">{label('Owner Treasury account','حساب خزينة المالك','حساب خزانه مالک')}
+            <select className="mt-1 w-full min-h-11 rounded-md border bg-background px-2 text-base" value={paymentAccount} onChange={e=>setPaymentAccount(e.target.value)} disabled={paymentBusy}>
+              <option value="">{label('Select account','اختر الحساب','انتخاب حساب')}</option>
+              {paymentAccounts.map(a=><option key={a.id} value={a.id}>{a.account_name} · {a.currency}</option>)}
+            </select>
+          </label>
+          {loadingPaymentAccounts && <p className="text-xs">{translateLiteral('Loading...')}</p>}
+          {paymentAccountsError && <p role="alert" className="text-xs text-red-700">{label('Unable to load Treasury accounts','تعذر تحميل حسابات الخزينة','دریافت حساب‌های خزانه ناموفق بود')}</p>}
+          <label className="text-xs">{label('Amount','المبلغ','مبلغ')}<input className="mt-1 w-full min-h-11 rounded-md border bg-background px-3 text-base" inputMode="decimal" value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)} disabled={paymentBusy}/></label>
+          <label className="text-xs">{label('Receipt / payment reference','مرجع الدفع أو الإيصال','شماره رسید یا مرجع پرداخت')}<input className="mt-1 w-full min-h-11 rounded-md border bg-background px-3 text-base" maxLength={200} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} disabled={paymentBusy}/></label>
+          <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={paymentConfirmed} onChange={e=>setPaymentConfirmed(e.target.checked)} disabled={paymentBusy}/>{label('I confirm this money has actually been paid. Record the outgoing Treasury transaction now; this does not send money to the bank.','أؤكد أن المبلغ دُفع فعلياً. سجّل حركة الخزينة الآن؛ هذا لا يرسل حوالة بنكية.','تأیید می‌کنم پول واقعاً پرداخت شده است. اکنون برداشت را در خزانه ثبت کن؛ این کار حواله بانکی ارسال نمی‌کند.')}</label>
+          {paymentError && <p role="alert" className="break-words text-xs text-red-700">{paymentError}</p>}
           <AlertDialogFooter>
-            <AlertDialogCancel>{translateLiteral('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction disabled={saving || loadingData || loadingError} onClick={() => handleMarkPaid(confirmPaid)}>{translateLiteral('Mark Paid')}</AlertDialogAction>
+            <AlertDialogCancel disabled={paymentBusy}>{translateLiteral('Cancel')}</AlertDialogCancel>
+            <Button disabled={!canPay} onClick={handleRecordPayment}>{paymentBusy ? translateLiteral('Loading...') : label('Confirm and record','تأكيد وتسجيل','تأیید و ثبت')}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
