@@ -20,7 +20,8 @@ BEGIN
    RETURN NEW;
  END IF;
  IF NEW.treasury_paid_amount<>0 OR NEW.treasury_paid_at IS NOT NULL THEN RAISE EXCEPTION 'PAYROLL_USE_SETTLEMENT_RPC'; END IF;
- IF NEW.status='paid' AND (TG_OP='INSERT' OR NEW.settlement_currency IS NOT NULL) THEN RAISE EXCEPTION 'PAYROLL_USE_SETTLEMENT_RPC'; END IF;
+ IF NEW.status='paid' THEN RAISE EXCEPTION 'PAYROLL_USE_SETTLEMENT_RPC'; END IF;
+ IF NEW.status IS NULL OR NEW.status NOT IN ('draft','finalized') THEN RAISE EXCEPTION 'PAYROLL_STATUS_INVALID'; END IF;
  IF NEW.status='finalized' AND (TG_OP='INSERT' OR OLD.status='draft') THEN
    IF NOT public.treasury_account_is_owner(NEW.restaurant_id) THEN RAISE EXCEPTION 'PAYROLL_OWNER_ONLY'; END IF;
    SELECT * INTO STRICT e FROM public.employees WHERE id=NEW.employee_id AND restaurant_id=NEW.restaurant_id;
