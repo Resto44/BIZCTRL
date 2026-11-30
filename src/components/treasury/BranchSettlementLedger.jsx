@@ -154,8 +154,8 @@ export default function BranchSettlementLedger({ transactions = [], branches = [
                 <p className="text-xs font-semibold mb-2 text-muted-foreground">{tr("Settlement History")}</p>
                 <div className="space-y-1.5 max-h-52 overflow-y-auto">
                   {s.history.map((tx, i) => {
-                    const roleColor = tx.ledgerRole === 'sent' ? 'text-blue-600' : tx.ledgerRole === 'returned' ? 'text-emerald-600' : 'text-amber-600';
-                    const roleLabel = tx.ledgerRole === 'sent' ? tr('Sent →') : tx.ledgerRole === 'returned' ? tr('← Returned') : tr('Owner Expense');
+                    const roleColor = tx.ledgerRole === 'sent' ? 'text-blue-600' : ['returned','refund'].includes(tx.ledgerRole) ? 'text-emerald-600' : 'text-amber-600';
+                    const roleLabel = tx.ledgerRole === 'sent' ? tr('Sent →') : tx.ledgerRole === 'returned' ? tr('← Returned') : tx.ledgerRole === 'refund' ? tr('Payroll Refund') : tr('Owner Expense');
                     return (
                       <div key={i} className="flex items-center justify-between text-xs py-0.5 border-b border-border/50 last:border-0">
                         <div className="flex items-center gap-1.5">
@@ -163,8 +163,8 @@ export default function BranchSettlementLedger({ transactions = [], branches = [
                           <span className="text-muted-foreground">{formatDate(transactionDate(tx))}</span>
                           {tx.description && <span className="text-muted-foreground truncate max-w-24">{tx.description}</span>}
                         </div>
-                        <span className={`font-semibold ${tx.ledgerRole === 'sent' ? 'text-blue-600' : 'text-red-500'}`}>
-                          {tx.ledgerRole === 'sent' ? '+' : '-'}{fmt(tx.amount)}
+                        <span className={`font-semibold ${['sent','refund'].includes(tx.ledgerRole) ? 'text-blue-600' : 'text-red-500'}`}>
+                          {['sent','refund'].includes(tx.ledgerRole) ? '+' : '-'}{fmt(tx.amount)}
                         </span>
                       </div>
                     );
@@ -217,7 +217,7 @@ export default function BranchSettlementLedger({ transactions = [], branches = [
                   <span className="text-muted-foreground">{tr("+ Sent to Owner")}</span>
                   <span className="font-medium text-blue-600 text-end">+{fmt(sentToOwner)}</span>
                   <span className="text-muted-foreground">{tr("– Owner Spending")}</span>
-                  <span className="font-medium text-amber-600 text-end">-{fmt(ownerExpenseForBranch)}</span>
+                  <span className="font-medium text-amber-600 text-end">{fmt(-ownerExpenseForBranch)}</span>
                   <span className="text-muted-foreground">{tr('– Returned to branch')}</span>
                   <span className="font-medium text-amber-600 text-end">-{fmt(returnedToBranch)}</span>
                   <span className="font-semibold border-t border-border pt-1">{tr("Closing Balance")}</span>

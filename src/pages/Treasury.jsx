@@ -70,6 +70,7 @@ const TX_TYPES = [
   // Owner → Branch
   { value: 'owner_to_branch_funding',   label: 'Owner → Branch (Funding)',        wallet: 'branch_cash',   direction: 'in',  auto: true },
   { value: 'owner_expense',             label: 'Owner Expense (for Branch)',      wallet: 'owner_network', direction: 'out', settlement: true },
+  { value: 'owner_salary_refund', label: 'Payroll Refund', wallet: 'owner_network', direction: 'in', auto: true, settlement: true },
   { value: 'owner_salary_payment',      label: 'Owner Pays Salary (for Branch)', wallet: 'owner_network', direction: 'out', settlement: true },
   { value: 'owner_external_payment',    label: 'Owner Supplier Payment',         wallet: 'owner_network', direction: 'out', settlement: true },
   // Pure owner
