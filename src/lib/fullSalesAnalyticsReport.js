@@ -7,6 +7,26 @@ const number=v=>Number.isFinite(Number(v))?Number(v):0;
 const active=r=>!['cancelled','canceled','void','voided','deleted','rejected'].includes(String(r.status||'').toLowerCase());
 const approved=r=>['approved','auto_approved'].includes(r.approval_status)||(!r.approval_status&&['approved','paid','partial'].includes(r.status));
 const within=(d,range)=>d>=range.from&&d<=range.to;
+// Shared product aggregation for the on-screen table and complete PDF.
+export function buildReportPurchasedProducts(purchases,range){
+ const products=new Map();
+ for(const invoice of purchases.filter(p=>active(p)&&approved(p)&&within(p.date,range))){
+  let items=invoice.items;
+  if(typeof items==='string'){try{items=JSON.parse(items);}catch{items=[];}}
+  for(const item of Array.isArray(items)?items:[]){
+   if(!item)continue;
+   const unit=String(item.unit||'unit'),name=String(item.product_name||item.name||'—');
+   const key=JSON.stringify([item.product_id||name,unit]);
+   const row=products.get(key)||{id:key,name,unit,quantity:0,cost:0};
+   const quantity=number(item.quantity);
+   row.quantity+=quantity;
+   const lineCost=item.line_total!=null?Number(item.line_total):item.unit_cost!=null?quantity*Number(item.unit_cost):null;
+   row.cost=row.cost==null||lineCost==null||!Number.isFinite(lineCost)?null:row.cost+lineCost;
+   products.set(key,row);
+  }
+ }
+ return [...products.values()].sort((a,b)=>b.cost-a.cost||a.name.localeCompare(b.name));
+}
 /** All inputs inherit authenticated tenant/branch scope. Never infer usage from buying. */
 export function buildFullSalesAnalyticsReport({sales=[],purchases=[],walletTransactions=null,
  driverSalesEntries=null,drivers=null,
@@ -30,22 +50,6 @@ export function buildFullSalesAnalyticsReport({sales=[],purchases=[],walletTrans
   if(y===year&&sale.date<=range.to)calendar[m-1].current+=value;
   if(y===year-1&&sale.date<=comparablePriorEnd)calendar[m-1].previous+=value;
  }
- const products=new Map();
- for(const invoice of purchases.filter(p=>active(p)&&approved(p)&&within(p.date,range))){
-  let items=invoice.items;
-  if(typeof items==='string'){try{items=JSON.parse(items);}catch{items=[];}}
-  for(const item of Array.isArray(items)?items:[]){
-   if(!item)continue;
-   const unit=String(item.unit||'unit'),name=String(item.product_name||item.name||'—');
-   const key=JSON.stringify([item.product_id||name,unit]);
-   const row=products.get(key)||{id:key,name,unit,quantity:0,cost:0};
-   const quantity=number(item.quantity);
-   row.quantity+=quantity;
-   const lineCost=item.line_total!=null?Number(item.line_total):item.unit_cost!=null?quantity*Number(item.unit_cost):null;
-   row.cost=row.cost==null||lineCost==null||!Number.isFinite(lineCost)?null:row.cost+lineCost;
-   products.set(key,row);
-  }
- }
  const networkRows=(walletTransactions||[]).filter(r=>active(r)&&within(String(r.transaction_date||r.date||'').slice(0,10),range)&&
   ((r.transaction_type||r.type)==='branch_to_owner_network'||
    ((r.transaction_type||r.type)==='sent_to_owner'&&['network','card'].includes(r.payment_method))));
@@ -62,7 +66,7 @@ export function buildFullSalesAnalyticsReport({sales=[],purchases=[],walletTrans
    driverSalesEntries,drivers,sales,branches:branches||operationsReport?.branches||[],range,snapshot,
   }),
   cost:buildPdfConsumptionCostControl({snapshot,previousSnapshot,operationsReport}),
-  products:[...products.values()].sort((a,b)=>b.cost-a.cost||a.name.localeCompare(b.name)),
+  products:buildReportPurchasedProducts(purchases,range),
   signals:{loss:number(snapshot.netProfit)<0,missingExpenses:snapshot.hasExpenseSource===false,
    missingConsumption:!operationsReport?.hasConsumptionData,unreconciledPayments:!payment.reconciled,lowStock:operationsReport?.lowStock?.length||0},
  };
