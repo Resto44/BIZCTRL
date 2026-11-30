@@ -13,6 +13,7 @@ import BranchSelect from '@/components/shared/BranchSelect';
 import { formatCurrency } from '@/lib/helpers';
 import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
 import { summarizePayrollWorkspace, filterPayrollWorkspace } from '@/lib/payrollWorkspaceSummary';
+import PayrollBatchPayment from './PayrollBatchPayment';
 import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
 
 const STATUS_COLORS = {
@@ -279,6 +280,7 @@ export default function PayrollReport() {
         </select>
       </div>
 
+      {role==='owner' && <PayrollBatchPayment key={`${activeRestaurant.id}:${month}`} rows={visibleRows} restaurantId={activeRestaurant.id} month={month} disabled={saving||loadingData||loadingError} />}
       {/* Deduction warnings */}
       {highDeductions.length > 0 && (
         <Card className="p-3 border-amber-300 bg-amber-50">
