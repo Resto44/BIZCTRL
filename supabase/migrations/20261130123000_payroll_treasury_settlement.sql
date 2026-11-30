@@ -59,6 +59,12 @@ BEGIN
    IF w.restaurant_id=r.restaurant_id AND w.reference_id='payroll:'||r.id::text AND w.account_id=p_account AND w.amount=p_amount AND w.description='Payroll '||r.month||' / '||trim(p_reference) THEN RETURN to_jsonb(r); END IF;
    RAISE EXCEPTION 'PAYROLL_REQUEST_CONFLICT';
  END IF;
+ -- Reopening a dialog after a lost response must not replay the same receipt.
+ SELECT * INTO w FROM public.wallet_transactions WHERE restaurant_id=r.restaurant_id AND reference_id='payroll:'||r.id::text AND description='Payroll '||r.month||' / '||trim(p_reference);
+ IF FOUND THEN
+   IF w.account_id=p_account AND w.amount=p_amount THEN RETURN to_jsonb(r); END IF;
+   RAISE EXCEPTION 'PAYROLL_RECEIPT_ALREADY_USED';
+ END IF;
  IF r.status<>'finalized' OR p_amount>r.final_salary-r.treasury_paid_amount THEN RAISE EXCEPTION 'PAYROLL_EXCEEDS_REMAINING'; END IF;
  SELECT * INTO STRICT a FROM public.treasury_accounts WHERE id=p_account AND restaurant_id=r.restaurant_id AND is_active AND currency=r.settlement_currency AND branch_id IS NULL AND branch_key IS NULL AND (legacy_wallet_key IS NULL OR legacy_wallet_key IN ('owner_cash','owner_network')) AND account_type IN ('cash','bank','digital_wallet') FOR UPDATE;
  SELECT b.branch_key INTO STRICT v_branch_key FROM public.branches b WHERE b.id=r.branch_id AND b.restaurant_id=r.restaurant_id;
