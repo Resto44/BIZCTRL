@@ -10,9 +10,10 @@ CREATE OR REPLACE FUNCTION payroll_private.guard_run() RETURNS trigger LANGUAGE 
 DECLARE e public.employees; cur text;
 BEGIN
  IF TG_OP='DELETE' THEN
-   IF OLD.settlement_currency IS NOT NULL AND OLD.status IN ('finalized','paid') THEN RAISE EXCEPTION 'PAYROLL_FINALIZED_IMMUTABLE'; END IF;
+   IF OLD.status IN ('finalized','paid') THEN RAISE EXCEPTION 'PAYROLL_FINALIZED_IMMUTABLE'; END IF;
    RETURN OLD;
  END IF;
+ IF TG_OP='UPDATE' AND OLD.settlement_currency IS NULL AND OLD.status IN ('finalized','paid') THEN RAISE EXCEPTION 'PAYROLL_LEGACY_RECONCILIATION_REQUIRED'; END IF;
  IF TG_OP='UPDATE' AND OLD.settlement_currency IS NOT NULL AND OLD.status IN ('finalized','paid') THEN
    IF current_user IN ('authenticated','anon') THEN RAISE EXCEPTION 'PAYROLL_USE_SETTLEMENT_RPC'; END IF;
    IF (to_jsonb(NEW)-ARRAY['status','treasury_paid_amount','treasury_paid_at','updated_date']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['status','treasury_paid_amount','treasury_paid_at','updated_date']) THEN RAISE EXCEPTION 'PAYROLL_FINALIZED_IMMUTABLE'; END IF;
