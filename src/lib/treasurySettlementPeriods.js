@@ -12,6 +12,7 @@ const RETURNED_TO_BRANCH_TYPES = [
 const OWNER_EXPENSE_FOR_BRANCH_TYPES = [
   'owner_expense',
   'owner_salary_payment',
+  'owner_salary_refund',
   'owner_external_payment',
 ];
 
@@ -56,7 +57,7 @@ export function computeBranchSettlements(transactions, branches = []) {
       entry.returnedToBranch += amount;
       entry.history.push({ ...tx, ledgerRole: 'returned' });
     } else if (OWNER_EXPENSE_FOR_BRANCH_TYPES.includes(transactionType(tx))) {
-      entry.ownerExpenseForBranch += amount;
+      entry.ownerExpenseForBranch += type === 'owner_salary_refund' ? -amount : amount;
       if (!entry.lastExpenseDate || transactionDate(tx) > entry.lastExpenseDate) entry.lastExpenseDate = transactionDate(tx);
       entry.history.push({ ...tx, ledgerRole: 'expense' });
     }
