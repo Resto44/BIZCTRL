@@ -142,7 +142,7 @@ export default function Purchases() {
       if(!Array.isArray(data))throw new Error('SUPPLIER_INVOICE_RECEIPTS_INVALID_RESPONSE');
       return data;
     },
-    refetchInterval:12000,refetchOnWindowFocus:true,retry:1,
+    refetchInterval:showForm ? false : 12000,refetchOnWindowFocus:!showForm,retry:1,
   });
   const receiptByInvoice=useMemo(()=>new Map(deliveryReceipts.map(row=>[String(row.invoice_id),row])),[deliveryReceipts]);
 
@@ -275,10 +275,10 @@ export default function Purchases() {
   const pendingApprovalCount = invoices.filter(i => i.approval_status === 'pending').length;
 
   const handleSuccess = () => {
+    // PurchaseInvoiceForm owns the post-save invalidations for both single
+    // invoices and supplier batches. Avoid cancelling/restarting those reads.
     setShowForm(false);
     setEditing(null);
-    qc.invalidateQueries({ queryKey: ['supplier_invoices'] });
-    qc.invalidateQueries({ queryKey: ['supplier_invoices_dash'] });
   };
 
   return (

@@ -173,358 +173,50 @@ export function groupPurchaseLinesBySupplier(items = [], suppliers = [], maximum
   }));
 }
 
-// ── Create Purchase Invoice ────────────────────────────────────────────────
-export async function createPurchaseInvoice({
-  invoiceData,
-  items,
-  additionalCosts,
-  createdBy,
-  mode = 'post',
-}) {
-  if (mode !== 'draft') assertValidInvoiceLines(items, additionalCosts);
-  const { grandTotal, subtotal, taxAmount, discountAmount } = calcInvoiceTotals(items, additionalCosts);
-  const approvalStatus = mode === 'draft' ? 'draft' : computeApprovalStatus(grandTotal);
-  const status = mode === 'draft'
-    ? 'draft'
-    : approvalStatus === 'auto_approved' ? 'approved' : 'pending';
-
-  // Validate dates BEFORE any financial write. Empty optional due_date is SQL NULL.
-  const validDates = normalizePurchaseInvoiceDates(invoiceData);
-  const payload = {
-    ...invoiceData,
-    ...validDates,
-    items: items || [],
-    additional_costs: additionalCosts || [],
-    total_amount: grandTotal,
-    subtotal,
-    tax_amount: taxAmount,
-    discount_amount: discountAmount,
-    paid_amount: invoiceData.paid_amount || 0,
-    approval_status: approvalStatus,
-    status,
-    created_by: createdBy,
-  };
-
-  const { data: invoice, error } = await supabase
-    .from('supplier_invoices')
-    .insert(payload)
-    .select()
-    .single();
-
-  if (error) throw new Error(`Invoice creation failed: ${error.message}`);
-
-  // If auto-approved, process inventory and create debt record immediately
-  if (mode !== 'draft' && approvalStatus === 'auto_approved') {
-    await processApprovedInvoice(invoice, createdBy);
-  }
-
-  return invoice;
-}
-
-// ── Delete Purchase Invoice with Complete Rollback ─────────────────────────
-export async function deletePurchaseInvoiceWithRollback(invoiceId) {
-  const { data, error } = await supabase.rpc('delete_supplier_invoice_with_rollback', {
-    p_invoice_id: invoiceId,
+// ── Create / edit / approve purchase invoices ─────────────────────────────
+// The database transaction performs the canonical totals, approval, inventory,
+// price history and linked payable together. Never retry through legacy inserts.
+async function savePurchaseInvoiceAtomic(payload, invoiceId, mode) {
+  const {data,error}=await supabase.rpc('erp_save_purchase_invoice_atomic',{
+    p_payload:payload,p_invoice_id:invoiceId||null,p_mode:mode,
   });
-
-  if (error) throw new Error(`Purchase invoice deletion failed: ${error.message}`);
+  if(error)throw new Error(error.message||'Purchase posting failed.');
+  if(!data?.id)throw new Error('Purchase posting returned an invalid response. Check Purchase History before retrying.');
   return data;
 }
 
-// ── Update Purchase Invoice ────────────────────────────────────────────────
-export async function updatePurchaseInvoice({
-  invoiceId,
-  invoiceData,
-  items,
-  additionalCosts,
-  createdBy,
-  mode = 'draft',
-}) {
+export async function createPurchaseInvoice({invoiceData,items,additionalCosts,createdBy,mode='post'}) {
   if (mode !== 'draft') assertValidInvoiceLines(items, additionalCosts);
-  const { grandTotal, subtotal, taxAmount, discountAmount } = calcInvoiceTotals(items, additionalCosts);
-
-  const { data: currentInvoice, error: currentInvoiceError } = await supabase
-    .from('supplier_invoices')
-    .select('status, approval_status')
-    .eq('id', invoiceId)
-    .single();
-
-  if (currentInvoiceError) throw new Error(`Invoice fetch failed: ${currentInvoiceError.message}`);
-  if (currentInvoice?.status !== 'draft' || ['approved', 'auto_approved'].includes(currentInvoice?.approval_status)) {
-    throw new Error('Finalized purchase invoices cannot be edited. Use the authorized correction workflow.');
-  }
-
-  // Validate dates BEFORE any financial write. Empty optional due_date is SQL NULL.
+  const {grandTotal,subtotal,taxAmount,discountAmount}=calcInvoiceTotals(items, additionalCosts);
   const validDates = normalizePurchaseInvoiceDates(invoiceData);
-  const payload = {
+  return savePurchaseInvoiceAtomic({
     ...invoiceData,
     ...validDates,
-    items: items || [],
-    additional_costs: additionalCosts || [],
-    total_amount: grandTotal,
-    subtotal,
-    tax_amount: taxAmount,
-    discount_amount: discountAmount,
-    status: mode === 'draft' ? 'draft' : computeApprovalStatus(grandTotal) === 'auto_approved' ? 'approved' : 'pending',
-    approval_status: mode === 'draft' ? 'draft' : computeApprovalStatus(grandTotal),
-    updated_date: new Date().toISOString(),
-  };
-
-  const { data: invoice, error } = await supabase
-    .from('supplier_invoices')
-    .update(payload)
-    .eq('id', invoiceId)
-    .select()
-    .single();
-
-  if (error) throw new Error(`Invoice update failed: ${error.message}`);
-
-  if (mode !== 'draft' && invoice.approval_status === 'auto_approved') {
-    await processApprovedInvoice(invoice, createdBy);
-  }
-  return invoice;
+    items:items||[],additional_costs:additionalCosts||[],
+    total_amount:grandTotal,subtotal,tax_amount:taxAmount,discount_amount:discountAmount,
+  },null,mode);
 }
 
-// ── Approve Invoice (manager action) ──────────────────────────────────────
-export async function approveInvoice(invoiceId, createdBy) {
-  const { data: invoice, error } = await supabase
-    .from('supplier_invoices')
-    .update({ approval_status: 'approved', status: 'approved', updated_date: new Date().toISOString() })
-    .eq('id', invoiceId)
-    .select()
-    .single();
-
-  if (error) throw new Error(`Approval failed: ${error.message}`);
-
-  await processApprovedInvoice(invoice, createdBy);
-  return invoice;
+export async function deletePurchaseInvoiceWithRollback(invoiceId) {
+  const {data,error}=await supabase.rpc('delete_supplier_invoice_with_rollback',{p_invoice_id:invoiceId});
+  if(error)throw new Error(`Purchase invoice deletion failed: ${error.message}`);
+  return data;
 }
 
-// ── Process Approved Invoice: Inventory + Debt Record ─────────────────────
-export async function processApprovedInvoice(invoice, createdBy) {
-  const items = normalizePurchaseLines(invoice.items || []);
-  const additionalCosts = invoice.additional_costs || [];
-  const { grandTotal } = calcInvoiceTotals(items, additionalCosts);
-  const inventoryLines = distributeAdditionalCosts(items, additionalCosts);
-
-  // 1. Update inventory for each line item. Additional document-level costs are
-  // allocated once, proportionally, through the existing inventory-cost model.
-  for (const item of inventoryLines) {
-    if (!item.product_id) continue;
-    await updateInventoryOnPurchase({
-      productId:    item.product_id,
-      productName:  item.product_name,
-      branch:       invoice.branch,
-      quantity:     item.quantity || 0,
-      unitCost:     item.effective_unit_cost ?? item.unit_cost ?? 0,
-      unit:         item.unit,
-      createdBy,
-      supplierId:   invoice.supplier_id,
-      supplierName: invoice.supplier_name,
-      invoiceId:    invoice.id,
-    });
-  }
-
-  // 2. Create supplier debt record if not fully paid
-  const paidAmount = invoice.paid_amount || 0;
-  const remaining = grandTotal - paidAmount;
-
-  if (remaining > 0) {
-    await createSupplierDebtRecord({
-      invoice,
-      totalAmount: grandTotal,
-      paidAmount,
-      remaining,
-      createdBy,
-    });
-  }
-
-  // 3. Update invoice with debt_record_id if created
-  return invoice;
+export async function updatePurchaseInvoice({invoiceId,invoiceData,items,additionalCosts,createdBy,mode='draft'}) {
+  if (mode !== 'draft') assertValidInvoiceLines(items, additionalCosts);
+  const {grandTotal,subtotal,taxAmount,discountAmount}=calcInvoiceTotals(items, additionalCosts);
+  const validDates = normalizePurchaseInvoiceDates(invoiceData);
+  return savePurchaseInvoiceAtomic({
+    ...invoiceData,
+    ...validDates,
+    items:items||[],additional_costs:additionalCosts||[],
+    total_amount:grandTotal,subtotal,tax_amount:taxAmount,discount_amount:discountAmount,
+  },invoiceId,mode);
 }
 
-// ── Price History Recording ───────────────────────────────────────────────
-/**
- * Records a price change entry in product_price_history.
- * Only inserts when the new price differs from the previous price.
- * Never overwrites — always inserts a new immutable row.
- */
-export async function recordPriceHistory({
-  productId,
-  productName,
-  previousPrice,
-  newPrice,
-  supplierId,
-  supplierName,
-  branch,
-  invoiceId,
-  createdBy,
-}) {
-  // Only record when price actually changes
-  if (previousPrice === newPrice) return;
-
-  const { error } = await supabase
-    .from('product_price_history')
-    .insert({
-      product_id:    productId,
-      product_name:  productName,
-      previous_price: previousPrice,
-      new_price:     newPrice,
-      supplier_id:   supplierId || null,
-      supplier_name: supplierName || null,
-      branch:        branch || null,
-      invoice_id:    invoiceId || null,
-      recorded_at:   new Date().toISOString(),
-      created_by:    createdBy,
-    });
-
-  if (error) console.error('[procurementEngine] price history insert error:', error.message);
-}
-
-// ── Inventory Update ───────────────────────────────────────────────────────
-export async function updateInventoryOnPurchase({
-  productId,
-  productName,
-  branch,
-  quantity,
-  unitCost,
-  unit,
-  createdBy,
-  supplierId,
-  supplierName,
-  invoiceId,
-}) {
-  // Find existing inventory record
-  const { data: existing } = await supabase
-    .from('inventory')
-    .select('*')
-    .eq('product_id', productId)
-    .eq('branch', branch)
-    .single();
-
-  if (existing) {
-    // Update: recalculate average cost using the same rounded monetary values
-    // used by the invoice calculation flow.
-    const oldQty = Math.max(0, asFiniteNumber(existing.quantity));
-    const oldCost = Math.max(0, asFiniteNumber(existing.average_cost ?? existing.last_purchase_price));
-    const purchaseQuantity = Math.max(0, asFiniteNumber(quantity));
-    const purchaseUnitCost = Math.max(0, asFiniteNumber(unitCost));
-    const newQty = oldQty + purchaseQuantity;
-    const newAvgCost = newQty > 0
-      ? roundMoney(((oldQty * oldCost) + (purchaseQuantity * purchaseUnitCost)) / newQty)
-      : purchaseUnitCost;
-    const newTotalValue = roundMoney(newQty * newAvgCost);
-
-    const { error } = await supabase
-      .from('inventory')
-      .update({
-        quantity: newQty,
-        average_cost: newAvgCost,
-        last_purchase_price: purchaseUnitCost,
-        total_value: newTotalValue,
-        last_updated: new Date().toISOString(),
-        updated_date: new Date().toISOString(),
-      })
-      .eq('id', existing.id);
-
-    if (error) console.error('[procurementEngine] inventory update error:', error.message);
-  } else {
-    // Create new inventory record from the normalized purchase quantity and cost.
-    const purchaseQuantity = Math.max(0, asFiniteNumber(quantity));
-    const purchaseUnitCost = Math.max(0, asFiniteNumber(unitCost));
-    const { error } = await supabase
-      .from('inventory')
-      .insert({
-        product_id: productId,
-        product_name: productName,
-        branch,
-        quantity: purchaseQuantity,
-        opening_stock: 0,
-        average_cost: purchaseUnitCost,
-        last_purchase_price: purchaseUnitCost,
-        total_value: roundMoney(purchaseQuantity * purchaseUnitCost),
-        unit: unit || '',
-        date: new Date().toISOString().split('T')[0],
-        created_by: createdBy,
-      });
-
-    if (error) console.error('[procurementEngine] inventory create error:', error.message);
-  }
-
-  // Also update product default_cost and record price history
-  if (unitCost > 0) {
-    // Fetch current cost before overwriting
-    const { data: currentProduct } = await supabase
-      .from('products')
-      .select('default_cost, purchase_cost')
-      .eq('id', productId)
-      .single();
-
-    const previousPrice = currentProduct?.purchase_cost ?? currentProduct?.default_cost ?? 0;
-
-    await supabase
-      .from('products')
-      .update({ default_cost: unitCost, purchase_cost: unitCost, updated_date: new Date().toISOString() })
-      .eq('id', productId);
-
-    // Record price history entry (only if price changed)
-    await recordPriceHistory({
-      productId,
-      productName,
-      previousPrice,
-      newPrice: unitCost,
-      supplierId,
-      supplierName,
-      branch,
-      invoiceId,
-      createdBy,
-    });
-  }
-}
-
-// ── Create Supplier Debt Record ────────────────────────────────────────────
-export async function createSupplierDebtRecord({
-  invoice,
-  totalAmount,
-  paidAmount,
-  remaining,
-  createdBy,
-}) {
-  const status = paidAmount > 0 ? 'partial' : 'open';
-
-  const { data: debtRecord, error } = await supabase
-    .from('debt_records')
-    .insert({
-      type: 'liability',
-      party_type: 'supplier',
-      party_name: invoice.supplier_name || 'Unknown Supplier',
-      branch: invoice.branch,
-      invoice_number: invoice.invoice_number,
-      date: invoice.date,
-      due_date: invoice.due_date,
-      total_amount: totalAmount,
-      paid_amount: paidAmount,
-      remaining_amount: remaining,
-      status,
-      supplier_invoice_id: invoice.id,
-      description: `Purchase Invoice ${invoice.invoice_number || invoice.id}`,
-      created_by: createdBy,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    console.error('[procurementEngine] debt record error:', error.message);
-    return null;
-  }
-
-  // Link debt record back to invoice
-  await supabase
-    .from('supplier_invoices')
-    .update({ debt_record_id: debtRecord.id })
-    .eq('id', invoice.id);
-
-  return debtRecord;
+export async function approveInvoice(invoiceId,createdBy) {
+  return savePurchaseInvoiceAtomic({},invoiceId,'approve');
 }
 
 // ── Add Payment to Invoice ─────────────────────────────────────────────────
