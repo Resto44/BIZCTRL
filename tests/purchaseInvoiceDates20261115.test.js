@@ -42,7 +42,11 @@ describe('ERP Purchase Invoice: optional due date never sent as empty PostgreSQL
   expect(engine).toContain("import {normalizePurchaseInvoiceDates} from './purchaseInvoiceDates.js'");
   expect((engine.match(/const validDates = normalizePurchaseInvoiceDates\(invoiceData\);/g)||[])).toHaveLength(2);
   expect((engine.match(/\.\.\.validDates,/g)||[])).toHaveLength(2);
-  expect(engine.indexOf('const validDates = normalizePurchaseInvoiceDates(invoiceData);')).toBeLessThan(engine.indexOf(".from('supplier_invoices')\n    .insert(payload)"));
+  for (const name of ['createPurchaseInvoice','updatePurchaseInvoice']) {
+   const start=engine.indexOf('export async function '+name);
+   const part=engine.slice(start,engine.indexOf('\n}',start));
+   expect(part.indexOf('const validDates = normalizePurchaseInvoiceDates(invoiceData);')).toBeLessThan(part.indexOf('return savePurchaseInvoiceAtomic('));
+  }
  });
  it('validates all batch dates BEFORE the first supplier write and preserves idempotent split',()=>{
   const start=form.indexOf('const handleSupplierBatchSubmit = async (mode)');
