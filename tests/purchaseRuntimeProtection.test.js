@@ -39,7 +39,10 @@ describe('Sales and purchase financial-record protection', () => {
     expect(engine).toContain('Payment amount must be greater than zero.');
     expect(engine).toContain('Payment amount cannot exceed the outstanding invoice balance.');
     expect(engine).toContain("if (mode !== 'draft') assertValidInvoiceLines(items, additionalCosts);");
-    expect(engine).toContain("const approvalStatus = mode === 'draft' ? 'draft'");
+    expect(engine).toContain("supabase.rpc('erp_save_purchase_invoice_atomic'");
+    const posting = await source('../supabase/migrations/20261130074500_atomic_purchase_posting.sql');
+    expect(posting).toContain("IF p_mode='draft' THEN RETURN to_jsonb(i); END IF;");
+    expect(posting).toContain('IF i.total_amount>=5000');
     expect(form).toContain("handleSubmit(e, 'draft')");
     expect(form).toContain('Save Draft');
     expect(form).toContain('Review & Post');
