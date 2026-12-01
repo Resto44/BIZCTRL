@@ -58,6 +58,8 @@ describe('barcode scanner dialog', () => {
     await click(container.querySelector('a'));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(session.stop).toHaveBeenCalled();
+    await act(async () => session.events.onResult('000991'));
+    expect(detected).not.toHaveBeenCalled();
   });
   it('accepts a barcode photo and stops the live camera before decoding', async () => {
     vi.mocked(decodeBarcodePhoto).mockResolvedValue('000991');
