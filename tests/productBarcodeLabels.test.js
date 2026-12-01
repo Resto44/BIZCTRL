@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { barcodeSvg, labelPrintHtml } from '@/lib/barcodeLabels';
+import { barcodeSvg, labelPrintHtml, bulkLabelPrintHtml } from '@/lib/barcodeLabels';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: (text) => ({ width: text.length * 8 }) }); });
 afterEach(() => vi.restoreAllMocks());
@@ -29,5 +29,17 @@ describe('product barcode labels', () => {
     expect(() => labelPrintHtml({ product: { barcode: '1234' }, size: '400x400' })).toThrow();
     expect(() => barcodeSvg('بارکد')).toThrow();
     expect(() => barcodeSvg('x'.repeat(129))).toThrow();
+  });
+});
+
+describe('bulk product label job', () => {
+  it('prints different saved codes and exact quantities in one job', () => {
+    const entries = [{ product: { name: 'Milk', barcode: '000742' }, copies: 2 }, { product: { name: 'Rice', barcode: 'BC-000000000017' }, copies: 3 }];
+    const doc = new DOMParser().parseFromString(bulkLabelPrintHtml({ entries }), 'text/html');
+    expect([...doc.querySelectorAll('.label img')].map(el=>el.alt)).toEqual(['000742','000742','BC-000000000017','BC-000000000017','BC-000000000017']);
+  });
+  it('fails closed when a code is absent or the job exceeds 500 labels', () => {
+    expect(()=>bulkLabelPrintHtml({entries:[{product:{name:'Missing'},copies:1}]})).toThrow();
+    expect(()=>bulkLabelPrintHtml({entries:Array.from({length:6},()=>({product:{barcode:'000742'},copies:100}))})).toThrow();
   });
 });

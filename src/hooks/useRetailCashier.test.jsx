@@ -29,6 +29,17 @@ describe('cashier mutation queue', () => {
     expect(new Set(calls.map(([, args]) => args.p_request_id)).size).toBe(3);
     expect(api.snapshot.cart.revision).toBe(3); expect(api.busy).toBe(0);
   });
+  it('queues a burst of 100 scans in order, including repeated scans of the same code', async () => {
+    await act(async () => root.render(<Harness />)); await flush();
+    const codes = Array.from({length:100}, (_,i)=> i%2 ? '000742' : '000991');
+    await act(async () => { await Promise.all(codes.map(code => api.command('scan', { code }))); });
+    const calls = mocks.rpc.mock.calls.filter(([,args]) => args.p_command === 'scan').map(([,args]) => args);
+    expect(calls.map(args=>args.p_payload.code)).toEqual(codes);
+    expect(calls.map(args=>args.p_payload.revision)).toEqual(codes.map((_,i)=>i));
+    expect(new Set(calls.map(args=>args.p_request_id)).size).toBe(100);
+    expect(api.snapshot.cart.revision).toBe(100);
+    expect(api.busy).toBe(0);
+  });
   it('retries an interrupted payment with exactly the same id and payload', async () => {
     await act(async () => root.render(<Harness />)); await flush();
     mocks.rpc.mockImplementationOnce(async () => ({ data: null, error: { message: 'Failed to fetch' } }));

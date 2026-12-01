@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import JsBarcode from 'jsbarcode';
-import { createBarcodeReader, normalizeBarcode, readBarcodeFrame, startBarcodeCamera } from '@/lib/barcodeScanner';
+import { createBarcodeReader, normalizeBarcode, readBarcodeFrame, startBarcodeCamera, parseReceivingBarcode, receivingBarcodeCandidates } from '@/lib/barcodeScanner';
 
 function barcodePixels(code, format) {
   const output = {};
@@ -101,5 +101,23 @@ describe('camera lifecycle', () => {
     session.stop();
     await vi.advanceTimersByTimeAsync(1000);
     expect(events.onResult).toHaveBeenCalledOnce();
+  });
+});
+
+describe('bounded GS1 receiving decoder', () => {
+  it('retains an ordinary SKU and leading zeroes', () => {
+    expect(parseReceivingBarcode('000742')).toMatchObject({ code: '000742', gtin: null, weightKg: null });
+  });
+  it('decodes GTIN, expiration, lot and serial without changing product identity', () => {
+    const parsed = parseReceivingBarcode('(01)04006381333931(17)271231(10)LOT-A(21)SER-1');
+    expect(parsed).toMatchObject({ gtin: '04006381333931', expiry: '2027-12-31', batch: 'LOT-A', serial: 'SER-1' });
+    expect(receivingBarcodeCandidates(parsed)).toEqual(['04006381333931', '4006381333931']);
+  });
+  it('reads scanner FNC1 separators and decimal weight', () => {
+    const parsed = parseReceivingBarcode(']C1010400638133393110LOT-A\x1d172712313102000125');
+    expect(parsed).toMatchObject({ batch: 'LOT-A', expiry: '2027-12-31', weightKg: 1.25 });
+  });
+  it.each(['(01)04006381333932', '(01)04006381333931(17)270231', '(01)04006381333931(99)abc', '(01)04006381333931(10)A(10)B'])('rejects malformed or unsupported element strings: %s', code => {
+    expect(() => parseReceivingBarcode(code)).toThrow();
   });
 });

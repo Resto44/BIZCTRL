@@ -110,3 +110,61 @@ export async function decodeBarcodePhoto(file, signal) {
     URL.revokeObjectURL(url);
   }
 }
+
+// A deliberately bounded GS1 element-string parser. Unrecognised AIs fail closed.
+// Plain EAN/UPC/internal SKU strings keep their existing identity.
+export function parseReceivingBarcode(raw) {
+  const code = normalizeBarcode(raw);
+  if (!code || code.length > 200) throw new Error('Invalid scan code');
+  const marked = /^\](?:C1|d2|Q3)/.test(code);
+  const parenthesized = /^\(\d{2,4}\)/.test(code);
+  if (!marked && !parenthesized && !code.includes('\x1d')) {
+    if (/[\x00-\x1f\x7f]/.test(code)) throw new Error('Invalid scan code');
+    return { code, gtin: null, batch: '', expiry: '', serial: '', weightKg: null };
+  }
+  let rest = marked ? code.slice(3) : code;
+  const fields = {};
+  const readAI = (ai, value) => {
+    if (Object.hasOwn(fields, ai)) throw new Error('Duplicate GS1 field');
+    const fixed = ai === '01' ? 14 : ai === '17' || /^310[0-5]$/.test(ai) ? 6 : null;
+    if (fixed !== null ? !new RegExp('^\\d{' + fixed + '}$').test(value) : !['10','21'].includes(ai) || !/^[\x21-\x7e]{1,20}$/.test(value)) throw new Error('Invalid or unsupported GS1 field: ' + ai);
+    fields[ai] = value;
+  };
+  if (parenthesized) {
+    while (rest) {
+      const match = rest.match(/^\((\d{2,4})\)([^()]*)/);
+      if (!match) throw new Error('Invalid GS1 element string');
+      readAI(match[1], match[2]); rest = rest.slice(match[0].length);
+    }
+  } else {
+    while (rest) {
+      const ai = rest.match(/^(01|17|10|21|310[0-5])/)?.[0];
+      if (!ai) throw new Error('Unsupported GS1 element string');
+      rest = rest.slice(ai.length);
+      const fixed = ai === '01' ? 14 : ai === '17' || ai.startsWith('310') ? 6 : null;
+      const boundary = fixed ?? (rest.indexOf('\x1d') < 0 ? rest.length : rest.indexOf('\x1d'));
+      readAI(ai, rest.slice(0, boundary)); rest = rest.slice(boundary);
+      if (rest.startsWith('\x1d')) rest = rest.slice(1);
+    }
+  }
+  const gtin = fields['01'];
+  if (!gtin) throw new Error('GS1 GTIN is required');
+  const check = [...gtin.slice(0,-1)].reverse().reduce((n,d,i)=>n+Number(d)*(i%2===0?3:1),0);
+  if ((10-check%10)%10 !== Number(gtin.at(-1))) throw new Error('Invalid GTIN check digit');
+  let expiry = '';
+  if (fields['17']) {
+    const v = fields['17'], year = 2000 + Number(v.slice(0,2)), month = Number(v.slice(2,4)), day = Number(v.slice(4,6));
+    const last = new Date(Date.UTC(year,month,0)).getUTCDate();
+    if (month < 1 || month > 12 || day < 1 || day > last) throw new Error('Invalid GS1 expiry date');
+    expiry = year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+  }
+  const weights = Object.keys(fields).filter(k=>k.startsWith('310'));
+  if (weights.length > 1) throw new Error('Conflicting GS1 weight fields');
+  const weightKg = weights.length ? Number(fields[weights[0]]) / 10**Number(weights[0][3]) : null;
+  return { code: gtin, gtin, batch: fields['10'] || '', expiry, serial: fields['21'] || '', weightKg };
+}
+export function receivingBarcodeCandidates(parsed) {
+  if (!parsed.gtin) return [parsed.code];
+  // Equivalent GTIN-14 / EAN-13 / UPC-A / EAN-8 only when padding is zero.
+  return [14,13,12,8].filter(n => parsed.gtin.slice(0,14-n).split('').every(d=>d==='0')).map(n=>parsed.gtin.slice(-n));
+}
