@@ -114,7 +114,7 @@ function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onA
       <Button type="button" variant="outline" disabled={saving||isLoading||isError} onClick={()=>setCamera(true)}><ScanLine className="me-2 h-4 w-4"/>{label('Mobile camera','كاميرا الجوال','کمره موبایل')}</Button>
     </div>
     {scanMessage&&<p role="status" className="text-sm">{scanMessage}</p>}
-    <BarcodeScanDialog open={camera&&!saving} onOpenChange={setCamera} onScan={scanProduct}/>
+    {camera&&!saving&&<BarcodeScanDialog open onOpenChange={setCamera} onScan={scanProduct}/>}
     <Input type="search" aria-label={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} placeholder={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} value={search} onChange={event => setSearch(event.target.value)} />
     {isError ? <Button type="button" variant="outline" onClick={() => refetch()}>{label('Retry loading products', 'إعادة تحميل المنتجات', 'بارگیری دوباره محصولات')}</Button>
       : isLoading ? <p role="status">{label('Loading products…', 'جارٍ تحميل المنتجات…', 'در حال بارگیری محصولات…')}</p>
