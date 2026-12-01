@@ -40,7 +40,7 @@ function Overview({ ctx, onAction }) {
   </>;
 }
 function Stock({ ctx, onAction, onDetail }) {
-  const c = useInventoryCopy(); const { formatMoney, formatNumber } = useLanguage(); const location = useLocation(); const { can } = useRole();
+  const c = useInventoryCopy(); const { formatMoney, formatNumber, lang } = useLanguage(); const location = useLocation(); const { can } = useRole();
   const searchRef = useRef(null); const stockPath = useRef(location.pathname);
   const [search, setSearch] = useState(''); const [query, setQuery] = useState(''); const [page, setPage] = useState(1); const [exact, setExact] = useState(false);
   const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get('filter') || 'all'); const [exporting, setExporting] = useState(false);
