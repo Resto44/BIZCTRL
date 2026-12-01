@@ -5,6 +5,7 @@ import { barcodeText } from '@/lib/barcodeCopy';
 import { barcodeDataUrl, downloadBarcodePng, labelPrintHtml, LABEL_SIZES } from '@/lib/barcodeLabels';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import LabelPrintPreview from './LabelPrintPreview';
 
 export default function BarcodeGenerator({ product, saved = false }) {
   const { lang, formatMoney } = useLanguage();
@@ -13,6 +14,7 @@ export default function BarcodeGenerator({ product, saved = false }) {
   const [copies, setCopies] = useState('1');
   const [showPrice, setShowPrice] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null);
   const image = useMemo(() => {
     try { return barcodeDataUrl(product?.barcode); } catch { return null; }
   }, [product?.barcode]);
@@ -23,14 +25,11 @@ export default function BarcodeGenerator({ product, saved = false }) {
     if (!saved || !image || !validCopies) return;
     try {
       const html = labelPrintHtml({ product, size, copies: Number(copies), price, printText: text.print });
-      const target = window.open('', '_blank');
-      if (!target) { setError(text.popup); return; }
-      target.opener = null;
-      target.document.write(html);
-      target.document.close();
+      setPreview({ html, size });
       setError('');
     } catch { setError(text.invalid); }
   };
+  if (preview) return <LabelPrintPreview {...preview} lang={lang} onBack={() => setPreview(null)} />;
   return (
     <div className="space-y-4">
       <div className="rounded-xl border bg-white p-3 text-center text-black">
