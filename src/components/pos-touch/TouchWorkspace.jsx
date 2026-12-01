@@ -2,7 +2,7 @@ import BrandLogo from '@/components/BrandLogo';
 import RestaurantCategoryImage from '@/components/restaurant-pos/RestaurantCategoryImage';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Package,Maximize,ArrowLeft,RefreshCw,ChefHat,Printer,Pause} from 'lucide-react';
+import {Package,Maximize,ArrowLeft,RefreshCw,ChefHat,Printer,Pause,ScanLine} from 'lucide-react';
 import {money} from '@/lib/retailCashier';
 import {groupRestaurantFoods,canSellServing} from '@/lib/restaurantServingOptions';
 import {Pager,touchCopy,usePage} from './TouchPrimitives';
@@ -21,7 +21,7 @@ function Variant({group,lang,currency,onAdd,close,editable,canPay,onPay,payLabel
  </section>;
 }
 
-export default function TouchWorkspace({kind,api,lang='en',c,menu=[],search,setSearch,catalogPage=1,setCatalogPage,hasMore=false,catalogLoading=false,catalogError,editable,canPay,canStart,onAdd,onQuantity,onScan,onAction,onExit,actions=[],held=[],receipts=[],onResume,onReceipt,selection,catalogActions}){
+export default function TouchWorkspace({kind,api,lang='en',c,menu=[],search,setSearch,catalogPage=1,setCatalogPage,hasMore=false,catalogLoading=false,catalogError,editable,canPay,canStart,onAdd,onQuantity,onScan,scanEnabled=editable,onCamera,cameraLabel,onAction,onExit,actions=[],held=[],receipts=[],onResume,onReceipt,selection,catalogActions}){
  const t=touchCopy(lang),restaurant=kind==='restaurant';const s=api.snapshot,cart=s?.cart,currency=s?.business?.currency||'SAR';
  const [size,setSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
  const [mobileView,setMobileView]=useState('products');
@@ -58,7 +58,7 @@ export default function TouchWorkspace({kind,api,lang='en',c,menu=[],search,setS
   <div className="touch-columns" aria-hidden={overlay?true:undefined} inert={overlay?'':undefined}>
    <section className="touch-catalog"><div className="touch-search"><input aria-label={c.search} placeholder={c.search} value={search} onChange={e=>setSearch(e.target.value)}/>{restaurant&&<button className="touch-category-trigger" onClick={()=>setOverlay('categories')}>{categoryActions.find(a=>a.id===category)?.label||c.food}</button>}</div>
     {catalogActions&&<div className="touch-catalog-actions">{catalogActions}</div>}
-    {!restaurant&&<form className="touch-search" onSubmit={e=>{e.preventDefault();if(editable&&scan){onScan(scan);setScan('');}}}><input ref={scanner} aria-label={c.scan} placeholder={c.scan} value={scan} disabled={!editable} onChange={e=>setScan(e.target.value)} autoComplete="off"/><button type="submit" disabled={!editable||!scan}>{c.add}</button></form>}
+    {!restaurant&&<form className="touch-search" onSubmit={e=>{e.preventDefault();if(scanEnabled&&scan){onScan(scan);setScan('');}}}><input ref={scanner} aria-label={c.scan} placeholder={c.scan} value={scan} disabled={!scanEnabled} onChange={e=>setScan(e.target.value)} autoComplete="off"/><button type="submit" disabled={!scanEnabled||!scan}>{c.add}</button>{onCamera&&<button type="button" aria-label={cameraLabel||c.scan} title={cameraLabel||c.scan} disabled={!scanEnabled} onClick={onCamera}><ScanLine size={20}/></button>}</form>}
     <div className="touch-grid">{products.items.map(group=>{const m=group.items.find(v=>v.active)||group.items[0];const title=group.grouped?group.title:name(m);return <button type="button" className={"touch-product"+(m.image_url?" touch-product-photo":"")} key={group.id} disabled={!group.grouped&&(!editable||(restaurant?!canSellServing(m):Number(m.available)<=0||m.serial_tracked))} onClick={()=>group.grouped?setOverlay(group):void add(m)}>{m.image_url?<img src={m.image_url} alt=""/>:<Package size={35}/>}<strong>{title}</strong><span>{group.grouped?t.choose:money(m.price,currency)}</span></button>;})}{!groups.length&&<p>{catalogLoading?'…':t.empty}</p>}</div>
     <nav className="touch-pager"><button disabled={catalogLoading||(products.page===0&&(!setCatalogPage||catalogPage<=1))} onClick={()=>products.page>0?products.setPage(products.page-1):setCatalogPage(catalogPage-1)}>{t.previous}</button><output>{!restaurant&&`${catalogPage} · `}{products.page+1} / {products.pages}</output><button disabled={catalogLoading||(products.page===products.pages-1&&!hasMore)} onClick={()=>products.page<products.pages-1?products.setPage(products.page+1):setCatalogPage?.(catalogPage+1)}>{t.next}</button></nav>
     {restaurant&&<div className="touch-quick-actions">{['hold','send_kitchen'].map(id=>{const a=actions.find(a=>a.id===id);const Icon=id==='hold'?Pause:ChefHat;return a&&<button key={id} disabled={a.disabled} onClick={()=>onAction(id)}><Icon size={18}/>{a.label}</button>;})}<button disabled={!receipts.length} title={receipts[0]?.receipt_number} onClick={()=>void onReceipt(receipts[0])}><Printer size={18}/>{c.print}</button></div>}
