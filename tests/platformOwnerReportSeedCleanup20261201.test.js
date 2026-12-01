@@ -8,7 +8,7 @@ describe('platform empty organization report and seed cleanup',()=>{
   expect(sql.indexOf("organization_report_history_archived")).toBeLessThan(sql.indexOf("DELETE FROM public.restaurants WHERE id=p_restaurant_id;"));
  });
  it('permits only system setup and protects direct account deletion, opening balance and transactions',()=>{
-  for(const guard of ['x.is_system IS NOT TRUE','x.opening_balance IS DISTINCT FROM 0','OLD.opening_balance IS DISTINCT FROM 0','WHERE r.id=OLD.restaurant_id',"current_setting('app.platform_owner_empty_org_delete',true) IS DISTINCT FROM OLD.restaurant_id::text",'wt.account_id = OLD.id','DELETE FROM public.sales_sources WHERE restaurant_id=p_restaurant_id::text AND is_system IS TRUE;'])expect(sql).toContain(guard);
+  for(const guard of ['x.is_system IS NOT TRUE','x.opening_balance IS DISTINCT FROM 0','OLD.opening_balance IS DISTINCT FROM 0','WHERE r.id=OLD.restaurant_id',"current_setting('app.platform_owner_empty_org_delete',true) IS DISTINCT FROM OLD.restaurant_id::text",'wt.account_id=OLD.id','DELETE FROM public.sales_sources WHERE restaurant_id=p_restaurant_id::text AND is_system IS TRUE;'])expect(sql).toContain(guard);
  });
  it('retains guarded financial preflight and shared login preservation',()=>{
   for(const guard of ['public.platform_owner_assert()','active_or_provider_subscription','public.profiles_shared_or_conflicting_scope','v_check:=public.platform_owner_organization_deletion_check(p_restaurant_id);','has_protected_records','FROM PUBLIC,anon'])expect(sql).toContain(guard);
