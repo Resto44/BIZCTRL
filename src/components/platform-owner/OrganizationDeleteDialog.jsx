@@ -12,7 +12,7 @@ import {toast} from 'sonner';
 const COPY={
   fa:{
     title:'حذف دائمی سازمان',lead:'این عملیات برگشت‌ناپذیر است. فقط سازمان بدون اسناد مالی و اطلاعات عملیاتی قابل حذف است.',
-    warning:'شعبه‌ها، تنظیمات و دسترسی‌های سازمان خالی حذف می‌شوند. حساب کاربران مشترک، سوابق ممیزی پلتفرم و فایل‌های خارج از دیتابیس خودکار پاک نمی‌شوند.',
+    warning:'شعبه‌ها، تنظیمات و دسترسی‌های سازمان خالی، تنظیم ایمیل ارسال‌نشده و رویدادهای ایجاد دسترسی شعبه حذف می‌شوند. اتصال پروفایل مختص این سازمان قطع می‌شود؛ حساب ورود کاربر، سوابق ممیزی پلتفرم و فایل‌های خارج از دیتابیس حفظ می‌شوند.',
     loading:'در حال بررسی امن سازمان…',blocked:'حذف این سازمان فعلاً مجاز نیست؛ اطلاعات مرتبط وجود دارد.',
     blockers:'موارد مانع حذف',ready:'سازمان برای حذف دائمی آماده است.',
     branches:'شعبه‌های سازمان',type:'نام کامل سازمان را دقیقاً برای تأیید وارد کنید:',
@@ -24,7 +24,7 @@ const COPY={
   },
   ar:{
     title:'حذف المنظمة نهائياً',lead:'إجراء غير قابل للتراجع. الحذف متاح فقط للمنظمة الخالية من السجلات المالية والتشغيلية.',
-    warning:'سيتم حذف الفروع والإعدادات والوصول الخاص بالمنظمة الفارغة. حسابات المستخدمين المشتركة وسجلات التدقيق والملفات خارج قاعدة البيانات لا تُحذف تلقائياً.',
+    warning:'تُحذف فروع وإعدادات وصلاحيات المنظمة الفارغة، وإعداد البريد الذي لم يُرسل منه تقرير، وأحداث إنشاء صلاحيات الفروع. يُفصل الملف الشخصي الخاص بالمنظمة دون حذف حساب الدخول أو سجل تدقيق المنصة أو الملفات الخارجية.',
     loading:'جارٍ فحص المنظمة…',blocked:'لا يمكن حذف المنظمة لوجود سجلات مرتبطة.',
     blockers:'السجلات المانعة للحذف',ready:'هذه المنظمة مؤهلة للحذف الدائم.',
     branches:'فروع المنظمة',type:'اكتب اسم المنظمة كاملاً للتأكيد:',
@@ -36,7 +36,7 @@ const COPY={
   },
   en:{
     title:'Permanently delete organization',lead:'This is irreversible. Only an organization without financial or operational records is eligible.',
-    warning:'Empty-tenant branches, settings and memberships are removed. Shared user accounts, platform audit history and files outside the database are NOT automatically erased.',
+    warning:'Empty-tenant branches, settings, memberships, unused report email settings and onboarding events are removed. Exclusively scoped profiles are detached, not deleted. Login accounts, platform audit history and external files are preserved.',
     loading:'Checking organization safety…',blocked:'This organization cannot be deleted because protected records exist.',
     blockers:'Protected records preventing deletion',ready:'Organization is eligible for permanent deletion.',
     branches:'Organization branches',type:'Type the exact organization name to confirm:',
