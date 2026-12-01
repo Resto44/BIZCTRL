@@ -42,14 +42,40 @@ describe('Create Barcode user flow', () => {
     expect(mocks.create).toHaveBeenLastCalledWith({ restaurantId: 'r1', productId: 'p1' });
     expect(changed).toHaveBeenCalledOnce();
   });
-  it('keeps existing barcodes and handles blocked mobile print popups', async () => {
-    vi.spyOn(window, 'open').mockReturnValue(null);
-    await render(<ProductBarcodeDialog restaurantId="r1" initialProduct={{ ...product, barcode: '000742' }} onClose={vi.fn()} />);
+  it('prints in the same app and returns to the existing product without opening a popup', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const close = vi.fn();
+    await render(<ProductBarcodeDialog restaurantId="r1" initialProduct={{ ...product, barcode: '000742' }} onClose={close} />);
     expect(button('Generate & save barcode')).toBeUndefined();
     expect(document.querySelector('img').alt).toBe('000742');
     await click('Print labels');
-    expect(document.body.textContent).toContain('Allow pop-up windows');
+    expect(button('Back')).toBeTruthy();
+    expect(document.querySelector('.biz-label-print-root img').alt).toBe('000742');
+    await click('Print labels');
+    expect(print).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    await click('Back');
+    expect(document.querySelector('.biz-label-print-root')).toBeNull();
+    expect(button('Download barcode PNG')).toBeTruthy();
+    expect(close).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it('returns to the bulk selection with the selected products retained', async () => {
+    mocks.search.mockResolvedValue({ rows: [{ ...product, barcode: '000742' }], total: 1 });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await render(<ProductBarcodeDialog restaurantId="r1" onClose={vi.fn()} />);
+    await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+    await click('Print multiple products');
+    const row = [...document.querySelectorAll('button')].find(el => el.textContent.includes('Fresh milk') && el.textContent.includes('000742'));
+    await act(async () => row.click());
+    await click('Print labels');
+    expect(document.querySelector('.biz-label-print-root img').alt).toBe('000742');
+    await click('Back');
+    expect(document.querySelector('.biz-label-print-root')).toBeNull();
+    expect(document.querySelector('button[aria-pressed="true"]').textContent).toContain('Fresh milk');
+    expect(button('Print labels').disabled).toBe(false);
+    expect(open).not.toHaveBeenCalled();
   });
   it('never exports an unsaved draft label', async () => {
     await render(<BarcodeGenerator product={{ ...product, barcode: 'BC-000000000017' }} />);
