@@ -7,7 +7,7 @@ import { supabase } from '@/api/supabaseClient';
 import { useRole } from '@/lib/RoleContext';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useRetailInventory, useInventoryList } from '@/hooks/useRetailInventory';
-import { csvCell, inventoryRPC, productName } from '@/lib/retailInventory';
+import { csvCell, inventoryRPC, productName, scanInventoryStock } from '@/lib/retailInventory';
 import { Button } from '@/components/ui/button';
 import ProductBarcodeDialog from '@/components/products/ProductBarcodeDialog';
 import { barcodeText } from '@/lib/barcodeCopy';
@@ -40,9 +40,9 @@ function Overview({ ctx, onAction }) {
   </>;
 }
 function Stock({ ctx, onAction, onDetail }) {
-  const c = useInventoryCopy(); const { formatMoney, formatNumber } = useLanguage(); const location = useLocation(); const { can } = useRole();
+  const c = useInventoryCopy(); const { formatMoney, formatNumber, lang } = useLanguage(); const location = useLocation(); const { can } = useRole();
   const searchRef = useRef(null); const stockPath = useRef(location.pathname);
-  const [search, setSearch] = useState(''); const [query, setQuery] = useState(''); const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(''); const [query, setQuery] = useState(''); const [page, setPage] = useState(1); const [exact, setExact] = useState(false);
   const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get('filter') || 'all'); const [exporting, setExporting] = useState(false);
   useEffect(() => { const timer = setTimeout(() => { setQuery(search); setPage(1); }, 250); return () => clearTimeout(timer); }, [search]);
   useEffect(() => { setPage(1); }, [ctx.branchId, ctx.warehouseId, filter]);
@@ -50,13 +50,15 @@ function Stock({ ctx, onAction, onDetail }) {
   useEffect(() => {
     if (location.pathname !== stockPath.current) return;
     const barcode = new URLSearchParams(location.search).get('barcode');
-    if (barcode !== null) { setSearch(barcode); setQuery(barcode); setFilter('all'); setPage(1); }
+    if (barcode !== null) { setSearch(barcode); setQuery(barcode); setExact(true); setFilter('all'); setPage(1); }
   }, [location.pathname, location.search, location.key]);
-  const data = useInventoryList(ctx, 'stock', { p_query: query, p_filter: filter, p_page: page });
+  const normalData = useInventoryList(ctx, 'stock', { p_query: query, p_filter: filter, p_page: page }, !exact);
+  const exactData = useQuery({ queryKey: ['retail-inventory', ctx.restaurantId, 'barcode-exact', ctx.branchId, ctx.warehouseId, query, page], queryFn: () => scanInventoryStock({ ...ctx.params, p_query: query, p_page: page }), enabled: ctx.enabled && exact && Boolean(query), staleTime: 0, retry: false });
+  const data = exact ? exactData : normalData;
   const exportCSV = async () => {
     setExporting(true); try {
       let rows = []; let total = 0; let cursor = 1;
-      do { const result = await inventoryRPC('stock', { ...ctx.params, p_query: query, p_filter: filter, p_page: cursor++, p_page_size: 100 }); total = Number(result.total); if (!result.rows.length) break; rows.push(...result.rows); } while (rows.length < total);
+      do { const params = { ...ctx.params, p_query: query, p_filter: filter, p_page: cursor++, p_page_size: 100 }; const result = await (exact ? scanInventoryStock(params) : inventoryRPC('stock', params)); total = Number(result.total); if (!result.rows.length) break; rows.push(...result.rows); } while (rows.length < total);
       const columns = ['name', 'name_ar', 'sku', 'barcode', 'branch_name', 'warehouse_name', 'on_hand', 'reserved', 'blocked', 'available', 'unit', 'average_cost', 'stock_value', 'pack_size', 'min_stock', 'max_stock', 'bin_location'];
       const numericColumns = new Set(['on_hand', 'reserved', 'blocked', 'available', 'average_cost', 'stock_value', 'pack_size', 'min_stock', 'max_stock']);
       const csv = '\uFEFF' + [columns.map(csvCell).join(','), ...rows.map((r) => columns.map((k) => csvCell(numericColumns.has(k) ? Number(r[k] || 0) : r[k])).join(','))].join('\r\n');
@@ -64,8 +66,8 @@ function Stock({ ctx, onAction, onDetail }) {
     } catch (err) { toast.error(err.message); } finally { setExporting(false); }
   };
   return <><RetailInventoryAnalytics ctx={ctx} /><div className="flex flex-wrap gap-2">{can?.updateInventory && <><Button className="gap-2 rounded-xl" onClick={() => onAction({ kind: 'add' })}><Plus className="h-4 w-4" />{c.add}</Button><Button variant="outline" className="gap-2 rounded-xl" onClick={() => onAction({ kind: 'import' })}><FileSpreadsheet className="h-4 w-4" />{c.import}</Button></>}{can?.exportPDF && <Button variant="outline" className="gap-2 rounded-xl" disabled={exporting || !data.data?.total} onClick={exportCSV}><Download className="h-4 w-4" />{exporting ? c.pending : c.export}</Button>}<Button variant="outline" asChild><Link to="/products">{c.catalog}</Link></Button></div>
-    <Panel title={c.stock} subtitle={c.stockHint}><div className="relative"><Search className="absolute start-3 top-3.5 h-4 w-4 text-muted-foreground" /><input ref={searchRef} aria-label={c.search} className={`${fieldClass} ps-9`} value={search} placeholder={c.search} onChange={(e) => setSearch(e.target.value)} /></div><div className="my-3 flex flex-wrap gap-2">{['all', 'low', 'expiry', 'blocked'].map((f) => <Button key={f} variant={f === filter ? 'default' : 'outline'} size="sm" className="rounded-full text-xs" onClick={() => setFilter(f)}>{c[f]}</Button>)}</div>
-    {data.error ? <ErrorNotice error={data.error} retry={data.refetch} /> : <div className="grid gap-3 xl:grid-cols-2">{data.data?.rows?.map((p) => <button key={p.id} onClick={() => onDetail(p)} type="button" className="space-y-3 rounded-2xl border bg-background p-4 text-start transition-colors hover:border-primary"><div className="flex items-start justify-between gap-3"><ProductIdentity product={p} />{Number(p.on_hand) < 0 ? <TriangleAlert className="h-5 w-5 shrink-0 text-red-500" aria-label={c.shortage} /> : Number(p.available) <= Number(p.min_stock) && <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{c.low}</span>}</div><p className="text-[11px] text-muted-foreground">{p.branch_name} · {p.warehouse_name}{p.bin_location && ` · ${p.bin_location}`}</p><div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900">{[['onHand', p.on_hand], ['reserved', p.reserved], ['available', p.available]].map(([label, value]) => <div key={label}><p className="text-[10px] text-muted-foreground">{c[label]}</p><p className={`mt-1 text-lg font-black ${label === 'available' ? 'text-primary' : ''}`}>{formatNumber(value)}</p></div>)}</div><div className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground"><span>{c.unitCost} {formatMoney(p.average_cost)}</span><span>{p.pack_size > 1 ? `1 ${c.carton} = ${p.pack_size} ${p.unit}` : p.unit}</span><span>{p.batch_count} {c.batches}</span></div></button>)}</div>}{!data.isFetching && !data.data?.rows?.length && <Empty>{c.setup}</Empty>}<Pagination page={page} total={data.data?.total || 0} onChange={setPage} busy={data.isFetching} /></Panel>
+    <Panel title={c.stock} subtitle={c.stockHint}><div className="relative"><Search className="absolute start-3 top-3.5 h-4 w-4 text-muted-foreground" /><input ref={searchRef} aria-label={c.search} className={`${fieldClass} ps-9`} value={search} placeholder={c.search} onChange={(e) => { setExact(false); setSearch(e.target.value); }} /></div>{exact && <div role="status" className="my-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-mono break-all">Barcode / SKU: {query}</span><Button size="sm" variant="outline" onClick={() => { setExact(false); setSearch(''); setQuery(''); setPage(1); }}>{c.all}</Button></div>}<div className="my-3 flex flex-wrap gap-2">{['all', 'low', 'expiry', 'blocked'].map((f) => <Button key={f} variant={f === filter ? 'default' : 'outline'} size="sm" className="rounded-full text-xs" onClick={() => { setExact(false); setFilter(f); }}>{c[f]}</Button>)}</div>
+    {data.error ? <ErrorNotice error={data.error} retry={data.refetch} /> : <div className="grid gap-3 xl:grid-cols-2">{data.data?.rows?.map((p) => <button key={p.id} onClick={() => onDetail(p)} type="button" className="space-y-3 rounded-2xl border bg-background p-4 text-start transition-colors hover:border-primary"><div className="flex items-start justify-between gap-3"><ProductIdentity product={p} />{Number(p.on_hand) < 0 ? <TriangleAlert className="h-5 w-5 shrink-0 text-red-500" aria-label={c.shortage} /> : Number(p.available) <= Number(p.min_stock) && <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">{c.low}</span>}</div><p className="text-[11px] text-muted-foreground">{p.branch_name} · {p.warehouse_name}{p.bin_location && ` · ${p.bin_location}`}</p><div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900">{[['onHand', p.on_hand], ['reserved', p.reserved], ['available', p.available]].map(([label, value]) => <div key={label}><p className="text-[10px] text-muted-foreground">{c[label]}</p><p className={`mt-1 text-lg font-black ${label === 'available' ? 'text-primary' : ''}`}>{formatNumber(value)}</p></div>)}</div><div className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground"><span>{c.unitCost} {formatMoney(p.average_cost)}</span><span>{p.pack_size > 1 ? `1 ${c.carton} = ${p.pack_size} ${p.unit}` : p.unit}</span><span>{p.batch_count} {c.batches}</span></div></button>)}</div>}{!data.isFetching && !data.error && !data.data?.rows?.length && <Empty>{exact ? ({ ar: 'لا يوجد مخزون مطابق لهذا الرمز في النطاق المحدد.', fa: 'برای این کد در شعبه و انبار انتخاب‌شده موجودی ثبت نشده است.', en: 'No exact barcode or SKU stock record in the selected scope.' }[lang] || 'No exact barcode or SKU stock record in the selected scope.') : c.setup}</Empty>}<Pagination page={page} total={data.data?.total || 0} onChange={setPage} busy={data.isFetching} /></Panel>
   </>;
 }
 export function DocumentList({ ctx, onDocument, assurance = false }) {
@@ -94,7 +96,7 @@ export default function RetailInventory({ page = 'overview', scanOnOpen = false 
   const onAction = (config) => { if (config.kind === 'add' && !ctx.branchId) { toast.info(c.requiredBranch); return; } setAction(config); };
   useEffect(() => { if (location.pathname !== entryPath.current) { setAction(null); setDocument(null); setProduct(null); } }, [location.pathname]);
   // Changing business scope must not leave an old tenant's editable modal open.
-  useEffect(() => { setAction(null); setDocument(null); setProduct(null); }, [ctx.restaurantId]);
+  useEffect(() => { setAction(null); setDocument(null); setProduct(null); }, [ctx.restaurantId, ctx.branchId, ctx.warehouseId]);
   useEffect(() => {
     if (location.pathname === entryPath.current && (scanOnOpen || (page === 'stock' && new URLSearchParams(location.search).get('scan') === '1'))) setAction({ kind: 'scan' });
   }, [scanOnOpen, page, location.pathname, location.search, location.key]);
@@ -102,7 +104,7 @@ export default function RetailInventory({ page = 'overview', scanOnOpen = false 
     {page === 'overview' && <Overview ctx={ctx} onAction={onAction} />}{page === 'stock' && <Stock ctx={ctx} onAction={onAction} onDetail={setProduct} />}{page === 'operations' && <Operations ctx={ctx} onAction={onAction} onDocument={setDocument} />}{page === 'control' && <Control ctx={ctx} onAction={onAction} onDocument={setDocument} />}
   </InventoryWorkspace>
   {action?.kind === 'barcode' && ctx.enabled && can?.updateInventory && location.pathname === entryPath.current && <ProductBarcodeDialog key={ctx.restaurantId} restaurantId={ctx.restaurantId} onClose={() => setAction(null)} onChanged={ctx.refresh} />}
-  {action?.kind === 'scan' && <BarcodeScanDialog open onOpenChange={(open) => !open && setAction(null)} onScan={(barcode) => navigate(`/inventory/stock?barcode=${encodeURIComponent(barcode)}`)} />}
+  {action?.kind === 'scan' && ctx.enabled && <BarcodeScanDialog key={`${ctx.restaurantId}:${ctx.branchId || 'all'}:${ctx.warehouseId || 'all'}`} open onOpenChange={(open) => !open && setAction(null)} onScan={(barcode) => navigate(`/inventory/stock?barcode=${encodeURIComponent(barcode)}`)} />}
   {action?.kind === 'add' && <ProductPicker ctx={ctx} open onClose={() => setAction(null)} onSelect={async (products) => { try { await ctx.run({ command: 'assign', payload: { branch_id: ctx.branchId, warehouse_id: ctx.warehouseId, product_ids: products.map((p) => p.id) } }); toast.success(c.success); } catch (err) { toast.error(err.message); throw err; } }} />}
   {action?.kind === 'import' && can?.updateInventory && <Suspense fallback={null}><ProductBulkImportDialog open isAllowed={ctx.enabled} onOpenChange={(v) => !v && setAction(null)} restaurantId={ctx.restaurantId} selectedBranch={ctx.selectedBranch} onImported={ctx.refresh} /></Suspense>}
   {['warehouse', 'release'].includes(action?.kind) && role === 'owner' && <InventorySettingsDialog ctx={ctx} config={action} onClose={() => setAction(null)} />}

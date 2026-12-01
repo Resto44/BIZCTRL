@@ -25,9 +25,9 @@ const visible = () => [...container.querySelectorAll('[data-inventory-page]')].f
 async function click(el) { expect(el).toBeTruthy(); await act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))); await act(async () => vi.advanceTimersByTimeAsync(2)); }
 async function render() { await act(async () => root.render(<StrictMode><QueryClientProvider client={cache}><MemoryRouter initialEntries={['/inventory']}><BranchScopeProvider><RetailInventoryScopeProvider><Link to="/retail/barcode">Master Scan</Link><Routes><Route element={<OwnerWorkspaceTabs />}>{INVENTORY_PAGES.map((p) => <Route key={p.key} path={p.path} element={<RetailInventory page={p.key} />} />)}<Route path="/retail/barcode" element={<RetailInventoryRoute page="stock" scanOnOpen />} /></Route></Routes></RetailInventoryScopeProvider></BranchScopeProvider></MemoryRouter></QueryClientProvider></StrictMode>)); await act(async () => vi.advanceTimersByTimeAsync(2)); }
 beforeEach(() => {
-  vi.useFakeTimers(); localStorage.clear(); state.tenantId = 'tenant-a'; state.value = 120; state.role = 'owner'; state.lang = 'en'; state.sessions = [];
+  vi.useFakeTimers(); localStorage.clear(); state.tenantId = 'tenant-a'; state.value = 120; state.role = 'owner'; state.lang = 'en'; state.sessions = []; state.filters = [];
   realtime = new RealtimeClient('ws://realtime.invalid/socket', { params: { apikey: 'test-only' } }); vi.spyOn(realtime, 'connect').mockImplementation(() => {});
-  const queryBuilder = () => { const q = new Proxy({}, { get: (_, prop) => prop === 'then' ? (resolve) => resolve({ data: [], count: 0, error: null }) : () => q }); return q; };
+  const queryBuilder = () => { const q = new Proxy({}, { get: (_, prop) => prop === 'then' ? (resolve) => resolve({ data: [], count: 0, error: null }) : (...args) => { state.filters.push([prop, ...args]); return q; } }); return q; };
   state.client = {
     channel: vi.fn((...args) => realtime.channel(...args)), removeChannel: vi.fn((channel) => realtime.removeChannel(channel)), from: vi.fn(queryBuilder),
     rpc: vi.fn(async (name) => ({ error: null, data: name === 'erp_retail_inventory_snapshot' ? { ...EMPTY_INVENTORY, summary: { stock_value: state.value, stock_rows: 1, tracked_skus: 1 }, warehouses: [{ id: 'warehouse-a', branch_id: 'branch-a', name: 'Main store', is_default: true }], branches: [{ id: 'branch-a', name: 'Main', item_count: 1, stock_value: state.value, low_count: 0 }] } : { total: 0, rows: [] } })),
@@ -48,7 +48,10 @@ describe('Retail inventory cached navigation', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(first.stop).toHaveBeenCalled();
     expect(visible().querySelector('input').value).toBe('000742');
-    expect(state.client.rpc).toHaveBeenCalledWith('erp_retail_inventory_stock', expect.objectContaining({ p_restaurant_id: 'tenant-a', p_branch_id: 'branch-b', p_query: '000742', p_filter: 'all' }));
+    expect(state.client.from).toHaveBeenCalledWith('retail_inventory_stock');
+    expect(state.filters).toContainEqual(['eq', 'restaurant_id', 'tenant-a']);
+    expect(state.filters).toContainEqual(['eq', 'branch_id', 'branch-b']);
+    expect(state.filters).toContainEqual(['or', 'barcode.eq."000742",sku.eq."000742",sku.eq."000742"']);
     await click(container.querySelector('a[href="/retail/barcode"]'));
     expect(document.querySelector('[role="dialog"]')).toBeTruthy();
     expect(state.sessions.at(-1)).not.toBe(first);

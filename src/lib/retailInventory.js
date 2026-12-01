@@ -1,4 +1,5 @@
 import { supabase } from '@/api/supabaseClient';
+import { normalizeBarcode } from '@/lib/barcodeScanner';
 
 export const INVENTORY_PAGES = [
   { key: 'overview', path: '/inventory' },
@@ -12,6 +13,24 @@ export async function inventoryRPC(name, params) {
   if (error) throw error;
   return data;
 }
+
+// Exact scanner lookup on the existing security-invoker inventory view.
+// Keep the organization and optional branch/warehouse predicates outside OR.
+export async function scanInventoryStock({ p_restaurant_id, p_branch_id, p_warehouse_id, p_query, p_page = 1, p_page_size = 30 }) {
+  const code = normalizeBarcode(p_query);
+  if (!p_restaurant_id || !code || code.length > 200 || /[\x00-\x1f\x7f]/.test(code)) throw new Error('Invalid barcode or inventory scope.');
+  const literal = value => '"' + value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  const size = Math.min(100, Math.max(1, Number(p_page_size) || 30));
+  const offset = (Math.max(1, Number(p_page) || 1) - 1) * size;
+  let query = supabase.from('retail_inventory_stock').select('*', { count: 'exact' }).eq('restaurant_id', p_restaurant_id);
+  if (p_branch_id) query = query.eq('branch_id', p_branch_id);
+  if (p_warehouse_id) query = query.eq('warehouse_id', p_warehouse_id);
+  const { data, count, error } = await query.or('barcode.eq.' + literal(code) + ',sku.eq.' + literal(code) + ',sku.eq.' + literal(code.toUpperCase()))
+    .order('name').order('branch_name').order('warehouse_name').order('id').range(offset, offset + size - 1);
+  if (error) throw error;
+  return { total: count ?? data?.length ?? 0, rows: data || [] };
+}
+
 export function productName(product, lang = 'en') {
   return product?.[`name_${lang}`] || product?.name || product?.product_name || product?.sku || '—';
 }
