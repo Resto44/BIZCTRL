@@ -69,7 +69,7 @@ export function useRetailCashier(deviceId, scope, active = true, rpc = cashierRp
       if (!mounted.current || !activeRef.current) throw new Error('Cashier page is inactive');
       if (uncertain.current) throw new Error('Check or retry the previous action first.');
       if (navigator.onLine === false) throw new Error('Offline: reconnect before changing or paying a sale.');
-      if (autoOrder && name === 'quantity' && !current.current?.cart) await execute({ id: crypto.randomUUID(), command: 'new_sale', payload: {} });
+      if (((autoOrder && name === 'quantity') || name === 'scan') && !current.current?.cart) await execute({ id: crypto.randomUUID(), command: 'new_sale', payload: {} });
       const cart = current.current?.cart;
       const values = typeof payload === 'function' ? payload(cart) : payload;
       return finish({ id: crypto.randomUUID(), command: name, payload: { ...(cart ? { cart_id: cart.id, revision: cart.revision } : {}), ...values } });
