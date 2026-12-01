@@ -7,6 +7,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {Label} from '@/components/ui/label';
 import {toast} from 'sonner';
+import CleanupOrganizationInventory from './CleanupOrganizationInventory';
 
 const TEXT={
   en:{
@@ -22,7 +23,7 @@ const TEXT={
     executionError:'Cleanup was not completed. Refresh the preview and try again.',
     protected:'Never deleted by this tool',limit:'Maximum 100 records per category, per confirmed run.',
     audit:'Every completed cleanup records the operator, time, type, count and reason.',
-    notice:'Financial transactions, organization records, invoices, customers, payroll, payments, and audit history are protected.',
+    notice:'This record cleanup never deletes financial transactions, invoices, customers, payroll, payments or audit history. Organizations have a separate guarded review below.',
     snapshot:'Preview only — nothing has been deleted.',refresh:'Scan again',
     cancelled:'Preview changed since your scan. Run a fresh scan before confirming.',
   },
@@ -39,7 +40,7 @@ const TEXT={
     executionError:'پاک‌سازی کامل نشد. بررسی تازه انجام دهید و دوباره تلاش کنید.',
     protected:'اطلاعات محافظت‌شده',limit:'در هر نوبت حداکثر ۱۰۰ رکورد از هر گروه حذف می‌شود.',
     audit:'نام اجراکننده، تاریخ، نوع، تعداد و دلیل هر پاک‌سازی در تاریخچه ثبت می‌شود.',
-    notice:'تراکنش‌های مالی، سازمان‌ها، فاکتورها، مشتریان، معاشات، پرداخت‌ها و سوابق ممیزی حذف نمی‌شوند.',
+    notice:'در پاک‌سازی رکوردها، تراکنش‌های مالی، فاکتورها، مشتریان، معاشات، پرداخت‌ها و ممیزی محفوظ‌اند. سازمان‌ها در بخش جداگانه پایین بررسی می‌شوند.',
     snapshot:'این فقط پیش‌نمایش است؛ هنوز چیزی حذف نشده.',refresh:'بررسی دوباره',
     cancelled:'از زمان بررسی، اطلاعات تغییر کرده است. دوباره دیتابیس را اسکن کنید.',
   },
@@ -56,7 +57,7 @@ const TEXT={
     executionError:'لم يكتمل التنظيف، أعد الفحص ثم حاول مجدداً.',
     protected:'سجلات محمية',limit:'حتى ١٠٠ سجل لكل فئة في كل عملية مؤكدة.',
     audit:'تُسجّل هوية المنفذ والوقت ونوع السجلات والعدد والسبب في سجل التدقيق.',
-    notice:'المعاملات المالية والمنظمات والفواتير والعملاء والرواتب والمدفوعات وسجلات التدقيق محمية من الحذف.',
+    notice:'لا يحذف تنظيف السجلات المعاملات المالية أو الفواتير أو العملاء أو الرواتب أو المدفوعات أو سجلات التدقيق. للمنظمات مراجعة مستقلة أدناه.',
     snapshot:'هذه معاينة فقط، ولم تُحذف أي بيانات.',refresh:'إعادة الفحص',
     cancelled:'تغيرت البيانات منذ آخر فحص؛ أعد الفحص قبل التأكيد.',
   },
@@ -78,6 +79,7 @@ export default function PlatformDatabaseCleanup({lang='en'}){
   const [result,setResult]=useState(null);
   const scan=useMutation({
     mutationFn:()=>platformOwnerApi.databaseCleanupPreview(category),
+    onMutate:()=>{setPreview(null);setPhrase('');setAck(false);},
     onSuccess:data=>{setPreview(data);setResult(null);setPhrase('');setAck(false);},
     onError:error=>{setPreview(null);toast.error(error?.message||t.scanError);}
   });
@@ -92,6 +94,7 @@ export default function PlatformDatabaseCleanup({lang='en'}){
     onSuccess:async data=>{
       setPreview(null);setResult(data);setPhrase('');setReason('');setAck(false);
       await client.invalidateQueries({queryKey:['platform-owner','activity']});
+      await client.invalidateQueries({queryKey:['platform-owner','cleanup-history']});
       toast.success(t.done);
     },
     onError:error=>{
@@ -120,7 +123,7 @@ export default function PlatformDatabaseCleanup({lang='en'}){
         <div className="min-w-0">
           <Label htmlFor="platform-cleanup-category">{t.group}</Label>
           <select id="platform-cleanup-category"
-            value={category} onChange={e=>changeCategory(e.target.value)}
+            value={category} disabled={scan.isPending||cleanup.isPending} onChange={e=>changeCategory(e.target.value)}
             className="mt-2 h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm">
             {OPTIONS.map(opt=><option key={opt.value} value={opt.value}>{t[opt.title]}</option>)}
           </select>
@@ -182,6 +185,7 @@ export default function PlatformDatabaseCleanup({lang='en'}){
         </div>:<p className="text-center text-sm text-slate-500">{t.noRecords}</p>}
       </div>}
     </div>
+    <CleanupOrganizationInventory lang={lang}/>
     <p className="text-xs leading-6 text-slate-500">{t.audit}</p>
   </section>;
 }
