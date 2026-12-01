@@ -15,7 +15,7 @@ DECLARE
   ln jsonb; ref text; k int:=0; n int; nstock int; debt_id uuid;
   qty numeric; cost numeric; allocated numeric:=0; extra numeric; share numeric;
   oldqty numeric; avgcost numeric; prev numeric; remaining numeric;
-  net_line numeric; net_subtotal numeric; org_currency text;
+  net_line numeric; net_subtotal numeric; net_allocated numeric:=0; org_currency text;
   actor text:=coalesce(auth.jwt()->>'email',auth.uid()::text);
 BEGIN
   IF auth.uid() IS NULL OR p_mode IS NULL OR p_mode NOT IN ('draft','post','approve') THEN RAISE EXCEPTION 'PURCHASE_PERMISSION_OR_MODE'; END IF;
@@ -88,7 +88,8 @@ BEGIN
       net_line:=round(round(qty*cost,2)-coalesce((ln->>'discount')::numeric,0),2);
       share:=0;
       IF extra<>0 THEN
-        share:=CASE WHEN k=n THEN round(extra-allocated,2) ELSE round(extra*net_line/net_subtotal,2) END;
+        net_allocated:=net_allocated+net_line;
+        share:=CASE WHEN k=n THEN round(extra-allocated,2) ELSE round(extra*net_allocated/net_subtotal,2)-allocated END;
         allocated:=round(allocated+share,2);
       END IF;
       cost:=round((net_line+share)/qty,6);
@@ -203,6 +204,45 @@ begin
   end loop;
   return coalesce(new,old);
 end $function$;
+-- A posted direct purchase is an inventory source, not an editable standalone line.
+CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_purchase()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+  IF OLD.supplier_invoice_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.supplier_invoices i WHERE i.id=OLD.supplier_invoice_id
+      AND i.restaurant_id=OLD.restaurant_id AND i.retail_stock_mode='direct'
+  ) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_LINKED_STOCK_IMMUTABLE' USING ERRCODE='55000'; END IF;
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END $;
+REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_purchase() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS retail_direct_purchase_immutable ON public.purchases;
+CREATE TRIGGER retail_direct_purchase_immutable BEFORE UPDATE OR DELETE ON public.purchases
+FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_purchase();
+
+CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_invoice()
+RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $
+BEGIN
+  IF OLD.retail_stock_mode='direct' AND coalesce(OLD.approval_status,'') IN ('approved','auto_approved') THEN
+    IF TG_OP='DELETE' THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
+    IF NEW.retail_stock_mode IS DISTINCT FROM OLD.retail_stock_mode
+      OR NEW.restaurant_id IS DISTINCT FROM OLD.restaurant_id OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
+      OR NEW.branch IS DISTINCT FROM OLD.branch OR NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+      OR NEW.invoice_number IS DISTINCT FROM OLD.invoice_number OR NEW.currency IS DISTINCT FROM OLD.currency
+      OR NEW.date IS DISTINCT FROM OLD.date OR NEW.items IS DISTINCT FROM OLD.items
+      OR NEW.additional_costs IS DISTINCT FROM OLD.additional_costs
+      OR NEW.debt_record_id IS DISTINCT FROM OLD.debt_record_id
+      OR NEW.approval_status IS DISTINCT FROM OLD.approval_status
+      OR NEW.total_amount IS DISTINCT FROM OLD.total_amount
+      OR NEW.status NOT IN ('approved','partial','paid','unpaid')
+    THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END $;
+REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_invoice() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS retail_direct_invoice_immutable ON public.supplier_invoices;
+CREATE TRIGGER retail_direct_invoice_immutable BEFORE UPDATE OR DELETE ON public.supplier_invoices
+FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_invoice();
+
 COMMIT;
  THEN upper(btrim(currency)) ELSE NULL END
       INTO org_currency FROM public.restaurants WHERE id=v.restaurant_id;
