@@ -50,7 +50,12 @@ BEGIN
   END IF;
   IF v.retail_stock_mode='direct' THEN
     SELECT CASE WHEN btrim(currency) IN ('ر.س','ر.س.','﷼','SR','S.R') THEN 'SAR'
-      WHEN upper(btrim(currency)) ~ '^[A-Z]{3}
+      WHEN upper(btrim(currency)) ~ '^[A-Z]{3}$' THEN upper(btrim(currency)) ELSE NULL END
+      INTO org_currency FROM public.restaurants WHERE id=v.restaurant_id;
+    IF org_currency IS NULL OR upper(btrim(v.currency)) IS DISTINCT FROM org_currency THEN
+      RAISE EXCEPTION 'PURCHASE_DIRECT_CURRENCY_MUST_MATCH_EXPLICIT_BUSINESS_CURRENCY';
+    END IF;
+  END IF;
   IF p_mode<>'approve' THEN
     IF p_invoice_id IS NULL THEN
       IF nullif(btrim(v.invoice_number),'') IS NULL THEN RAISE EXCEPTION 'PURCHASE_NUMBER_REQUIRED'; END IF;
@@ -75,8 +80,7 @@ BEGIN
   PERFORM p.id FROM public.products p WHERE p.restaurant_id=i.restaurant_id AND p.id::text IN (SELECT x->>'product_id' FROM jsonb_array_elements(i.items) x) ORDER BY p.id FOR UPDATE;
   n:=jsonb_array_length(i.items); extra:=round(i.total_amount-i.subtotal,2);
   IF i.retail_stock_mode='direct' THEN
-    -- Stock acquisition excludes separately recorded recoverable input VAT.
-    -- Allocate explicitly entered landed charges on pre-VAT, post-discount line amounts.
+    -- Cost excludes separately recorded recoverable input VAT.
     SELECT coalesce(sum(round(round((x->>'quantity')::numeric*(x->>'unit_cost')::numeric,2)-coalesce((x->>'discount')::numeric,0),2)),0)
       INTO net_subtotal FROM jsonb_array_elements(i.items) x;
     IF extra<>0 AND net_subtotal<=0 THEN RAISE EXCEPTION 'PURCHASE_DIRECT_LANDED_COST_ALLOCATION_INVALID'; END IF;
@@ -206,21 +210,21 @@ begin
 end $function$;
 -- A posted direct purchase is an inventory source, not an editable standalone line.
 CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_purchase()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $guard$
 BEGIN
   IF OLD.supplier_invoice_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.supplier_invoices i WHERE i.id=OLD.supplier_invoice_id
       AND i.restaurant_id=OLD.restaurant_id AND i.retail_stock_mode='direct'
   ) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_LINKED_STOCK_IMMUTABLE' USING ERRCODE='55000'; END IF;
   RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
-END $;
+END $guard$;
 REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_purchase() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS retail_direct_purchase_immutable ON public.purchases;
 CREATE TRIGGER retail_direct_purchase_immutable BEFORE UPDATE OR DELETE ON public.purchases
 FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_purchase();
 
 CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_invoice()
-RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $
+RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $guard$
 BEGIN
   IF OLD.retail_stock_mode='direct' AND coalesce(OLD.approval_status,'') IN ('approved','auto_approved') THEN
     IF TG_OP='DELETE' THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
@@ -237,97 +241,10 @@ BEGIN
     THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
   END IF;
   RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
-END $;
+END $guard$;
 REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_invoice() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS retail_direct_invoice_immutable ON public.supplier_invoices;
 CREATE TRIGGER retail_direct_invoice_immutable BEFORE UPDATE OR DELETE ON public.supplier_invoices
 FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_invoice();
-
-COMMIT;
- THEN upper(btrim(currency)) ELSE NULL END
-      INTO org_currency FROM public.restaurants WHERE id=v.restaurant_id;
-    IF org_currency IS NULL OR upper(btrim(v.currency)) IS DISTINCT FROM org_currency THEN
-      RAISE EXCEPTION 'PURCHASE_DIRECT_CURRENCY_MUST_MATCH_EXPLICIT_BUSINESS_CURRENCY';
-    END IF;
-  END IF;
-  IF p_mode<>'approve' THEN
-    IF p_invoice_id IS NULL THEN
-      IF nullif(btrim(v.invoice_number),'') IS NULL THEN RAISE EXCEPTION 'PURCHASE_NUMBER_REQUIRED'; END IF;
-      PERFORM pg_advisory_xact_lock(hashtextextended(v.restaurant_id::text||':'||v.branch_id::text||':'||coalesce(v.supplier_id::text,'')||':'||v.invoice_number,0));
-      IF EXISTS(SELECT 1 FROM public.supplier_invoices si WHERE si.restaurant_id=v.restaurant_id AND si.branch_id=v.branch_id AND si.supplier_id IS NOT DISTINCT FROM v.supplier_id AND si.invoice_number=v.invoice_number) THEN RAISE EXCEPTION 'PURCHASE_DUPLICATE_NUMBER'; END IF;
-      INSERT INTO public.supplier_invoices(restaurant_id,branch_id,branch,supplier_id,supplier_name,supplier_email,invoice_number,date,due_date,currency,notes,items,additional_costs,attachment_urls,expense_id,expense_category_id,created_by,paid_amount,status,approval_status,retail_stock_mode)
-      VALUES(v.restaurant_id,v.branch_id,v.branch,v.supplier_id,v.supplier_name,v.supplier_email,v.invoice_number,v.date,v.due_date,v.currency,v.notes,v.items,coalesce(v.additional_costs,'[]'),coalesce(v.attachment_urls,'[]'),v.expense_id,v.expense_category_id,actor,0,'draft','draft',v.retail_stock_mode) RETURNING * INTO i;
-    ELSE
-      UPDATE public.supplier_invoices SET supplier_id=v.supplier_id,supplier_name=v.supplier_name,supplier_email=v.supplier_email,invoice_number=v.invoice_number,date=v.date,due_date=v.due_date,currency=v.currency,notes=v.notes,items=v.items,additional_costs=coalesce(v.additional_costs,'[]'),attachment_urls=coalesce(v.attachment_urls,'[]'),expense_id=v.expense_id,expense_category_id=v.expense_category_id,retail_stock_mode=v.retail_stock_mode WHERE id=i.id RETURNING * INTO STRICT i;
-    END IF;
-    IF p_mode='draft' THEN RETURN to_jsonb(i); END IF;
-    -- Only users already authorized to write supplier liabilities can auto-approve.
-    IF i.total_amount>=5000 OR NOT public.erp_can_write_scope_text(i.restaurant_id::text,i.branch_id::text)
-       OR NOT public.erp_can_write_module_scope_text(i.restaurant_id::text,i.branch_id::text,'updateInventory') THEN
-      UPDATE public.supplier_invoices SET status='pending',approval_status='pending' WHERE id=i.id RETURNING * INTO STRICT i;
-      RETURN to_jsonb(i);
-    END IF;
-  END IF;
-  IF i.debt_record_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.debt_records d WHERE d.supplier_invoice_id=i.id) THEN RAISE EXCEPTION 'PURCHASE_ALREADY_HAS_LEDGER'; END IF;
-  IF NOT public.erp_can_write_module_scope_text(i.restaurant_id::text,i.branch_id::text,'updateInventory') THEN RAISE EXCEPTION 'PURCHASE_INVENTORY_PERMISSION'; END IF;
-  -- Serialize simultaneous purchases of the same product; deterministic order prevents deadlocks between invoices.
-  PERFORM p.id FROM public.products p WHERE p.restaurant_id=i.restaurant_id AND p.id::text IN (SELECT x->>'product_id' FROM jsonb_array_elements(i.items) x) ORDER BY p.id FOR UPDATE;
-  n:=jsonb_array_length(i.items); extra:=round(i.total_amount-i.subtotal,2);
-  FOR ln IN SELECT value FROM jsonb_array_elements(i.items) LOOP
-    k:=k+1; qty:=(ln->>'quantity')::numeric; cost:=(ln->>'unit_cost')::numeric;
-    IF extra<>0 AND i.subtotal<>0 THEN
-      share:=CASE WHEN k=n THEN round(extra-allocated,2) ELSE round(extra*(ln->>'line_total')::numeric/i.subtotal,2) END;
-      allocated:=round(allocated+share,2); cost:=round(((ln->>'line_total')::numeric+share)/qty,2);
-    END IF;
-    ref:=nullif(btrim(ln->>'product_id'),'');
-    IF ref IS NULL THEN
-      IF i.retail_stock_mode='direct' THEN RAISE EXCEPTION 'PURCHASE_DIRECT_MASTER_PRODUCT_REQUIRED'; END IF;
-      CONTINUE;
-    END IF;
-    SELECT * INTO STRICT prod FROM public.products p WHERE p.restaurant_id=i.restaurant_id AND p.id::text=ref AND (p.branch_id IS NULL OR p.branch_id=i.branch_id) FOR UPDATE;
-    IF i.retail_stock_mode='direct' THEN
-      IF NOT coalesce(prod.is_active,true) OR coalesce(prod.status,'active') IN ('inactive','archived','discontinued') THEN RAISE EXCEPTION 'PURCHASE_DIRECT_INACTIVE_PRODUCT'; END IF;
-      IF coalesce(prod.batch_tracked,false) OR coalesce(prod.expiry_tracked,false) OR coalesce(prod.serial_tracked,false) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_TRACKED_PRODUCT_REQUIRES_GRN'; END IF;
-      IF NOT EXISTS(SELECT 1 FROM public.branch_product_assortments a WHERE a.restaurant_id=i.restaurant_id AND a.branch_id=i.branch_id AND a.product_id=prod.id AND a.is_active AND a.purchasable) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_ASSIGN_PRODUCT_FIRST'; END IF;
-      IF prod.supplier_id IS DISTINCT FROM i.supplier_id AND NOT EXISTS(SELECT 1 FROM public.product_alternate_suppliers a WHERE a.restaurant_id=i.restaurant_id AND a.product_id=prod.id AND a.supplier_id=i.supplier_id) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_SUPPLIER_PRODUCT_MISMATCH'; END IF;
-      IF nullif(btrim(ln->>'unit'),'') IS DISTINCT FROM nullif(btrim(prod.unit),'') THEN RAISE EXCEPTION 'PURCHASE_DIRECT_BASE_UNIT_REQUIRED'; END IF;
-      IF qty IS NULL OR qty<=0 OR qty='NaN'::numeric OR cost IS NULL OR cost<0 OR cost='NaN'::numeric THEN RAISE EXCEPTION 'PURCHASE_DIRECT_INVALID_LINE'; END IF;
-      -- This existing trigger is the canonical retail warehouse ledger bridge.
-      -- Do not also create a GRN for the same physical receipt.
-      -- Invoice link excludes the purchase row from duplicate financial rollups.
-      INSERT INTO public.purchases(restaurant_id,branch_id,branch,product_id,product_name,qty,used_price,current_price,date,created_by,supplier_invoice_id)
-      VALUES(i.restaurant_id,i.branch_id,i.branch,prod.id::text,prod.name,qty,cost,cost,i.date,actor,i.id);
-    END IF;
-    SELECT count(*) INTO nstock FROM public.inventory s WHERE s.restaurant_id=i.restaurant_id AND s.product_id=ref AND (s.branch_id=i.branch_id OR (s.branch_id IS NULL AND s.branch=i.branch));
-    IF nstock>1 THEN RAISE EXCEPTION 'PURCHASE_AMBIGUOUS_STOCK'; END IF;
-    IF nstock=1 THEN
-      SELECT * INTO STRICT stock FROM public.inventory s WHERE s.restaurant_id=i.restaurant_id AND s.product_id=ref AND (s.branch_id=i.branch_id OR (s.branch_id IS NULL AND s.branch=i.branch)) FOR UPDATE;
-      oldqty:=greatest(coalesce(stock.quantity,0),0);
-      avgcost:=round((oldqty*greatest(coalesce(stock.average_cost,stock.last_purchase_price,0),0)+qty*cost)/(oldqty+qty),2);
-      UPDATE public.inventory SET quantity=oldqty+qty,average_cost=avgcost,last_purchase_price=cost,total_value=round((oldqty+qty)*avgcost,2),last_updated=now(),branch_id=i.branch_id WHERE id=stock.id RETURNING * INTO STRICT stock;
-    ELSE
-      INSERT INTO public.inventory(restaurant_id,branch_id,branch,product_id,product_name,quantity,opening_stock,average_cost,last_purchase_price,total_value,unit,date,created_by)
-      VALUES(i.restaurant_id,i.branch_id,i.branch,ref,prod.name,qty,0,cost,cost,round(qty*cost,2),coalesce(ln->>'unit',''),i.date,actor);
-    END IF;
-    IF cost>0 THEN
-      prev:=coalesce(prod.purchase_cost,prod.default_cost,0);
-      UPDATE public.products SET default_cost=cost,purchase_cost=cost,updated_date=now() WHERE id=prod.id AND restaurant_id=i.restaurant_id RETURNING * INTO STRICT prod;
-      IF prev<>cost THEN
-        INSERT INTO public.product_price_history(restaurant_id,branch_id,branch,product_id,product_name,previous_price,new_price,supplier_id,supplier_name,invoice_id,created_by)
-        VALUES(i.restaurant_id,i.branch_id,i.branch,ref,coalesce(prod.name,ref),prev,cost,i.supplier_id::text,i.supplier_name,i.id::text,actor);
-      END IF;
-    END IF;
-  END LOOP;
-  remaining:=round(i.total_amount-coalesce(i.paid_amount,0),2);
-  IF remaining>0 THEN
-    INSERT INTO public.debt_records(restaurant_id,branch_id,branch,type,party_type,party_name,invoice_number,date,due_date,total_amount,paid_amount,remaining_amount,status,supplier_invoice_id,description,created_by)
-    VALUES(i.restaurant_id,i.branch_id,i.branch,'liability','supplier',coalesce(i.supplier_name,'Unknown Supplier'),i.invoice_number,i.date,i.due_date,i.total_amount,coalesce(i.paid_amount,0),remaining,CASE WHEN coalesce(i.paid_amount,0)>0 THEN 'partial' ELSE 'open' END,i.id,'Purchase Invoice '||coalesce(i.invoice_number,i.id::text),actor) RETURNING id INTO STRICT debt_id;
-  END IF;
-  UPDATE public.supplier_invoices SET status='approved',approval_status=CASE WHEN p_mode='approve' THEN 'approved' ELSE 'auto_approved' END,debt_record_id=debt_id WHERE id=i.id RETURNING * INTO STRICT i;
-  RETURN to_jsonb(i);
-END;
-$$;
-REVOKE ALL ON FUNCTION public.erp_save_purchase_invoice_atomic(jsonb,uuid,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.erp_save_purchase_invoice_atomic(jsonb,uuid,text) TO authenticated;
 
 COMMIT;
