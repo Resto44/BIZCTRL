@@ -24,7 +24,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { usePurchaseProductsByCategory } from '@/hooks/usePurchaseProductsByCategory';
 import {
   purchaseProductsForBrand, purchaseProductBrand,
-  clearPurchaseProductForFilter, selectPurchaseProduct, searchPurchaseProducts, purchaseBrandDiscovery, unassignedPurchaseProducts, supplierPurchaseCategoryOptions,
+  clearPurchaseProductForFilter, selectPurchaseProduct, searchPurchaseProducts, purchaseBrandDiscovery, unassignedPurchaseProducts, supplierPurchaseCategoryOptions, resolveSupplierScan,
 } from '@/lib/purchaseInvoiceBrands';
 import {firstIncompletePurchaseProductLine, uniquePurchaseProductForBrand, autoSelectPurchaseBrandProduct} from '@/lib/purchaseInvoiceProductSelection';
 import { usePurchaseCategoriesHierarchy } from '@/hooks/usePurchaseCategoriesHierarchy';
@@ -89,14 +89,14 @@ function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onA
     if (saving || isLoading || isError) return;
     const code = normalizeBarcode(raw);
     if (!code) return;
-    const matches = products.filter(p => p.is_active !== false && !['inactive','archived'].includes(p.status) && (normalizeBarcode(p.barcode) === code || normalizeBarcode(p.sku).toUpperCase() === code.toUpperCase()));
-    if (matches.length !== 1) {
-      setScanMessage(matches.length ? label('Ambiguous code. Select the exact product.','رمز مكرر. اختر المنتج الصحيح.','کد تکراری است؛ محصول را انتخاب کنید.') : label('No matching active product for this supplier. Check Product Master.','لا يوجد منتج مطابق لهذا المورد. تحقق من بطاقة المنتج.','محصول مطابق برای این سپلایر پیدا نشد؛ ماستر محصول را بررسی کنید.'));
+    const result = resolveSupplierScan(products, code);
+    if (result.status !== 'found') {
+      setScanMessage(result.status === 'ambiguous' ? label('Ambiguous code. Select the exact product.','رمز مكرر. اختر المنتج الصحيح.','کد تکراری است؛ محصول را انتخاب کنید.') : label('No matching active product for this supplier. Check Product Master.','لا يوجد منتج مطابق لهذا المورد. تحقق من بطاقة المنتج.','محصول مطابق برای این سپلایر پیدا نشد؛ ماستر محصول را بررسی کنید.'));
       return;
     }
-    onScanProduct(matches[0]);
+    onScanProduct(result.product);
     setScan('');
-    setScanMessage(label('Added to invoice: ','أضيف للفاتورة: ','به فاکتور اضافه شد: ') + matches[0].name);
+    setScanMessage(label('Added to invoice: ','أضيف للفاتورة: ','به فاکتور اضافه شد: ') + result.product.name);
   }
   function toggle(id) {
     setSelected(previous => {
