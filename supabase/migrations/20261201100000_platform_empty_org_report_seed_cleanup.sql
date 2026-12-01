@@ -1,3 +1,22 @@
+-- Only permit a zero-opening system Treasury account to disappear through
+-- the authorized empty-tenant cascade, never a direct account deletion.
+CREATE OR REPLACE FUNCTION public.treasury_account_prevent_unsafe_delete()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF OLD.is_system THEN
+    IF OLD.opening_balance IS DISTINCT FROM 0
+       OR EXISTS (SELECT 1 FROM public.restaurants r WHERE r.id=OLD.restaurant_id)
+       OR current_setting('app.platform_owner_empty_org_delete',true) IS DISTINCT FROM OLD.restaurant_id::text
+    THEN RAISE EXCEPTION 'System-mapped Treasury accounts cannot be deleted; deactivate custom accounts instead.'; END IF;
+    PERFORM public.platform_owner_assert();
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.wallet_transactions wt WHERE wt.account_id=OLD.id) THEN
+    RAISE EXCEPTION 'Treasury accounts with transactions cannot be deleted; deactivate the account instead.';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
 -- Safe Platform Owner permanent Organization deletion.
 -- A tenant with any business, financial, payment, or unclassified references
 -- is NOT deleted. Only an empty administrative shell can be hard-deleted.
@@ -247,8 +266,10 @@ BEGIN
   -- Everything else must be empty or CASCADE-protected by the DB schema.
   DELETE FROM public.app_settings WHERE restaurant_id=p_restaurant_id OR (restaurant_id IS NULL AND org_id=v_org.org_id);
   UPDATE public.restaurants SET branch_id=NULL WHERE id=p_restaurant_id AND branch_id IS NOT NULL;
+  PERFORM set_config('app.platform_owner_empty_org_delete',p_restaurant_id::text,true);
   DELETE FROM public.restaurants WHERE id=p_restaurant_id;
   GET DIAGNOSTICS v_count=ROW_COUNT;
+  PERFORM set_config('app.platform_owner_empty_org_delete','',true);
   IF v_count<>1 THEN
     RAISE EXCEPTION 'PLATFORM_ORGANIZATION_DELETE_FAILED' USING ERRCODE='P0001';
   END IF;
