@@ -20,6 +20,7 @@ import { supabase } from '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import {fetchBrandMaster,brandLabel,brandKey,brandMatches} from '@/lib/productBrandMaster';
 import { useTenant } from '@/lib/TenantContext';
+import { isSupermarketProductPortal } from '@/lib/productImportAccess';
 import { useAuth } from '@/lib/AuthContext';
 import { usePurchaseProductsByCategory } from '@/hooks/usePurchaseProductsByCategory';
 import {
@@ -475,7 +476,10 @@ function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open,
 }
 
 export default function PurchaseInvoiceForm({ invoice = null, supplier = null, onSuccess, onCancel }) {
-  const { ownerFilter, branches, activeRestaurantId: restaurantId } = useTenant();
+  const { ownerFilter, branches, activeRestaurantId: restaurantId, activeRestaurant } = useTenant();
+  const retail = isSupermarketProductPortal(activeRestaurant);
+  const stockBridge = useQuery({queryKey:['retail-invoice-stock-bridge',restaurantId],enabled:Boolean(retail&&restaurantId),retry:false,staleTime:60000,queryFn:async()=>{const {error}=await supabase.from('supplier_invoices').select('retail_stock_mode').eq('restaurant_id',restaurantId).limit(0);if(error)throw error;return true;}});
+  const [directStock, setDirectStock] = useState(invoice?.retail_stock_mode==='direct');
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -945,6 +949,8 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
       setError(dateError.message);
       return;
     }
+    if (directStock && (!retail || !stockBridge.data || multiSupplierMode)) { setError('Direct receipt is not available for this invoice. No inventory was posted.'); return; }
+    if (directStock && items.some(item=>!item.product_id)) { setError('Select a saved master product for every direct receipt line.'); return; }
     if (multiSupplierMode) return handleSupplierBatchSubmit(mode);
 
     const isDraft = mode === 'draft';
@@ -1002,6 +1008,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
         branch_id: branchId,
         expense_id:expenseLink.expense_id||null,
         expense_category_id:expenseLink.expense_category_id||null,
+        ...(retail && stockBridge.data ? {retail_stock_mode:directStock?'direct':'legacy'} : {}),
       };
 
       // Prevent the common accidental duplicate when an invoice number is
@@ -1124,6 +1131,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
                         supplier_name: selected?.name || '',supplier_email: selected?.email || ''}));
                     }
                   }
+                  if(enabled)setDirectStock(false);
                   setMultiSupplierMode(enabled);
                   if (enabled) setCatalogSupplier(form.supplier_id || '');
                   if (enabled && form.supplier_id) {
@@ -1181,6 +1189,10 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
               <SelectTrigger><SelectValue placeholder={lang === 'ar' ? 'اختر المورد' : lang === 'fa' ? 'انتخاب سپلایر' : 'Select supplier…'} /></SelectTrigger>
               <SelectContent>{suppliers.map(record => <SelectItem key={record.id} value={String(record.id)}>{record.name}</SelectItem>)}</SelectContent>
             </Select>
+          </Card>}
+          {retail && <Card className="space-y-2 border-amber-200 p-3 text-sm">
+            {stockBridge.data && !multiSupplierMode ? <label className="flex items-start gap-2"><input type="checkbox" checked={directStock} disabled={saving} onChange={e=>setDirectStock(e.target.checked)}/><span>{lang==='ar'?'استلم المخزون مع الفاتورة (لم يُستلم سابقاً)':lang==='fa'?'ثبت دریافت کالا همراه فاکتور (قبلاً در انبار ثبت نشده)': 'Receive stock with invoice (not previously received)'}</span></label> : <p>{lang==='ar'?'ربط الفاتورة بمخزون التجزئة غير متاح حالياً. لا تفترض زيادة المخزون عند حفظ الفاتورة.':lang==='fa'?'اتصال فاکتور به موجودی Retail فعلاً در دسترس نیست. ذخیره فاکتور را به معنی افزایش موجودی ندانید.':'Direct retail stock posting is currently unavailable. Saving an invoice does not confirm a stock increase.'}</p>}
+            {directStock && stockBridge.data && <p>{lang==='ar'?'للمواد بوحدة أساسية فقط. الأصناف المتتبعة بالدفعات أو السريال تحتاج سند استلام منفصلاً.':lang==='fa'?'فقط واحد پایه؛ کالاهای دارای Batch، انقضا یا سریال نیازمند سند دریافت جداگانه‌اند.':'Base units only; batch, expiry and serial-tracked goods require a separate receipt workflow.'}</p>}
           </Card>}
           {pickerSupplier && <SupplierCatalogPicker key={pickerSupplier} supplierId={pickerSupplier} lang={lang} items={items}
             multiSupplierMode={multiSupplierMode} onAdd={addCatalogProducts} onScanProduct={addScannedCatalogProduct} saving={saving} />}
