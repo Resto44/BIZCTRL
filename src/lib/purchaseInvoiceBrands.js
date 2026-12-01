@@ -130,3 +130,12 @@ export function supplierPurchaseCategoryOptions(categories=[],products=[],catego
   subcategories:active.filter(c=>c.parent_id===categoryId&&subIds.has(c.id)),
  };
 }
+
+// A scanner must resolve exactly one eligible supplier product, not a substring.
+export function resolveSupplierScan(products, raw) {
+ const normalize = v => String(v ?? '').trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d<='٩'?0x0660:0x06f0)));
+ const code=normalize(raw);
+ if(!code || code.length>200 || /[\x00-\x1f\x7f]/.test(code)) return { status:'invalid',product:null };
+ const matches=(products||[]).filter(p=>p.is_active!==false&&!['inactive','archived','discontinued'].includes(p.status)&&(normalize(p.barcode)===code||normalize(p.sku).toUpperCase()===code.toUpperCase()));
+ return {status:matches.length===1?'found':matches.length?'ambiguous':'missing',product:matches.length===1?matches[0]:null};
+}
