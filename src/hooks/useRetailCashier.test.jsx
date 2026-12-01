@@ -29,6 +29,20 @@ describe('cashier mutation queue', () => {
     expect(new Set(calls.map(([, args]) => args.p_request_id)).size).toBe(3);
     expect(api.snapshot.cart.revision).toBe(3); expect(api.busy).toBe(0);
   });
+  it('opens exactly one cart on the first queued barcode scan', async () => {
+    state = {device:{id:'lane-1'},cart:null};
+    mocks.rpc.mockImplementation(async (name,args) => {
+      if(args.p_command==='new_sale') state={...state,cart:{id:'new-cart',revision:0,lines:[]}};
+      if(args.p_command==='scan') state={...state,cart:{...state.cart,revision:args.p_payload.revision+1}};
+      return {data:structuredClone(state),error:null};
+    });
+    await act(async()=>root.render(<Harness/>)); await flush();
+    await act(async()=>{await Promise.all([api.command('scan',{code:'000742'}),api.command('scan',{code:'000991'})]);});
+    const calls=mocks.rpc.mock.calls.filter(([,a])=>['new_sale','scan'].includes(a.p_command)).map(([,a])=>a);
+    expect(calls.map(a=>a.p_command)).toEqual(['new_sale','scan','scan']);
+    expect(calls.slice(1).map(a=>a.p_payload.revision)).toEqual([0,1]);
+    expect(api.snapshot.cart.revision).toBe(2);
+  });
   it('queues a burst of 100 scans in order, including repeated scans of the same code', async () => {
     await act(async () => root.render(<Harness />)); await flush();
     const codes = Array.from({length:100}, (_,i)=> i%2 ? '000742' : '000991');
