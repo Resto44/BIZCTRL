@@ -31,6 +31,7 @@ export default function InventoryDocumentForm({ ctx, config, onClose, onCreated 
   const scanInput = useRef(null);
   const scanPending = useRef(false);
   const scopeRef = useRef(null);
+  const linesRef = useRef(lines); linesRef.current = lines;
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const kind = config.kind;
@@ -43,7 +44,7 @@ export default function InventoryDocumentForm({ ctx, config, onClose, onCreated 
   scopeRef.current = scopeKey;
   const scanText = lang === 'ar' ? 'مسح منتج للاستلام' : lang === 'fa' ? 'اسکن محصول برای دریافت' : 'Scan product for receipt';
   const receiveScan = async raw => {
-    if (scanPending.current || ctx.busy || config.order_id || kind !== 'receipt') return;
+    if (scanPending.current || ctx.busy || config.order_id || kind !== 'receipt' || linesRef.current.length >= 100) return;
     if (!branchId || !selectedWarehouse?.id) { setError(new Error(c.requiredBranch)); return; }
     scanPending.current = true; setScanning(true); setError(null);
     const capturedScope = scopeKey;
@@ -55,6 +56,7 @@ export default function InventoryDocumentForm({ ctx, config, onClose, onCreated 
       const candidates = receivingBarcodeCandidates(parsed);
       const results = await Promise.all(candidates.map(p_query => scanInventoryStock({ p_restaurant_id: ctx.restaurantId, p_branch_id: branchId, p_warehouse_id: selectedWarehouse.id, p_query, p_page_size: 100 })));
       if (!alive.current || scopeRef.current !== capturedScope) return;
+      if (linesRef.current.length >= 100) throw new Error('Maximum 100 receipt lines.');
       if (results.some(r => r.total > r.rows.length)) throw new Error('Ambiguous barcode; select the product manually.');
       const unique = [...new Map(results.flatMap(r => r.rows).filter(row => row.is_active).map(row => [row.product_id,row])).values()];
       if (unique.length !== 1) throw new Error(unique.length ? 'Ambiguous barcode; select the product manually.' : 'No active stock record in this warehouse. Assign the product first.');
@@ -82,7 +84,9 @@ export default function InventoryDocumentForm({ ctx, config, onClose, onCreated 
     setLines((old) => [...old, ...products.map((p) => makeLine({ ...p, ...byProduct.get(p.id), product_id: p.id }))].slice(0, 100));
   };
   const create = async (e) => {
-    e.preventDefault(); setError(null);
+    e.preventDefault();
+    if (scanPending.current || ctx.busy) return;
+    setError(null);
     if (!branchId) return setError(new Error(c.requiredBranch));
     if (kind !== 'count') { const problem = validateInventoryLines(kind, lines); if (problem) return setError(new Error(problem)); }
     try {
