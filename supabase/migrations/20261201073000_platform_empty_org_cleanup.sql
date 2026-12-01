@@ -84,6 +84,8 @@ BEGIN
         OR (p.branch_id IS NOT NULL AND NOT (p.branch_id=ANY(v_branches)))
         OR (p.tenant_id IS NOT NULL AND p.tenant_id NOT IN (p_restaurant_id::text,v_org.org_id))
         OR EXISTS (SELECT 1 FROM public.erp_memberships m WHERE m.user_id=p.id AND m.restaurant_id IS DISTINCT FROM p_restaurant_id)
+        OR EXISTS (SELECT 1 FROM public.branch_assignments a WHERE a.user_id=p.id AND
+            (a.restaurant_id IS DISTINCT FROM p_restaurant_id OR (a.organization_id IS NOT NULL AND a.organization_id<>p_restaurant_id) OR (a.branch_id IS NOT NULL AND NOT (a.branch_id=ANY(v_branches)))))
         OR EXISTS (SELECT 1 FROM public.platform_owner_accounts a WHERE a.user_id=p.id))
   ) THEN v_blockers:=array_append(v_blockers,'public.profiles_shared_or_conflicting_scope'); END IF;
 
