@@ -7,6 +7,7 @@ import { createProductBarcode } from '@/lib/productBarcodeRepository';
 import { searchMasterProducts } from '@/lib/productCatalogRepository';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import LabelPrintPreview from './LabelPrintPreview';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import BarcodeGenerator from './BarcodeGenerator';
 import { bulkLabelPrintHtml, LABEL_SIZES } from '@/lib/barcodeLabels';
@@ -21,6 +22,7 @@ export default function ProductBarcodeDialog({ restaurantId, initialProduct, onC
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [selected, setSelected] = useState({});
@@ -34,10 +36,7 @@ export default function ProductBarcodeDialog({ restaurantId, initialProduct, onC
     if (!validJob) return;
     try {
       const html = bulkLabelPrintHtml({ entries: selectedProducts.map(product => ({ product, copies: Number(copies) })), size, printText: text.print });
-      const target = window.open('', '_blank');
-      if (!target) { setError(text.popup); return; }
-      target.opener = null;
-      target.document.write(html); target.document.close(); setError('');
+      setPreview({ html, size }); setError('');
     } catch (failure) { setError(failure.message || text.invalid); }
   };
   const alive = useRef(true);
@@ -81,7 +80,7 @@ export default function ProductBarcodeDialog({ restaurantId, initialProduct, onC
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl sm:max-w-xl" dir={lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr'}>
         <DialogHeader><DialogTitle className="flex items-center gap-2"><Barcode className="h-5 w-5 text-blue-600" />{text.create}</DialogTitle><DialogDescription>{text.internal}</DialogDescription></DialogHeader>
-        {!product ? <div className="space-y-3">
+        {preview ? <LabelPrintPreview {...preview} lang={lang} onBack={() => setPreview(null)} /> : !product ? <div className="space-y-3">
           <Input aria-label={text.search} placeholder={text.search} value={query} onChange={(event) => setQuery(event.target.value)} />
           <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{text.choose}</p><Button type="button" variant={bulk ? 'default' : 'outline'} size="sm" onClick={() => { setBulk(!bulk); setSelected({}); setError(''); }}><Printer className="me-1 h-4 w-4" />{bulkTitle}</Button></div>
           {products.isPending ? <p role="status">{text.loading}</p> : products.isError ? <p role="alert" className="text-sm text-red-600">{products.error.message}</p> : <>
