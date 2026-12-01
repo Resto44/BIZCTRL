@@ -1,3 +1,5 @@
+import BarcodeScanDialog from '@/components/shared/BarcodeScanDialog';
+import { normalizeBarcode } from '@/lib/barcodeScanner';
 import {postSupplierPayment} from '@/lib/supplierWorkspace';
 /**
  * PurchaseInvoiceForm — Phase 7
@@ -18,11 +20,12 @@ import { supabase } from '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import {fetchBrandMaster,brandLabel,brandKey,brandMatches} from '@/lib/productBrandMaster';
 import { useTenant } from '@/lib/TenantContext';
+import { isSupermarketProductPortal } from '@/lib/productImportAccess';
 import { useAuth } from '@/lib/AuthContext';
 import { usePurchaseProductsByCategory } from '@/hooks/usePurchaseProductsByCategory';
 import {
   purchaseProductsForBrand, purchaseProductBrand,
-  clearPurchaseProductForFilter, selectPurchaseProduct, searchPurchaseProducts, purchaseBrandDiscovery, unassignedPurchaseProducts, supplierPurchaseCategoryOptions,
+  clearPurchaseProductForFilter, selectPurchaseProduct, searchPurchaseProducts, purchaseBrandDiscovery, unassignedPurchaseProducts, supplierPurchaseCategoryOptions, resolveSupplierScan,
 } from '@/lib/purchaseInvoiceBrands';
 import {firstIncompletePurchaseProductLine, uniquePurchaseProductForBrand, autoSelectPurchaseBrandProduct} from '@/lib/purchaseInvoiceProductSelection';
 import { usePurchaseCategoriesHierarchy } from '@/hooks/usePurchaseCategoriesHierarchy';
@@ -71,15 +74,31 @@ const emptyItem = () => ({
   line_total: 0,
 });
 
-function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onAdd, saving }) {
+function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onAdd, onScanProduct, saving }) {
   const { products = [], isLoading, isError, refetch } = usePurchaseProductsByCategory('', supplierId, '');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(new Set());
+  const [camera, setCamera] = useState(false);
+  const [scan, setScan] = useState('');
+  const [scanMessage, setScanMessage] = useState('');
   const label = (en, ar, fa) => ({ ar, fa }[lang] || en);
   const added = new Set(items.filter(line => !multiSupplierMode || String(line.supplier_id) === supplierId)
     .map(line => String(line.product_id)));
   const visible = searchPurchaseProducts(products, search);
   const pending = products.filter(product => selected.has(product.id) && !added.has(String(product.id)));
+  function scanProduct(raw) {
+    if (saving || isLoading || isError) return;
+    const code = normalizeBarcode(raw);
+    if (!code) return;
+    const result = resolveSupplierScan(products, code);
+    if (result.status !== 'found') {
+      setScanMessage(result.status === 'ambiguous' ? label('Ambiguous code. Select the exact product.','رمز مكرر. اختر المنتج الصحيح.','کد تکراری است؛ محصول را انتخاب کنید.') : label('No matching active product for this supplier. Check Product Master.','لا يوجد منتج مطابق لهذا المورد. تحقق من بطاقة المنتج.','محصول مطابق برای این سپلایر پیدا نشد؛ ماستر محصول را بررسی کنید.'));
+      return;
+    }
+    onScanProduct(result.product);
+    setScan('');
+    setScanMessage(label('Added to invoice: ','أضيف للفاتورة: ','به فاکتور اضافه شد: ') + result.product.name);
+  }
   function toggle(id) {
     setSelected(previous => {
       const next = new Set(previous);
@@ -90,6 +109,13 @@ function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onA
   }
   return <Card className="space-y-2 p-3">
     <strong>{label('Supplier products', 'منتجات المورد', 'محصولات سپلایر')}</strong>
+    <div className="flex flex-wrap gap-2">
+      <Input className="min-w-0 flex-1" dir="ltr" value={scan} aria-label={label('Scan purchase barcode','مسح باركود الشراء','اسکن بارکد خرید')} placeholder={label('Barcode / SKU','الباركود / SKU','بارکد / SKU')} disabled={saving||isLoading||isError} onChange={e=>setScan(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();scanProduct(scan);}}}/>
+      <Button type="button" variant="outline" disabled={saving||isLoading||isError||!scan.trim()} onClick={()=>scanProduct(scan)}>{label('Add scan','إضافة الرمز','افزودن اسکن')}</Button>
+      <Button type="button" variant="outline" disabled={saving||isLoading||isError} onClick={()=>setCamera(true)}><ScanLine className="me-2 h-4 w-4"/>{label('Mobile camera','كاميرا الجوال','کمره موبایل')}</Button>
+    </div>
+    {scanMessage&&<p role="status" className="text-sm">{scanMessage}</p>}
+    {camera&&!saving&&<BarcodeScanDialog open onOpenChange={setCamera} onScan={scanProduct}/>}
     <Input type="search" aria-label={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} placeholder={label('Search products', 'بحث عن منتج', 'جستجوی محصول')} value={search} onChange={event => setSearch(event.target.value)} />
     {isError ? <Button type="button" variant="outline" onClick={() => refetch()}>{label('Retry loading products', 'إعادة تحميل المنتجات', 'بارگیری دوباره محصولات')}</Button>
       : isLoading ? <p role="status">{label('Loading products…', 'جارٍ تحميل المنتجات…', 'در حال بارگیری محصولات…')}</p>
@@ -450,7 +476,10 @@ function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open,
 }
 
 export default function PurchaseInvoiceForm({ invoice = null, supplier = null, onSuccess, onCancel }) {
-  const { ownerFilter, branches, activeRestaurantId: restaurantId } = useTenant();
+  const { ownerFilter, branches, activeRestaurantId: restaurantId, activeRestaurant } = useTenant();
+  const retail = isSupermarketProductPortal(activeRestaurant);
+  const stockBridge = useQuery({queryKey:['retail-invoice-stock-bridge',restaurantId],enabled:Boolean(retail&&restaurantId),retry:false,staleTime:60000,queryFn:async()=>{const {error}=await supabase.from('supplier_invoices').select('retail_stock_mode').eq('restaurant_id',restaurantId).limit(0);if(error)throw error;return true;}});
+  const [directStock, setDirectStock] = useState(invoice?.retail_stock_mode==='direct');
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -640,6 +669,15 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
     });
   }
 
+  function addScannedCatalogProduct(product) {
+    setItems(previous => {
+      const existing = previous.find(line => String(line.product_id) === String(product.id) && (!multiSupplierMode || String(line.supplier_id) === pickerSupplier));
+      if (existing) return previous.map(line => line._id === existing._id ? normalizePurchaseLine({ ...line, quantity: Number(line.quantity || 0) + 1 }) : line);
+      const retained = previous.filter(line => line.product_id || line.product_name || line.category_id || line.category || line.subcategory_id || line.brand || line.unit || Number(line.quantity) !== 1 || Number(line.unit_cost) || Number(line.tax) || Number(line.discount) || (line.supplier_id && String(line.supplier_id) !== pickerSupplier));
+      return [...retained, normalizePurchaseLine(selectPurchaseProduct({ ...emptyItem(), supplier_id: pickerSupplier }, product))];
+    });
+    setShowLineItems(true);
+  }
   const addItem = () => setItems(prev => [...prev, {
     ...emptyItem(), supplier_id: multiSupplierMode ? (prev[prev.length - 1]?.supplier_id || '') : '',
   }]);
@@ -911,6 +949,8 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
       setError(dateError.message);
       return;
     }
+    if (directStock && (!retail || !stockBridge.data || multiSupplierMode)) { setError('Direct receipt is not available for this invoice. No inventory was posted.'); return; }
+    if (directStock && items.some(item=>!item.product_id)) { setError('Select a saved master product for every direct receipt line.'); return; }
     if (multiSupplierMode) return handleSupplierBatchSubmit(mode);
 
     const isDraft = mode === 'draft';
@@ -968,6 +1008,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
         branch_id: branchId,
         expense_id:expenseLink.expense_id||null,
         expense_category_id:expenseLink.expense_category_id||null,
+        ...(retail && stockBridge.data ? {retail_stock_mode:directStock?'direct':'legacy'} : {}),
       };
 
       // Prevent the common accidental duplicate when an invoice number is
@@ -1090,6 +1131,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
                         supplier_name: selected?.name || '',supplier_email: selected?.email || ''}));
                     }
                   }
+                  if(enabled)setDirectStock(false);
                   setMultiSupplierMode(enabled);
                   if (enabled) setCatalogSupplier(form.supplier_id || '');
                   if (enabled && form.supplier_id) {
@@ -1148,8 +1190,12 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
               <SelectContent>{suppliers.map(record => <SelectItem key={record.id} value={String(record.id)}>{record.name}</SelectItem>)}</SelectContent>
             </Select>
           </Card>}
+          {retail && <Card className="space-y-2 border-amber-200 p-3 text-sm">
+            {stockBridge.data && !multiSupplierMode ? <label className="flex items-start gap-2"><input type="checkbox" checked={directStock} disabled={saving} onChange={e=>setDirectStock(e.target.checked)}/><span>{lang==='ar'?'استلم المخزون مع الفاتورة (لم يُستلم سابقاً)':lang==='fa'?'ثبت دریافت کالا همراه فاکتور (قبلاً در انبار ثبت نشده)': 'Receive stock with invoice (not previously received)'}</span></label> : <p>{lang==='ar'?'ربط الفاتورة بمخزون التجزئة غير متاح حالياً. لا تفترض زيادة المخزون عند حفظ الفاتورة.':lang==='fa'?'اتصال فاکتور به موجودی Retail فعلاً در دسترس نیست. ذخیره فاکتور را به معنی افزایش موجودی ندانید.':'Direct retail stock posting is currently unavailable. Saving an invoice does not confirm a stock increase.'}</p>}
+            {directStock && stockBridge.data && <p>{lang==='ar'?'للمواد بوحدة أساسية فقط. الأصناف المتتبعة بالدفعات أو السريال تحتاج سند استلام منفصلاً.':lang==='fa'?'فقط واحد پایه؛ کالاهای دارای Batch، انقضا یا سریال نیازمند سند دریافت جداگانه‌اند.':'Base units only; batch, expiry and serial-tracked goods require a separate receipt workflow.'}</p>}
+          </Card>}
           {pickerSupplier && <SupplierCatalogPicker key={pickerSupplier} supplierId={pickerSupplier} lang={lang} items={items}
-            multiSupplierMode={multiSupplierMode} onAdd={addCatalogProducts} saving={saving} />}
+            multiSupplierMode={multiSupplierMode} onAdd={addCatalogProducts} onScanProduct={addScannedCatalogProduct} saving={saving} />}
           <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">
             <button type="button" onClick={() => setShowLineItems(value => !value)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5" aria-expanded={showLineItems}>
               <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-blue-600 text-white"><Package className="h-5 w-5" /></span>

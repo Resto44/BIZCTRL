@@ -146,7 +146,7 @@ function ScannerContent({ onScan, onClose }) {
   </div>;
 }
 
-export default function BarcodeScanDialog({ open, onOpenChange, onScan }) {
+export default function BarcodeScanDialog({ open, onOpenChange, onScan, elevated = false }) {
   const location = useLocation();
   const origin = useRef(null);
   // Workspace tabs remain mounted when hidden. Never keep a camera or portal
@@ -158,7 +158,7 @@ export default function BarcodeScanDialog({ open, onOpenChange, onScan }) {
     else if (origin.current !== location.pathname) onOpenChange(false);
   }, [open, location.pathname, onOpenChange]);
   return <Dialog open={active} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl p-4 sm:p-6" onOpenAutoFocus={(event) => event.preventDefault()}>
+    <DialogContent className={`max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl p-4 sm:p-6 ${elevated ? '!z-[2147483647]' : ''}`} onOpenAutoFocus={(event) => event.preventDefault()}>
       {active && <ScannerContent onScan={onScan} onClose={() => onOpenChange(false)} />}
     </DialogContent>
   </Dialog>;
