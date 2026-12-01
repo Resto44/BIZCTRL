@@ -4,6 +4,7 @@
  * supplier and must never change the payable's supplier_id.
  */
 import { cleanProductBrands, normalizeProductBrand } from './productBrands.js';
+import { normalizeBarcode } from './barcodeScanner.js';
 
 export function purchaseBrandOptions(products = [], savedBrand = '') {
   const mapped = (Array.isArray(products) ? products : []).map(product => product?.brand);
@@ -133,7 +134,7 @@ export function supplierPurchaseCategoryOptions(categories=[],products=[],catego
 
 // A scanner must resolve exactly one eligible supplier product, not a substring.
 export function resolveSupplierScan(products, raw) {
- const normalize = v => String(v ?? '').trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d<='٩'?0x0660:0x06f0)));
+ const normalize = normalizeBarcode;
  const code=normalize(raw);
  if(!code || code.length>200 || /[\x00-\x1f\x7f]/.test(code)) return { status:'invalid',product:null };
  const matches=(products||[]).filter(p=>p.is_active!==false&&!['inactive','archived','discontinued'].includes(p.status)&&(normalize(p.barcode)===code||normalize(p.sku).toUpperCase()===code.toUpperCase()));
