@@ -55,6 +55,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
   const [activateBranch, setActivateBranch] = useState(Boolean(selectedBranch));
   const [progress, setProgress] = useState(INITIAL_PROGRESS);
   const [completed, setCompleted] = useState(false);
+  const [importErrors, setImportErrors] = useState([]);
 
   useEffect(() => {
     if (open) setActivateBranch(Boolean(selectedBranch));
@@ -70,6 +71,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
     setImporting(false);
     setProgress(INITIAL_PROGRESS);
     setCompleted(false);
+    setImportErrors([]);
   };
 
   const handleOpenChange = (nextOpen) => {
@@ -101,7 +103,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
 
   const runImport = async () => {
     if (!isAllowed) {
-      toast.error('Product spreadsheet import is available only in the Supermarket portal.');
+      toast.error('Product spreadsheet import is available only in the Retail or Supermarket portal.');
       return;
     }
     if (!restaurantId || !file || !validation?.validRows?.length) return;
@@ -126,6 +128,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
         onProgress: setProgress,
       });
       const allErrors = [...validation.errors, ...result.errors];
+      setImportErrors(allErrors);
       const failedRows = validation.invalidRowCount + result.failed;
       await updateProductImportJob(jobId, {
         status: failedRows ? 'completed_with_errors' : 'completed',
@@ -139,7 +142,9 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
       setProgress((current) => ({ ...current, ...result, percent: 100, failed: failedRows }));
       setCompleted(true);
       await onImported?.();
-      toast.success(`${(result.created + result.updated).toLocaleString()} master products synchronized.`);
+      const message = `${(result.created + result.updated).toLocaleString()} master products synchronized.`;
+      if (failedRows) toast.warning(`${message} ${failedRows.toLocaleString()} rows failed.`);
+      else toast.success(message);
     } catch (error) {
       if (jobId) {
         try {
@@ -203,7 +208,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
             <div className="space-y-5">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center dark:border-emerald-900 dark:bg-emerald-950/30">
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 text-white"><CheckCircle2 className="h-7 w-7" /></span>
-                <h3 className="mt-4 text-xl font-black text-emerald-950 dark:text-emerald-100">Catalog synchronization complete</h3>
+                <h3 className="mt-4 text-xl font-black text-emerald-950 dark:text-emerald-100">{progress.failed ? 'Synchronization completed with errors' : 'Catalog synchronization complete'}</h3>
                 <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">Master data is ready for search and branch assortment control.</p>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -212,6 +217,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
                 <SummaryCard tone="blue" icon={RefreshCw} label="Updated" value={progress.updated} />
                 <SummaryCard tone={progress.failed ? 'red' : 'green'} icon={AlertCircle} label="Failed" value={progress.failed} />
               </div>
+              {importErrors.length ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><span>Review failed rows before importing again.</span><Button variant="outline" onClick={() => downloadProductImportErrors(importErrors)}><Download className="mr-2 h-4 w-4" />Download failed rows</Button></div> : null}
               {activateBranch ? <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200"><Building2 className="h-5 w-5 shrink-0" /><span><strong>{progress.branch_added.toLocaleString()}</strong> products activated for {branchName}.</span></div> : null}
             </div>
           ) : validation ? (
@@ -233,7 +239,7 @@ export default function ProductBulkImportDialog({ open, onOpenChange, restaurant
 
               {selectedBranch ? (
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/25">
-                  <input type="checkbox" checked={activateBranch} onChange={(event) => setActivateBranch(event.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                  <input type="checkbox" checked={activateBranch} disabled={importing} onChange={(event) => setActivateBranch(event.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
                   <span className="min-w-0"><span className="block font-black text-slate-950 dark:text-white">Also activate products in {branchName}</span><span className="mt-0.5 block text-sm text-slate-600 dark:text-slate-300">Creates branch assortment records without duplicating product master data.</span></span>
                 </label>
               ) : (

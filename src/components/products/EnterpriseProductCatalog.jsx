@@ -31,7 +31,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import {
-  EMPTY_COUNTS,
   getProductCatalogCounts,
   searchMasterProducts,
   setBranchProductAssortment,
@@ -57,7 +56,7 @@ function CatalogMetric({ icon: Icon, label, value, helper, tone = 'blue' }) {
     <div className={cn(PANEL, 'min-w-0 p-3.5')}>
       <div className="flex items-start gap-3">
         <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tones[tone])}><Icon className="h-5 w-5" /></span>
-        <span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-500">{label}</span><strong className="mt-0.5 block text-xl font-black tracking-tight text-slate-950 dark:text-white">{Number(value || 0).toLocaleString()}</strong><span className="block truncate text-[11px] text-slate-400">{helper}</span></span>
+        <span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-500">{label}</span><strong className="mt-0.5 block text-xl font-black tracking-tight text-slate-950 dark:text-white">{value == null ? '—' : Number(value).toLocaleString()}</strong><span className="block truncate text-[11px] text-slate-400">{helper}</span></span>
       </div>
     </div>
   );
@@ -124,7 +123,7 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
   useEffect(() => {
     setPage(1);
     setSelected(new Set());
-  }, [branchId, category, deferredSearch, pageSize, scope, sort, status]);
+  }, [restaurantId, branchId, category, deferredSearch, pageSize, scope, sort, status]);
 
   useEffect(() => {
     if (!selectedBranch && scope !== 'all') setScope('all');
@@ -143,7 +142,6 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
     queryFn: () => searchMasterProducts({ restaurantId, branchId, query: deferredSearch, category, scope, status, sort, page, pageSize }),
     enabled: Boolean(restaurantId),
     staleTime: 20_000,
-    placeholderData: (previous) => previous,
   });
   const countsQuery = useQuery({
     queryKey: ['erp-master-catalog-counts', restaurantId, branchId],
@@ -154,13 +152,13 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
 
   const rows = catalogQuery.data?.rows || [];
   const total = Number(catalogQuery.data?.total || 0);
-  const counts = countsQuery.data || EMPTY_COUNTS;
+  const counts = countsQuery.isError || !countsQuery.data ? {} : countsQuery.data;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const allPageSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
 
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+    if (catalogQuery.isSuccess && !catalogQuery.isFetching && page > totalPages) setPage(totalPages);
+  }, [page, totalPages, catalogQuery.isSuccess, catalogQuery.isFetching]);
 
   const refresh = async () => {
     await Promise.all([
@@ -211,7 +209,7 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
       <section className="overflow-hidden rounded-2xl border border-blue-200 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.14),transparent_46%)] p-4 dark:border-blue-900 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="mb-2 flex flex-wrap items-center gap-2"><Badge className="rounded-full bg-blue-600 hover:bg-blue-600"><Database className="mr-1 h-3.5 w-3.5" />100K+ Ready</Badge><Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />No product duplication</Badge></div>
+            <div className="mb-2 flex flex-wrap items-center gap-2"><Badge className="rounded-full bg-blue-600 hover:bg-blue-600"><Database className="mr-1 h-3.5 w-3.5" />Server-paged catalog</Badge><Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Central product master</Badge></div>
             <h2 className="text-xl font-black text-slate-950 dark:text-white">Organization Master Catalog</h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">{canImportProductSpreadsheet ? 'Import once, govern centrally, then activate only the products each branch needs.' : 'Create and govern master products centrally, then activate only the products each branch needs.'}</p>
           </div>
@@ -222,7 +220,8 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {countsQuery.isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><span>Catalog totals unavailable. The numbers below are not zero.</span><Button variant="outline" size="sm" onClick={() => countsQuery.refetch()}>Retry totals</Button></div> : null}
+      <div aria-busy={countsQuery.isFetching} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <CatalogMetric icon={Database} label="Master Catalog" value={counts.master_total} helper="One source of truth" />
         <CatalogMetric icon={CheckCircle2} label="Active Masters" value={counts.active_total} helper="Organization-wide" tone="green" />
         <CatalogMetric icon={Store} label={selectedBranch ? 'In This Branch' : 'Used by Branches'} value={counts.branch_assigned} helper={selectedBranch?.name || 'Unique products'} tone="violet" />
@@ -293,7 +292,7 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
 
       {selectedIds.length ? <div className="sticky bottom-20 z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-blue-200 bg-white/95 p-3 shadow-2xl backdrop-blur dark:border-blue-900 dark:bg-slate-950/95 md:bottom-4"><span className="mr-auto rounded-xl bg-blue-600 px-3 py-2 text-sm font-black text-white">{selectedIds.length.toLocaleString()} selected</span>{!selectedBranch ? <span className="text-xs font-semibold text-amber-700">Select a branch to activate products</span> : <><Button size="sm" disabled={assortmentMutation.isPending} onClick={() => assortmentMutation.mutate({ productIds: selectedIds, active: true })}>{assortmentMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Building2 className="mr-1.5 h-4 w-4" />}Add to {selectedBranch.name || 'Branch'}</Button><Button variant="outline" size="sm" disabled={assortmentMutation.isPending} onClick={() => assortmentMutation.mutate({ productIds: selectedIds, active: false })}>Remove from branch</Button></>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear</Button></div> : null}
 
-      {canImportProductSpreadsheet ? <ProductBulkImportDialog open={showImport} onOpenChange={setShowImport} restaurantId={restaurantId} selectedBranch={selectedBranch} onImported={refresh} isAllowed={canImportProductSpreadsheet} /> : null}
+      {canImportProductSpreadsheet ? <ProductBulkImportDialog key={`${restaurantId}:${branchId || 'master'}`} open={showImport} onOpenChange={setShowImport} restaurantId={restaurantId} selectedBranch={selectedBranch} onImported={refresh} isAllowed={canImportProductSpreadsheet} /> : null}
     </div>
   );
 };

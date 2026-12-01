@@ -188,8 +188,10 @@ export async function parseProductSpreadsheet(file) {
 
 function parseNumber(value) {
   if (value === null || value === undefined || String(value).trim() === '') return 0;
-  const normalized = String(value).replace(/[\s,]/g, '').replace(/[^0-9.+-]/g, '');
-  const number = Number(normalized);
+  const text = String(value).trim();
+  // Do not silently turn invalid currency/text into zero or another price.
+  if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text) && !/^[+-]?\.\d+$/.test(text)) return Number.NaN;
+  const number = Number(text.replace(/,/g, ''));
   return Number.isFinite(number) ? number : Number.NaN;
 }
 
@@ -222,10 +224,18 @@ export function validateProductImport(records) {
 
     const numericValues = {};
     NUMERIC_FIELDS.forEach((field) => {
+      if (['branch_selling_price', 'branch_purchase_cost'].includes(field) && String(record[field] ?? '').trim() === '') {
+        numericValues[field] = null;
+        return;
+      }
       const parsed = parseNumber(record[field]);
       if (!Number.isFinite(parsed) || parsed < 0) rowErrors.push({ field, message: `${HEADER_LOOKUP.get(field) || field} must be zero or greater.` });
       else numericValues[field] = parsed;
     });
+
+    if (numericValues.tax_rate > 100) rowErrors.push({ field: 'tax_rate', message: 'Tax rate must be between 0 and 100.' });
+    if (numericValues.max_stock > 0 && numericValues.min_stock > numericValues.max_stock) rowErrors.push({ field: 'min_stock', message: 'Minimum stock cannot exceed maximum stock.' });
+    if (numericValues.max_stock > 0 && numericValues.reorder_point > numericValues.max_stock) rowErrors.push({ field: 'reorder_point', message: 'Reorder point cannot exceed maximum stock.' });
 
     const status = normalizeStatus(record.status);
     if (!status) rowErrors.push({ field: 'status', message: 'Status must be Active, Inactive or Discontinued.' });
