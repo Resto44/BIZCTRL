@@ -42,6 +42,8 @@ export const platformOwnerApi = {
   controlCenter: () => rpc('platform_owner_control_center'),
   modules: () => rpc('platform_owner_list_modules'),
   organizations: (query, status, limit, offset) => rpc('platform_owner_list_organizations', { p_query: query || null, p_status: status || null, p_limit: limit, p_offset: offset }),
+  cleanupOrganizations: (after = null) => rpc('platform_owner_cleanup_organizations', { p_after: after }),
+  cleanupHistory: () => rpc('platform_owner_cleanup_history'),
   databaseCleanupPreview: (category = 'all') => rpc('platform_owner_cleanup_preview', { p_category: category }),
   runDatabaseCleanup: ({ category, token, confirmation, reason }) => rpc('platform_owner_run_cleanup', {
     p_category: category, p_preview_token: token, p_confirmation: confirmation, p_reason: reason,
