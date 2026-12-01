@@ -78,20 +78,21 @@ function ScannerContent({ onScan, onClose }) {
   useEffect(() => {
     if (!cameraOn) return;
     setError(null);
+    let active = true;
     const session = startBarcodeCamera(videoRef.current, {
-      onResult: (value) => finishRef.current(value),
-      onState: setStatus,
-      onError: (key) => { setError(key); setStatus('paused'); setCameraOn(false); },
+      onResult: (value) => { if (active && !document.hidden) finishRef.current(value); },
+      onState: (value) => { if (active) setStatus(value); },
+      onError: (key) => { if (active) { setError(key); setStatus('paused'); setCameraOn(false); } },
     });
     sessionRef.current = session;
-    return () => session.stop();
+    return () => { active = false; session.stop(); };
   }, [cameraOn]);
 
   useEffect(() => {
     // Keyboard-wedge scanners need focus; avoid opening the phone keyboard over
     // the camera preview on touch devices.
     if (window.matchMedia?.('(pointer: fine)').matches) codeRef.current?.focus();
-    const pause = () => { sessionRef.current?.stop(); setCameraOn(false); setStatus('paused'); };
+    const pause = () => { sessionRef.current?.stop(); photoRef.current?.abort(); setPhotoBusy(false); setCameraOn(false); setStatus('paused'); };
     const visibility = () => { if (document.hidden) pause(); };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', pause);
