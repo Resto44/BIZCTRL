@@ -1,4 +1,5 @@
 import PortalDataState from '@/components/shared/PortalDataState';
+import { isSupermarketProductPortal } from '@/lib/productImportAccess';
 import { readTenantReportRows } from '@/lib/verifiedReportRead';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,7 @@ import {
   previousFinancialDateRange,
   resolveFinancialDateRange,
 } from '@/services/analytics/financialAnalysis';
+import { presentProfitLossExport, profitLossDisplayLabel, retailPurchaseEstimateNote } from '@/services/analytics/profitLossPresentation';
 import PageHeader from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -304,6 +306,8 @@ export default function ProfitLoss() {
   }, [branchKeys.join('|'), isManager, managerBranch]);
 
   const restaurantId = activeRestaurant?.id;
+  const isRetail = isSupermarketProductPortal(activeRestaurant);
+  const reportLabel = (label) => profitLossDisplayLabel(label, isRetail, lang);
   const { data: financialData = EMPTY_DATA, isFetching, isLoading, isError, refetch, dataUpdatedAt } = useQuery({
     queryKey: ['financial-analysis', restaurantId],
     enabled: Boolean(restaurantId),
@@ -406,7 +410,10 @@ export default function ProfitLoss() {
     .sort((a, b) => a.netProfit - b.netProfit)
     .slice(0, 5)
     .map((entry) => ({ name: entry.branch?.label || entry.branch?.name || entry.key, value: entry.netProfit }));
-  const exportData = useMemo(() => exportRows(report, branchComparison), [branchComparison, report]);
+  const exportData = useMemo(
+    () => presentProfitLossExport(exportRows(report, branchComparison), isRetail, lang),
+    [branchComparison, isRetail, lang, report],
+  );
 
   const downloadCSV = () => downloadBlob(csvFromRows(exportData), `financial-analysis_${range.from}_${range.to}.csv`, 'text/csv;charset=utf-8');
   const downloadExcel = () => downloadBlob(xlsFromRows(exportData), `financial-analysis_${range.from}_${range.to}.xls`, 'application/vnd.ms-excel');
@@ -470,7 +477,7 @@ export default function ProfitLoss() {
   return (
     <div>
       <PageHeader
-        title="Profit & Loss"
+        title={reportLabel('Profit & Loss')}
         action={
           <div className="relative flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ['financial-analysis', restaurantId] })} disabled={!restaurantId}>
@@ -525,6 +532,8 @@ export default function ProfitLoss() {
         </div>
       </Card>
 
+      {isRetail && <p role="note" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">{retailPurchaseEstimateNote(lang)}</p>}
+
       {!restaurantId ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">Select an organization to view its financial analysis.</Card>
       ) : (
@@ -534,18 +543,18 @@ export default function ProfitLoss() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
               <MetricCard label="Revenue" value={money(report.revenue.netRevenue, currency)} tone="neutral" icon={TrendingUp} />
               <MetricCard label="Purchases" value={money(report.purchases.netPurchaseCost, currency)} tone="warning" icon={WalletCards} />
-              <MetricCard label="COGS" value={money(report.purchases.cogs, currency)} tone="warning" icon={WalletCards} />
-              <MetricCard label="Gross Profit" value={money(report.profit.grossProfit, currency)} tone={report.profit.grossProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.grossProfit >= 0 ? TrendingUp : TrendingDown} />
+              <MetricCard label={reportLabel('COGS')} value={money(report.purchases.cogs, currency)} tone="warning" icon={WalletCards} />
+              <MetricCard label={reportLabel('Gross Profit')} value={money(report.profit.grossProfit, currency)} tone={report.profit.grossProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.grossProfit >= 0 ? TrendingUp : TrendingDown} />
               <MetricCard label="Operating Expense" value={money(report.expenses.operating, currency)} tone="warning" icon={WalletCards} />
               <MetricCard label="Fixed Expense" value={money(report.expenses.fixed, currency)} tone="warning" icon={WalletCards} />
               <MetricCard label="Variable Expense" value={money(report.expenses.variable, currency)} tone="warning" icon={WalletCards} />
-              <MetricCard label="Operating Profit" value={money(report.profit.operatingProfit, currency)} tone={report.profit.operatingProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.operatingProfit >= 0 ? TrendingUp : TrendingDown} />
-              <MetricCard label="Net Profit" value={money(report.profit.netProfit, currency)} tone={report.profit.netProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.netProfit >= 0 ? TrendingUp : TrendingDown} />
-              <MetricCard label="Profit Margin" value={pct(report.profit.netMargin)} tone={report.profit.netMargin >= 0 ? 'positive' : 'negative'} />
+              <MetricCard label={reportLabel('Operating Profit')} value={money(report.profit.operatingProfit, currency)} tone={report.profit.operatingProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.operatingProfit >= 0 ? TrendingUp : TrendingDown} />
+              <MetricCard label={reportLabel('Net Profit')} value={money(report.profit.netProfit, currency)} tone={report.profit.netProfit >= 0 ? 'positive' : 'negative'} icon={report.profit.netProfit >= 0 ? TrendingUp : TrendingDown} />
+              <MetricCard label={reportLabel('Profit Margin')} value={pct(report.profit.netMargin)} tone={report.profit.netMargin >= 0 ? 'positive' : 'negative'} />
               <MetricCard label="Expense Ratio" value={pct(report.profit.expenseRatio)} tone="neutral" />
               <MetricCard label="Purchase Ratio" value={pct(report.profit.purchaseRatio)} tone="neutral" />
               <MetricCard label="Average Daily Revenue" value={money(report.profit.averageDailyRevenue, currency)} tone="neutral" />
-              <MetricCard label="Average Daily Profit" value={money(report.profit.averageDailyProfit, currency)} tone={report.profit.averageDailyProfit >= 0 ? 'positive' : 'negative'} />
+              <MetricCard label={reportLabel('Average Daily Profit')} value={money(report.profit.averageDailyProfit, currency)} tone={report.profit.averageDailyProfit >= 0 ? 'positive' : 'negative'} />
             </div>
           </section>
 
@@ -570,7 +579,7 @@ export default function ProfitLoss() {
               <StatementRow label="Other Purchases" value={report.purchases.other} currency={currency} />
               <StatementRow label="Purchase Returns" value={report.purchases.returns} currency={currency} negative />
               <StatementRow label="Net Purchase Cost" value={report.purchases.netPurchaseCost} currency={currency} emphasis />
-              <StatementRow label="COGS" value={report.purchases.cogs} currency={currency} emphasis />
+              <StatementRow label={reportLabel('COGS')} value={report.purchases.cogs} currency={currency} emphasis />
               <div className="mt-4 border-t border-border pt-3">
                 <p className="mb-2 text-xs font-semibold text-muted-foreground">Purchase Trend</p>
                 <div className="h-[150px]">
@@ -615,20 +624,20 @@ export default function ProfitLoss() {
           </div>
 
           <Card className="mb-5 p-4">
-            <h2 className="mb-3 text-sm font-semibold">Profit</h2>
+            <h2 className="mb-3 text-sm font-semibold">{reportLabel('Profit')}</h2>
             <div className="grid gap-x-8 lg:grid-cols-2">
               <div>
                 <StatementRow label="Net Revenue" value={report.revenue.netRevenue} currency={currency} />
-                <StatementRow label="Less: COGS" value={report.purchases.cogs} currency={currency} negative />
-                <StatementRow label="Gross Profit" value={report.profit.grossProfit} currency={currency} emphasis />
+                <StatementRow label={reportLabel('Less: COGS')} value={report.purchases.cogs} currency={currency} negative />
+                <StatementRow label={reportLabel('Gross Profit')} value={report.profit.grossProfit} currency={currency} emphasis />
                 <StatementRow label="Less: Operating Expenses" value={report.expenses.operating} currency={currency} negative />
-                <StatementRow label="Operating Profit" value={report.profit.operatingProfit} currency={currency} emphasis />
-                <StatementRow label="Net Profit" value={report.profit.netProfit} currency={currency} emphasis />
+                <StatementRow label={reportLabel('Operating Profit')} value={report.profit.operatingProfit} currency={currency} emphasis />
+                <StatementRow label={reportLabel('Net Profit')} value={report.profit.netProfit} currency={currency} emphasis />
               </div>
               <div>
-                <StatementRow label="Gross Margin %" value={report.profit.grossMargin} percent />
-                <StatementRow label="Operating Margin %" value={report.profit.operatingMargin} percent />
-                <StatementRow label="Net Margin %" value={report.profit.netMargin} percent />
+                <StatementRow label={reportLabel('Gross Margin %')} value={report.profit.grossMargin} percent />
+                <StatementRow label={reportLabel('Operating Margin %')} value={report.profit.operatingMargin} percent />
+                <StatementRow label={reportLabel('Net Margin %')} value={report.profit.netMargin} percent />
                 <StatementRow label="Expense Ratio" value={report.profit.expenseRatio} percent />
                 <StatementRow label="Purchase Ratio" value={report.profit.purchaseRatio} percent />
               </div>
@@ -642,7 +651,7 @@ export default function ProfitLoss() {
                 {TREND_OPTIONS.map(([value, label]) => <Button key={value} size="sm" variant={trendMode === value ? 'default' : 'outline'} onClick={() => setTrendMode(value)}>{label}</Button>)}
               </div>
             </div>
-            <div className="mb-3 flex flex-wrap gap-3"><TrendLegend label="Revenue" color="#2563eb" /><TrendLegend label="Purchases" color="#f59e0b" /><TrendLegend label="Fixed Expenses" color="#ec4899" /><TrendLegend label="Variable Expenses" color="#f97316" /><TrendLegend label="Gross Profit" color="#10b981" /><TrendLegend label="Net Profit" color="#8b5cf6" /></div>
+            <div className="mb-3 flex flex-wrap gap-3"><TrendLegend label="Revenue" color="#2563eb" /><TrendLegend label="Purchases" color="#f59e0b" /><TrendLegend label="Fixed Expenses" color="#ec4899" /><TrendLegend label="Variable Expenses" color="#f97316" /><TrendLegend label={reportLabel('Gross Profit')} color="#10b981" /><TrendLegend label={reportLabel('Net Profit')} color="#8b5cf6" /></div>
             <div className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
@@ -655,8 +664,8 @@ export default function ProfitLoss() {
                   <Line type="monotone" dataKey="purchases" name="Purchases" stroke="#f59e0b" strokeWidth={2} dot={false} />
                   <Line type="monotone" dataKey="fixedExpenses" name="Fixed Expenses" stroke="#ec4899" strokeWidth={2} dot={false} />
                   <Line type="monotone" dataKey="variableExpenses" name="Variable Expenses" stroke="#f97316" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="grossProfit" name="Gross Profit" stroke="#10b981" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="netProfit" name="Net Profit" stroke="#8b5cf6" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="grossProfit" name={reportLabel('Gross Profit')} stroke="#10b981" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="netProfit" name={reportLabel('Net Profit')} stroke="#8b5cf6" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -667,7 +676,7 @@ export default function ProfitLoss() {
             {branchComparison.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-xs">
-                  <thead><tr className="border-b border-border text-muted-foreground"><th className="pb-2 text-left">Rank</th><th className="pb-2 text-left">Branch</th><th className="pb-2 text-right">Sales</th><th className="pb-2 text-right">Purchases</th><th className="pb-2 text-right">Expenses</th><th className="pb-2 text-right">Gross Profit</th><th className="pb-2 text-right">Net Profit</th><th className="pb-2 text-right">Profit Margin</th><th className="pb-2 text-right">Growth</th></tr></thead>
+                  <thead><tr className="border-b border-border text-muted-foreground"><th className="pb-2 text-left">Rank</th><th className="pb-2 text-left">Branch</th><th className="pb-2 text-right">Sales</th><th className="pb-2 text-right">Purchases</th><th className="pb-2 text-right">Expenses</th><th className="pb-2 text-right">{reportLabel('Gross Profit')}</th><th className="pb-2 text-right">{reportLabel('Net Profit')}</th><th className="pb-2 text-right">{reportLabel('Profit Margin')}</th><th className="pb-2 text-right">Growth</th></tr></thead>
                   <tbody>{branchComparison.map((branch) => <tr key={branch.key} className="border-b border-border/60 last:border-0"><td className="py-2 font-semibold">#{branch.rank}</td><td className="py-2 font-medium">{branch.branch?.label || branch.branch?.name || branch.key}</td><td className="py-2 text-right">{money(branch.sales, currency)}</td><td className="py-2 text-right text-amber-600">{money(branch.purchases, currency)}</td><td className="py-2 text-right text-red-500">{money(branch.expenses, currency)}</td><td className={`py-2 text-right font-semibold ${branch.grossProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>{money(branch.grossProfit, currency)}</td><td className={`py-2 text-right font-semibold ${branch.netProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>{money(branch.netProfit, currency)}</td><td className="py-2 text-right">{pct(branch.profitMargin)}</td><td className={`py-2 text-right ${branch.growth >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>{pct(branch.growth)}</td></tr>)}</tbody>
                 </table>
               </div>
@@ -682,8 +691,8 @@ export default function ProfitLoss() {
               <ListCard title="Top Customers" items={report.topLists.customers} currency={currency} />
               <ListCard title="Top Suppliers" items={report.topLists.suppliers} currency={currency} />
               <ListCard title="Top Expense Categories" items={report.topLists.expenseCategories} currency={currency} inverse />
-              <ListCard title="Top Performing Branches" items={topBranches} currency={currency} />
-              <ListCard title="Worst Performing Branches" items={worstBranches} currency={currency} inverse />
+              <ListCard title={reportLabel('Top Performing Branches')} items={topBranches} currency={currency} />
+              <ListCard title={reportLabel('Worst Performing Branches')} items={worstBranches} currency={currency} inverse />
             </div>
           </section>
         </>
