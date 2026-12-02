@@ -51,7 +51,7 @@ describe('Retail inventory cached navigation', () => {
     expect(state.client.from).toHaveBeenCalledWith('retail_inventory_stock');
     expect(state.filters).toContainEqual(['eq', 'restaurant_id', 'tenant-a']);
     expect(state.filters).toContainEqual(['eq', 'branch_id', 'branch-b']);
-    expect(state.filters).toContainEqual(['or', 'barcode.eq."000742",sku.eq."000742",sku.eq."000742"']);
+    expect(state.filters).toContainEqual(['or', 'barcode.eq."000742",sku.eq."000742"']);
     await click(container.querySelector('a[href="/retail/barcode"]'));
     expect(document.querySelector('[role="dialog"]')).toBeTruthy();
     expect(state.sessions.at(-1)).not.toBe(first);
