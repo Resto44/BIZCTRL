@@ -31,9 +31,9 @@ export function readBarcodeFrame(reader, source, canvas) {
 }
 
 function cameraError(error) {
-  if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name)) return 'permission';
-  if (['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError'].includes(error.name)) return 'noCamera';
-  if (['NotReadableError', 'TrackStartError'].includes(error.name)) return 'busyCamera';
+  if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error?.name)) return 'permission';
+  if (['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error?.name)) return 'noCamera';
+  if (['NotReadableError', 'TrackStartError'].includes(error?.name)) return 'busyCamera';
   return 'cameraError';
 }
 
@@ -57,7 +57,15 @@ export function startBarcodeCamera(video, { onResult, onError, onState }) {
     if (!navigator.mediaDevices?.getUserMedia) return fail('unavailable');
     onState('starting');
     try {
-      const acquired = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      let acquired;
+      try {
+        acquired = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      } catch (error) {
+        if (stopped || !['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error?.name)) throw error;
+        // Some mobile camera drivers reject even ideal rear-camera / size preferences.
+        // Retry only unsupported constraints, never a permission denial or busy camera.
+        acquired = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      }
       if (stopped) { acquired.getTracks().forEach((track) => track.stop()); return; }
       stream = acquired;
       stream.getVideoTracks().forEach((track) => track.addEventListener('ended', ended));
@@ -149,8 +157,7 @@ export function parseReceivingBarcode(raw) {
   }
   const gtin = fields['01'];
   if (!gtin) throw new Error('GS1 GTIN is required');
-  const check = [...gtin.slice(0,-1)].reverse().reduce((n,d,i)=>n+Number(d)*(i%2===0?3:1),0);
-  if ((10-check%10)%10 !== Number(gtin.at(-1))) throw new Error('Invalid GTIN check digit');
+  if (!validGtin(gtin)) throw new Error('Invalid GTIN check digit');
   let expiry = '';
   if (fields['17']) {
     const v = fields['17'], year = 2000 + Number(v.slice(0,2)), month = Number(v.slice(2,4)), day = Number(v.slice(4,6));
@@ -167,4 +174,18 @@ export function receivingBarcodeCandidates(parsed) {
   if (!parsed.gtin) return [parsed.code];
   // Equivalent GTIN-14 / EAN-13 / UPC-A / EAN-8 only when padding is zero.
   return [14,13,12,8].filter(n => parsed.gtin.slice(0,14-n).split('').every(d=>d==='0')).map(n=>parsed.gtin.slice(-n));
+}
+
+function validGtin(code) {
+  if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code)) return false;
+  const check = [...code.slice(0, -1)].reverse().reduce((n, d, i) => n + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - check % 10) % 10 === Number(code.at(-1));
+}
+
+// ZXing can normalize EAN-13 with a leading zero to UPC-A. Expand only
+// checksum-valid GTINs and only by zero-padding; arbitrary numeric SKUs are exact.
+export function equivalentProductBarcodes(parsed) {
+  if (parsed.gtin) return receivingBarcodeCandidates(parsed);
+  if (!validGtin(parsed.code)) return [parsed.code];
+  return receivingBarcodeCandidates({ gtin: parsed.code.padStart(14, '0') });
 }

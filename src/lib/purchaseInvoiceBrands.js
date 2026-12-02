@@ -4,7 +4,7 @@
  * supplier and must never change the payable's supplier_id.
  */
 import { cleanProductBrands, normalizeProductBrand } from './productBrands.js';
-import { normalizeBarcode } from './barcodeScanner.js';
+import { equivalentProductBarcodes, normalizeBarcode, parseReceivingBarcode } from './barcodeScanner.js';
 
 export function purchaseBrandOptions(products = [], savedBrand = '') {
   const mapped = (Array.isArray(products) ? products : []).map(product => product?.brand);
@@ -132,11 +132,19 @@ export function supplierPurchaseCategoryOptions(categories=[],products=[],catego
  };
 }
 
-// A scanner must resolve exactly one eligible supplier product, not a substring.
+// Use only supplier catalog rows. An equivalent numeric barcode must not
+// become a fuzzy SKU match, and structured receiving metadata cannot be lost.
 export function resolveSupplierScan(products, raw) {
- const normalize = normalizeBarcode;
- const code=normalize(raw);
- if(!code || code.length>200 || /[\x00-\x1f\x7f]/.test(code)) return { status:'invalid',product:null };
- const matches=(products||[]).filter(p=>p.is_active!==false&&!['inactive','archived','discontinued'].includes(p.status)&&(normalize(p.barcode)===code||normalize(p.sku).toUpperCase()===code.toUpperCase()));
- return {status:matches.length===1?'found':matches.length?'ambiguous':'missing',product:matches.length===1?matches[0]:null};
+ let parsed;
+ try { parsed = parseReceivingBarcode(raw); }
+ catch { return { status:'invalid', product:null }; }
+ if (parsed.batch || parsed.expiry || parsed.serial || parsed.weightKg !== null) {
+   return { status:'receivingRequired', product:null };
+ }
+ const aliases = new Set(equivalentProductBarcodes(parsed));
+ const exact = parsed.gtin ? null : parsed.code.toUpperCase();
+ const matches = (products || []).filter(p =>
+   p.is_active !== false && !['inactive','archived','discontinued'].includes(p.status) &&
+   (aliases.has(normalizeBarcode(p.barcode)) || (exact !== null && normalizeBarcode(p.sku).toUpperCase() === exact)));
+ return { status:matches.length===1?'found':matches.length?'ambiguous':'missing', product:matches.length===1?matches[0]:null };
 }

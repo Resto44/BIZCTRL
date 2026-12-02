@@ -70,6 +70,22 @@ describe('camera lifecycle', () => {
     await Promise.resolve();
     expect(events.onError).toHaveBeenCalledWith('permission');
   });
+  it('falls back to a basic video stream when the mobile camera rejects preferred constraints', async () => {
+    vi.useFakeTimers();
+    await createBarcodeReader();
+    const dimensions = barcodePixels('000742', 'CODE128');
+    const { stream, track } = media();
+    const getUserMedia = vi.fn().mockRejectedValueOnce(new DOMException('Unsupported constraints', 'OverconstrainedError')).mockResolvedValueOnce(stream);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    const video = { videoWidth: dimensions.width, videoHeight: dimensions.height, play: vi.fn().mockResolvedValue() };
+    const events = callbacks();
+    startBarcodeCamera(video, events);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: false, video: true });
+    expect(events.onResult).toHaveBeenCalledWith('000742');
+    expect(track.stop).toHaveBeenCalledOnce();
+  });
   it('releases the camera if inline video playback fails', async () => {
     const { stream, track } = media();
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) } });
