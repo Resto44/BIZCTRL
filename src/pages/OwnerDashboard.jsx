@@ -12,6 +12,8 @@ import { AlertCircle, AlertTriangle, BarChart3, Building2, CalendarDays, Chevron
 import { base44 } from '@/api/base44Client';
 import { supabase } from '@/api/supabaseClient';
 import OwnerReportCenter from '@/components/dashboard/OwnerReportCenter';
+import RetailClosingComparison from '@/components/dashboard/RetailClosingComparison';
+import { isSupermarketProductPortal } from '@/lib/productImportAccess';
 import ShareBizCTRL from '@/components/dashboard/ShareBizCTRL';
 import OwnerUniversalPOS from '@/components/dashboard/OwnerUniversalPOS';
 
@@ -556,6 +558,11 @@ function OwnerDashboardContent() {
       </nav>
 
       <OwnerReportCenter activePage={activePage} model={model} copy={copy} />
+
+      {role === 'owner' && activePage === 'executive' && isSupermarketProductPortal(activeRestaurant) && (
+        <RetailClosingComparison key={activeRestaurant.id} restaurantId={activeRestaurant.id}
+          branches={visibleBranches.filter((branch) => branch.id)} currency={currency} lang={lang} />
+      )}
 
       <OwnerUniversalPOS restaurant={activeRestaurant} branchId={isAllBranches ? null : selectedBranchId} lang={lang} />
 
