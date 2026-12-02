@@ -90,3 +90,25 @@ it('releases navigation after one second when the Google tag does not respond', 
   await handoff;
   expect(completed).toBe(true);
 });
+
+
+it('keeps Ads available on consented Tag Assistant URLs without sending debug parameters', async () => {
+  localStorage.setItem(legacy, 'granted');
+  localStorage.setItem(key, 'granted');
+  window.location = new URL('https://mybizctrl.site/?_dbg=1&gtm_debug=x&gad_source=1');
+  expect(ads.syncGoogleAds()).toBe(true);
+  const page = new URL(window.dataLayer.find(args => args[0] === 'config')[2].page_location);
+  expect([...page.searchParams.keys()]).toEqual(['gad_source']);
+  window.location = new URL('https://mybizctrl.site/erp-register?owner=1&_dbg=1');
+  const handoff = ads.trackOwnerSignup({ id: 'debug-synthetic-owner', identities: [{}] });
+  const conversions = window.dataLayer.filter(args => args[1] === 'conversion');
+  expect(conversions).toHaveLength(1);
+  expect(conversions[0][2].page_location).toBe('https://mybizctrl.site/erp-register');
+  conversions[0][2].event_callback();
+  await handoff;
+  window.location = new URL('https://mybizctrl.site/erp-register?owner=1&_dbg=1&token=invite');
+  expect(ads.syncGoogleAds()).toBe(false);
+  localStorage.setItem(key, 'denied');
+  window.location = new URL('https://mybizctrl.site/erp-register?owner=1&_dbg=1');
+  expect(ads.syncGoogleAds()).toBe(false);
+});

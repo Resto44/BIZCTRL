@@ -15,8 +15,9 @@ export function syncGoogleAds() {
   if (!adsAvailable) return false;
   const location = window.location;
   const query = new URLSearchParams(location.search);
-  // Tag Assistant adds this parameter when starting a preview session.
+  // Ignore Tag Assistant debug parameters for route eligibility, never forward them.
   query.delete('gtm_debug');
+  query.delete('_dbg');
   const landing = location.pathname === '/' && [...query.keys()].every(key =>
     ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].includes(key));
   const owner = location.pathname === '/erp-register' && query.get('owner') === '1' &&
