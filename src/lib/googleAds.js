@@ -17,7 +17,7 @@ export function syncGoogleAds() {
   // Tag Assistant adds this parameter when starting a preview session.
   query.delete('gtm_debug');
   const landing = location.pathname === '/' && [...query.keys()].every(key =>
-    ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].includes(key));
+    ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'].includes(key));
   const owner = location.pathname === '/erp-register' && query.get('owner') === '1' &&
     [...query.keys()].every(key => ['owner', 'plan', 'returnTo'].includes(key));
   let allowed = false;
@@ -52,6 +52,10 @@ export function syncGoogleAds() {
       for (const key of ['gclid', 'gbraid', 'wbraid']) {
         const value = query.get(key);
         if (value && /^[A-Za-z0-9_-]{1,512}$/.test(value)) page.searchParams.set(key, value);
+      }
+      for (const key of ['gad_source', 'gad_campaignid']) {
+        const value = query.get(key);
+        if (value && /^\d{1,20}$/.test(value)) page.searchParams.set(key, value);
       }
     }
     command('config', tag, { send_page_view: false, allow_ad_personalization_signals: false,

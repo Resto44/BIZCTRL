@@ -41,3 +41,16 @@ it('excludes invitation pages', () => {
   window.location.search = '?token=invite';
   expect(ads.syncGoogleAds()).toBe(false);
 });
+
+it('accepts aggregate identifiers only on consented ad landings and forwards numeric values', () => {
+  window.location = new URL('https://mybizctrl.site/?gad_source=1&gad_campaignid=123&gclid=abc');
+  expect(ads.syncGoogleAds()).toBe(false);
+  localStorage.setItem(legacy, 'granted');
+  localStorage.setItem(key, 'granted');
+  expect(ads.syncGoogleAds()).toBe(true);
+  const config = window.dataLayer.find(args => args[0] === 'config');
+  const page = new URL(config[2].page_location);
+  expect(page.searchParams.get('gad_campaignid')).toBe('123');
+  expect(page.searchParams.get('gad_source')).toBe('1');
+  expect(page.searchParams.get('gclid')).toBe('abc');
+});
