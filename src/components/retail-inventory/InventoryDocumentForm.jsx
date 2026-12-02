@@ -8,7 +8,7 @@ import { inventoryRPC, productName, validateInventoryLines, scanInventoryStock }
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import BarcodeScanDialog from '@/components/shared/BarcodeScanDialog';
-import { parseReceivingBarcode, receivingBarcodeCandidates } from '@/lib/barcodeScanner';
+import { parseReceivingBarcode } from '@/lib/barcodeScanner';
 import { ProductPicker } from './ProductPicker';
 import { Field, fieldClass, ErrorNotice, ProductIdentity } from './InventoryUI';
 import { useInventoryCopy } from './inventoryCopy';
@@ -53,12 +53,11 @@ export default function InventoryDocumentForm({ ctx, config, onClose, onCreated 
       // Do not silently discard serial data or apply weight as a unit count.
       if (parsed.serial) throw new Error('Serial number ' + parsed.serial + ' requires the serial-tracking receiving workflow.');
       if (parsed.weightKg !== null) throw new Error('Net weight ' + parsed.weightKg + ' kg requires a configured weight-based receiving workflow.');
-      const candidates = receivingBarcodeCandidates(parsed);
-      const results = await Promise.all(candidates.map(p_query => scanInventoryStock({ p_restaurant_id: ctx.restaurantId, p_branch_id: branchId, p_warehouse_id: selectedWarehouse.id, p_query, p_page_size: 100 })));
+      const result = await scanInventoryStock({ p_restaurant_id: ctx.restaurantId, p_branch_id: branchId, p_warehouse_id: selectedWarehouse.id, p_query: raw, p_page_size: 100 });
       if (!alive.current || scopeRef.current !== capturedScope) return;
       if (linesRef.current.length >= 100) throw new Error('Maximum 100 receipt lines.');
-      if (results.some(r => r.total > r.rows.length)) throw new Error('Ambiguous barcode; select the product manually.');
-      const unique = [...new Map(results.flatMap(r => r.rows).filter(row => row.is_active).map(row => [row.product_id,row])).values()];
+      if (result.total > result.rows.length) throw new Error('Ambiguous barcode; select the product manually.');
+      const unique = [...new Map(result.rows.filter(row => row.is_active).map(row => [row.product_id,row])).values()];
       if (unique.length !== 1) throw new Error(unique.length ? 'Ambiguous barcode; select the product manually.' : 'No active stock record in this warehouse. Assign the product first.');
       const row = unique[0];
       const line = makeLine({ ...row, suggested_quantity: 1, batch_number: parsed.batch, expiry_date: parsed.expiry });

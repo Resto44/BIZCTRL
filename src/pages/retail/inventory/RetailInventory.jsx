@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import ProductBarcodeDialog from '@/components/products/ProductBarcodeDialog';
 import { barcodeText } from '@/lib/barcodeCopy';
 import BarcodeScanDialog from '@/components/shared/BarcodeScanDialog';
+import { parseReceivingBarcode } from '@/lib/barcodeScanner';
 import { useInventoryCopy } from '@/components/retail-inventory/inventoryCopy';
 import { InventoryWorkspace, Panel, Metric, Empty, ErrorNotice, Status, Pagination, ProductIdentity, Field, fieldClass } from '@/components/retail-inventory/InventoryUI';
 import { ProductPicker } from '@/components/retail-inventory/ProductPicker';
@@ -104,7 +105,14 @@ export default function RetailInventory({ page = 'overview', scanOnOpen = false 
     {page === 'overview' && <Overview ctx={ctx} onAction={onAction} />}{page === 'stock' && <Stock ctx={ctx} onAction={onAction} onDetail={setProduct} />}{page === 'operations' && <Operations ctx={ctx} onAction={onAction} onDocument={setDocument} />}{page === 'control' && <Control ctx={ctx} onAction={onAction} onDocument={setDocument} />}
   </InventoryWorkspace>
   {action?.kind === 'barcode' && ctx.enabled && can?.updateInventory && location.pathname === entryPath.current && <ProductBarcodeDialog key={ctx.restaurantId} restaurantId={ctx.restaurantId} onClose={() => setAction(null)} onChanged={ctx.refresh} />}
-  {action?.kind === 'scan' && ctx.enabled && <BarcodeScanDialog key={`${ctx.restaurantId}:${ctx.branchId || 'all'}:${ctx.warehouseId || 'all'}`} open onOpenChange={(open) => !open && setAction(null)} onScan={(barcode) => navigate(`/inventory/stock?barcode=${encodeURIComponent(barcode)}`)} />}
+  {action?.kind === 'scan' && ctx.enabled && <BarcodeScanDialog key={`${ctx.restaurantId}:${ctx.branchId || 'all'}:${ctx.warehouseId || 'all'}`} open onOpenChange={(open) => !open && setAction(null)} onScan={(barcode) => {
+    try {
+      // Only the product identity belongs in the URL, never a GS1 lot or serial.
+      const parsed = parseReceivingBarcode(barcode);
+      const identity = parsed.gtin ? `(01)${parsed.gtin}` : parsed.code;
+      navigate(`/inventory/stock?barcode=${encodeURIComponent(identity)}`);
+    } catch (error) { toast.error(error.message); }
+  }} />}
   {action?.kind === 'add' && <ProductPicker ctx={ctx} open onClose={() => setAction(null)} onSelect={async (products) => { try { await ctx.run({ command: 'assign', payload: { branch_id: ctx.branchId, warehouse_id: ctx.warehouseId, product_ids: products.map((p) => p.id) } }); toast.success(c.success); } catch (err) { toast.error(err.message); throw err; } }} />}
   {action?.kind === 'import' && can?.updateInventory && <Suspense fallback={null}><ProductBulkImportDialog open isAllowed={ctx.enabled} onOpenChange={(v) => !v && setAction(null)} restaurantId={ctx.restaurantId} selectedBranch={ctx.selectedBranch} onImported={ctx.refresh} /></Suspense>}
   {['warehouse', 'release'].includes(action?.kind) && role === 'owner' && <InventorySettingsDialog ctx={ctx} config={action} onClose={() => setAction(null)} />}
