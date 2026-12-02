@@ -3,7 +3,7 @@ begin;
 do $$
 declare
   owner_id uuid:=gen_random_uuid(); other_id uuid:=gen_random_uuid(); staff_id uuid:=gen_random_uuid();
-  r uuid; branch uuid; other_branch uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); w uuid; device uuid; device2 uuid;
+  r uuid; branch uuid; other_branch uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); palias uuid:=gen_random_uuid(); w uuid; device uuid; device2 uuid;
   v jsonb; s jsonb; c jsonb; held jsonb; receipt jsonb; refund jsonb; doc jsonb; link jsonb; link2 jsonb; payload jsonb;
   request_id uuid:=gen_random_uuid(); n numeric; failed boolean; txn uuid;
 begin
@@ -19,10 +19,12 @@ begin
   update public.erp_memberships set restaurant_id=r,branch_id=other_branch,role='employee',permissions='{"viewSales":true,"uploadSales":true,"viewInventory":true}' where user_id=staff_id;
   update public.profiles set restaurant_id=r,organization_id=r,branch_id=other_branch,role='employee' where id=staff_id;
   insert into public.products(id,restaurant_id,product_id,name,name_ar,sku,barcode,unit,purchase_cost,selling_price,tax_rate,is_active,custom_attributes)
-    values(p,r,'TEST-'||p,'Verification milk','حليب الاختبار','TEST-'||p,'0012345678905','pc',4,11.5,15,true,'{"__erp_master":{"price_includes_tax":true}}');
+    values(p,r,'TEST-'||p,'Verification milk','حليب الاختبار','TEST-'||p,'0036000291452','pc',4,11.5,15,true,'{"__erp_master":{"price_includes_tax":true}}'),
+      (palias,r,'TEST-'||palias,'Verification UPC alias','رمز اختبار','TEST-'||palias,'036000291452','pc',4,11.5,15,true,'{}');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
   set local role authenticated;
   perform public.erp_retail_inventory_command(r,'assign',jsonb_build_object('branch_id',branch,'product_ids',jsonb_build_array(p)));
+  perform public.erp_retail_inventory_command(r,'assign',jsonb_build_object('branch_id',other_branch,'product_ids',jsonb_build_array(palias)));
   select id into w from public.retail_inventory_warehouses where branch_id=branch and is_default;
   doc:=public.erp_retail_inventory_command(r,'create',jsonb_build_object('kind','receipt','warehouse_id',w,'lines',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',100,'unit_cost',4))),'cashier-fixture-'||p);
   perform public.erp_retail_inventory_command(r,'receive',jsonb_build_object('document_id',doc->>'id'));
@@ -31,8 +33,18 @@ begin
   select id into device2 from public.retail_pos_devices where branch_id=branch order by code offset 1 limit 1;
   v:=public.erp_retail_cashier_command(device,'open_shift','{"cashier_name":"Test cashier","opening_cash":100}',gen_random_uuid());
   c:=v->'cart';
-  v:=public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0012345678905'),gen_random_uuid());
+  -- UPC-A and EAN-13 represent the same product identity, but only an
+  -- active assortment in this cashier's branch is eligible.
+  v:=public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','036000291452'),gen_random_uuid());
   c:=v->'cart';
+  perform public.erp_retail_inventory_command(r,'assign',jsonb_build_object('branch_id',branch,'product_ids',jsonb_build_array(palias)));
+  failed:=false;
+  begin perform public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0036000291452'),gen_random_uuid());
+    exception when SQLSTATE '22023' then failed := sqlerrm like 'Barcode not found or ambiguous%'; end;
+  if not failed then raise exception 'Equivalent barcodes resolved ambiguously in the same branch'; end if;
+  reset role;
+  update public.branch_product_assortments set is_active=false where restaurant_id=r and branch_id=branch and product_id=palias;
+  set local role authenticated;
   if (c->>'net_total')::numeric<>11.5 or (c->>'tax_total')::numeric<>1.5 then raise exception 'Inclusive tax calculation failed: %',c; end if;
   select quantity into n from public.retail_inventory_balances where warehouse_id=w and product_id=p;
   if n<>100 then raise exception 'Scanning prematurely deducted physical stock'; end if;
@@ -108,7 +120,7 @@ begin
   select available into n from public.retail_inventory_stock where warehouse_id=w and product_id=p;
   if n<>97 then raise exception 'Refund was not quarantined'; end if;
   v:=public.erp_retail_cashier_command(device,'new_sale','{}',gen_random_uuid()); c:=v->'cart';
-  v:=public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0012345678905'),gen_random_uuid()); c:=v->'cart';
+  v:=public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0036000291452'),gen_random_uuid()); c:=v->'cart';
   perform public.erp_retail_cashier_command(device,'close_shift','{"counted_cash":100,"notes":"Fixture close"}',gen_random_uuid());
   select reserved into n from public.retail_inventory_balances where warehouse_id=w and product_id=p;
   if n<>0 then raise exception 'Closing shift did not release cart'; end if;
@@ -120,7 +132,7 @@ begin
   set local role authenticated;
   v:=public.erp_retail_cashier_receipt(device,txn);
   if v->'lines'->0->>'name'<>'Verification milk' then raise exception 'Receipt history changed after product edit'; end if;
-  v:=public.erp_retail_cashier_command(device2,'scan',jsonb_build_object('cart_id',s->'cart'->'id','revision',s->'cart'->'revision','code','0012345678905'),gen_random_uuid()); c:=v->'cart';
+  v:=public.erp_retail_cashier_command(device2,'scan',jsonb_build_object('cart_id',s->'cart'->'id','revision',s->'cart'->'revision','code','0036000291452'),gen_random_uuid()); c:=v->'cart';
   reset role;
   update retail_checkout_private.carts set expires_at=now()-interval '1 minute' where id=(c->>'id')::uuid;
   perform retail_checkout_private.expire_carts();
@@ -144,7 +156,7 @@ begin
   v:=public.erp_retail_cashier_command(device,'heartbeat','{}',gen_random_uuid());
   if v->'device'->>'status'<>'locked' then raise exception 'Remote lock was not enforced by cashier'; end if;
   failed:=false;
-  begin perform public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0012345678905'),gen_random_uuid()); exception when object_not_in_prerequisite_state then failed:=true; end;
+  begin perform public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0036000291452'),gen_random_uuid()); exception when object_not_in_prerequisite_state then failed:=true; end;
   if not failed then raise exception 'Locked cashier accepted a scan'; end if;
   reset role;
   raise notice 'PASS: cashier stock reservation, oversell, tax, hold/resume, split payment, idempotency, immutable receipts, refund, isolation, public pairing, close and expiry';
