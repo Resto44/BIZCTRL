@@ -92,7 +92,10 @@ function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onA
     if (!code) return;
     const result = resolveSupplierScan(products, code);
     if (result.status !== 'found') {
-      setScanMessage(result.status === 'ambiguous' ? label('Ambiguous code. Select the exact product.','رمز مكرر. اختر المنتج الصحيح.','کد تکراری است؛ محصول را انتخاب کنید.') : label('No matching active product for this supplier. Check Product Master.','لا يوجد منتج مطابق لهذا المورد. تحقق من بطاقة المنتج.','محصول مطابق برای این سپلایر پیدا نشد؛ ماستر محصول را بررسی کنید.'));
+      setScanMessage(result.status === 'ambiguous' ? label('Ambiguous code. Select the exact product.','رمز مكرر. اختر المنتج الصحيح.','کد تکراری است؛ محصول را انتخاب کنید.')
+        : result.status === 'receivingRequired' ? label('This code contains receiving details. Use Inventory Receiving to keep them.','يحتوي الرمز على بيانات استلام. استخدم استلام المخزون لحفظها.','این کد جزئیات دریافت دارد. برای حفظ آن‌ها از بخش دریافت موجودی استفاده کنید.')
+        : result.status === 'invalid' ? label('Invalid or unsupported barcode. Check the label.','الباركود غير صالح أو غير مدعوم. تحقق من الملصق.','بارکد نامعتبر یا پشتیبانی‌نشده است؛ برچسب را بررسی کنید.')
+        : label('No matching active product for this supplier. Check Product Master.','لا يوجد منتج مطابق لهذا المورد. تحقق من بطاقة المنتج.','محصول مطابق برای این سپلایر پیدا نشد؛ ماستر محصول را بررسی کنید.'));
       return;
     }
     onScanProduct(result.product);
