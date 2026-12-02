@@ -1,5 +1,6 @@
 const tag = 'AW-18601213116';
 const signup = tag + '/RwATCJ75r8EdELz536VF';
+const SIGNUP_HANDOFF_MS = 1000;
 export const ADS_CHOICE = 'bizctrl.google-ads-consent.v1';
 export const adsAvailable = import.meta.env.PROD && window.location.hostname === 'mybizctrl.site';
 let active = false;
@@ -67,12 +68,25 @@ export function syncGoogleAds() {
 
 export function trackOwnerSignup(user) {
   try {
-    if (!user?.id || !user.identities?.length || !syncGoogleAds()) return;
+    if (!user?.id || !user.identities?.length ||
+        window.location.pathname !== '/erp-register' || !syncGoogleAds()) return;
     const key = 'bizctrl.ads.owner-signup.' + user.id;
     if (localStorage.getItem(key)) return;
     const transaction = crypto.randomUUID();
-    localStorage.setItem(key, transaction);
-    command('event', 'conversion', { send_to: signup, transaction_id: transaction,
-      page_location: window.location.origin + '/erp-register', page_referrer: '' });
+    return new Promise(resolve => {
+      // Route changes revoke Ads consent outside public marketing pages.
+      // Let gtag process the conversion first, without making Auth depend on it.
+      const finish = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(finish, SIGNUP_HANDOFF_MS);
+      try {
+        localStorage.setItem(key, transaction);
+        command('event', 'conversion', { send_to: signup, transaction_id: transaction,
+          page_location: window.location.origin + '/erp-register', page_referrer: '',
+          event_callback: finish, event_timeout: SIGNUP_HANDOFF_MS });
+      } catch {
+        try { localStorage.removeItem(key); } catch { /* Storage is unavailable. */ }
+        finish();
+      }
+    });
   } catch { /* Optional measurement must never interrupt registration. */ }
 }
