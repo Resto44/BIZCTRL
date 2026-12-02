@@ -96,7 +96,25 @@ begin
   begin perform public.erp_retail_cashier_command(device,'heartbeat','{}',gen_random_uuid()); exception when insufficient_privilege then failed:=true; end;
   if not failed then raise exception 'Cross-branch staff access'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
+  -- Change the weighted-average cost between sale and refund. The return
+  -- must reverse the sale cost, not use the new warehouse average.
+  select l.unit_cost into n
+  from public.retail_pos_transaction_items i
+  join public.retail_inventory_ledger l on l.event_key='pos-item:'||i.id
+  where i.transaction_id=txn and l.kind='pos_sale';
+  if n is distinct from 4 then raise exception 'Original sale cost not recorded: %',n; end if;
+  doc:=public.erp_retail_inventory_command(r,'create',jsonb_build_object('kind','receipt','warehouse_id',w,'lines',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3,'unit_cost',8))),'cashier-receipt-second-'||p);
+  perform public.erp_retail_inventory_command(r,'receive',jsonb_build_object('document_id',doc->>'id'));
+  select average_cost into n from public.retail_inventory_balances where warehouse_id=w and product_id=p;
+  if n is distinct from 4.12 then raise exception 'Receipt did not change weighted cost: %',n; end if;
   v:=public.erp_retail_cashier_command(device,'refund',jsonb_build_object('cart_id',receipt->'cart_id','reason','Fixture returned unopened','payment_confirmed',true),gen_random_uuid()); refund:=v->'receipt';
+  select l.unit_cost into n
+  from public.retail_pos_transaction_items i
+  join public.retail_inventory_ledger l on l.event_key='pos-item:'||i.id
+  where i.transaction_id=(refund->>'id')::uuid and l.kind='pos_refund';
+  if n is distinct from 4 then raise exception 'Refund must reverse original sale cost, found: %',n; end if;
+  select average_cost into n from public.retail_inventory_balances where warehouse_id=w and product_id=p;
+  if n is distinct from round(424::numeric/103,6) then raise exception 'Refund valuation changed weighted cost incorrectly: %',n; end if;
   if refund->>'transaction_type'<>'refund' then raise exception 'Refund missing'; end if;
   v:=public.erp_retail_cashier_receipt(device,(refund->>'id')::uuid);
   if v->>'id'<>refund->>'id' then raise exception 'Refund reprint failed'; end if;
@@ -104,9 +122,9 @@ begin
   begin perform public.erp_retail_cashier_command(device,'refund',jsonb_build_object('cart_id',receipt->'cart_id','reason','duplicate','payment_confirmed',true),gen_random_uuid()); exception when others then failed:=true; end;
   if not failed then raise exception 'Duplicate refund accepted'; end if;
   select on_hand into n from public.retail_inventory_stock where warehouse_id=w and product_id=p;
-  if n<>100 then raise exception 'Refund did not restore physical stock'; end if;
+  if n<>103 then raise exception 'Refund did not restore physical stock'; end if;
   select available into n from public.retail_inventory_stock where warehouse_id=w and product_id=p;
-  if n<>97 then raise exception 'Refund was not quarantined'; end if;
+  if n<>100 then raise exception 'Refund was not quarantined'; end if;
   v:=public.erp_retail_cashier_command(device,'new_sale','{}',gen_random_uuid()); c:=v->'cart';
   v:=public.erp_retail_cashier_command(device,'scan',jsonb_build_object('cart_id',c->'id','revision',c->'revision','code','0012345678905'),gen_random_uuid()); c:=v->'cart';
   perform public.erp_retail_cashier_command(device,'close_shift','{"counted_cash":100,"notes":"Fixture close"}',gen_random_uuid());
