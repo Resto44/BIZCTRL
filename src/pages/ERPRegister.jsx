@@ -67,6 +67,7 @@ export default function ERPRegister() {
   const ownerRegistrationPath = `/erp-register?owner=1${selectedPlanId ? `&plan=${encodeURIComponent(selectedPlanId)}` : ''}&returnTo=${encodeURIComponent(postAuthenticationDestination)}`;
   const signInPath = `/erp-login?returnTo=${encodeURIComponent(postAuthenticationDestination)}`;
   const started = useRef(false);
+  const ownerSubmitting = useRef(false);
   const lastConfirmationResendAt = useRef(0);
   const [session, setSession] = useState(null);
   const [loadingSession, setLoadingSession] = useState(true);
@@ -93,7 +94,7 @@ export default function ERPRegister() {
   }, []);
 
   useEffect(() => {
-    if (isOwnerSetup && !token && session?.user?.id && !loadingSession) {
+    if (isOwnerSetup && !token && session?.user?.id && !loadingSession && !ownerSubmitting.current) {
       navigate(postAuthenticationDestination, { replace: true });
     }
   }, [isOwnerSetup, loadingSession, navigate, postAuthenticationDestination, session?.user?.id, token]);
@@ -220,15 +221,17 @@ export default function ERPRegister() {
     if (!BUSINESS_TEMPLATE_KEYS.includes(clean.portal)) return toast.error('Select the ERP portal for your business.');
     if (!validPassword(owner.password)) return toast.error('Use at least 10 characters with letters and numbers.');
     if (owner.password !== owner.confirm) return toast.error('Passwords do not match.');
+    if (ownerSubmitting.current) return;
+    ownerSubmitting.current = true;
     setSubmitting(true);
     try {
       const { data, error } = await supabase.auth.signUp({ email: clean.email, password: owner.password, options: { emailRedirectTo: `${window.location.origin}${ownerRegistrationPath}`, data: { role: 'owner', full_name: clean.fullName, company_name: clean.organization, branch_name: clean.branch, business_type: clean.portal, business_mode: clean.portal } } });
       if (error) throw error;
-      trackOwnerSignup(data?.user);
       analytics.ownerSignup(data?.user);
+      await trackOwnerSignup(data?.user);
       if (data.session) navigate(postAuthenticationDestination, { replace: true });
       else { toast.success('Verify your email, then sign in as the organization owner.'); navigate(signInPath, { replace: true }); }
-    } catch (error) { toast.error(error.message || 'Unable to create the owner account.'); } finally { setSubmitting(false); }
+    } catch (error) { toast.error(error.message || 'Unable to create the owner account.'); } finally { ownerSubmitting.current = false; setSubmitting(false); }
   };
 
   if (loadingSession) return <Shell><Panel><div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Checking secure access…</div></Panel></Shell>;

@@ -12,7 +12,7 @@ beforeEach(async () => {
   localStorage.clear();
   ads = await import('../src/lib/googleAds');
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); document.getElementById('bizctrl-google-ads')?.remove(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); document.getElementById('bizctrl-google-ads')?.remove(); });
 
 it('requires explicit Google Ads consent and respects withdrawal', () => {
   localStorage.setItem(legacy, 'granted');
@@ -22,7 +22,7 @@ it('requires explicit Google Ads consent and respects withdrawal', () => {
   localStorage.setItem(key, 'denied');
   expect(ads.syncGoogleAds()).toBe(false);
 });
-it('sends a single conversion for a new owner identity and excludes form views and repeat responses', () => {
+it('sends a single conversion for a new owner identity and excludes form views and repeat responses', async () => {
   localStorage.setItem(legacy, 'granted');
   localStorage.setItem(key, 'granted');
   const conversions = () => window.dataLayer.filter(args => args[1] === 'conversion');
@@ -30,10 +30,20 @@ it('sends a single conversion for a new owner identity and excludes form views a
   ads.trackOwnerSignup({ id: 'repeat', identities: [] });
   expect(conversions()).toHaveLength(0);
   const user = { id: 'new-owner', identities: [{}] };
-  ads.trackOwnerSignup(user);
-  ads.trackOwnerSignup(user);
+  const handoff = ads.trackOwnerSignup(user);
+  expect(ads.trackOwnerSignup(user)).toBeUndefined();
   expect(conversions()).toHaveLength(1);
-  expect(conversions()[0][2].send_to).toBe('AW-18601213116/RwATCJ75r8EdELz536VF');
+  const payload = conversions()[0][2];
+  expect(payload.send_to).toBe('AW-18601213116/RwATCJ75r8EdELz536VF');
+  expect(payload.transaction_id).toBeTruthy();
+  expect(payload.page_location).toBe('https://mybizctrl.site/erp-register');
+  let finished = false;
+  handoff.then(() => { finished = true; });
+  await Promise.resolve();
+  expect(finished).toBe(false);
+  payload.event_callback();
+  await handoff;
+  expect(finished).toBe(true);
 });
 it('excludes invitation pages', () => {
   localStorage.setItem(legacy, 'granted');
@@ -53,4 +63,30 @@ it('accepts aggregate identifiers only on consented ad landings and forwards num
   expect(page.searchParams.get('gad_campaignid')).toBe('123');
   expect(page.searchParams.get('gad_source')).toBe('1');
   expect(page.searchParams.get('gclid')).toBe('abc');
+});
+
+
+it('does not delay signup if Ads consent is denied or on non-owner paths', () => {
+  const user = { id: 'synthetic-owner', identities: [{}] };
+  localStorage.setItem(legacy, 'granted');
+  localStorage.setItem(key, 'denied');
+  expect(ads.trackOwnerSignup(user)).toBeUndefined();
+  localStorage.setItem(key, 'granted');
+  window.location = new URL('https://mybizctrl.site/');
+  expect(ads.trackOwnerSignup(user)).toBeUndefined();
+  expect(window.dataLayer.some(args => args[1] === 'conversion')).toBe(false);
+});
+
+it('releases navigation after one second when the Google tag does not respond', async () => {
+  vi.useFakeTimers();
+  localStorage.setItem(legacy, 'granted');
+  localStorage.setItem(key, 'granted');
+  let completed = false;
+  const handoff = ads.trackOwnerSignup({ id: 'synthetic-owner', identities: [{}] });
+  handoff.then(() => { completed = true; });
+  await vi.advanceTimersByTimeAsync(999);
+  expect(completed).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await handoff;
+  expect(completed).toBe(true);
 });
