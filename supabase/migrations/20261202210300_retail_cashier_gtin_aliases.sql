@@ -46,6 +46,13 @@ begin
     or strpos(command_ddl,$guard$if v_count<>1 then raise exception 'Barcode not found or ambiguous in this branch. Search and select the product.' using errcode='22023'; end if;$guard$) = 0 then
     raise exception 'Retail cashier scan predicate does not match the audited definition; stop before publishing';
   end if;
+  if not pg_catalog.has_function_privilege(
+    (select proowner from pg_catalog.pg_proc where oid='retail_checkout_private.command(uuid,text,jsonb,uuid)'::regprocedure),
+    'retail_checkout_private.gtin_barcode_aliases(text)'::regprocedure,
+    'EXECUTE'
+  ) then
+    raise exception 'Retail cashier command owner cannot execute the private GTIN helper; stop before publishing';
+  end if;
   execute replace(command_ddl,old_condition,new_condition);
 end;
 $patch$;
