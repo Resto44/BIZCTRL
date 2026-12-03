@@ -41,7 +41,6 @@ import {
   generateRecommendations,
 } from '@/services/salesAnalyticsEngine';
 import { buildOperationsPdfReport } from '@/lib/operationsPdfReport';
-import { PDF_REPORT_FIELDS } from '@/lib/pdfReportFields';
 import PaymentAnalyticsERP from '@/components/reports/PaymentAnalyticsERP';
 import { SALES_REPORT_PERIODS, salesReportDateRange, buildSalesReportSnapshot, salesReportGrowth } from '@/lib/salesReportPeriod';
 import { formatPct } from '@/lib/helpers';
@@ -375,21 +374,12 @@ export default function Reports() {
   // ── PDF Generation ─────────────────────────────────────────────────────────
   const [pdfStatus, setPdfStatus] = useState('idle');
   const [pdfError, setPdfError] = useState(null);
-  // This is a presentation preference for an authorized export, not a role permission.
-  const [customPdf, setCustomPdf] = useState({ scope:null, enabled:false, fields:PDF_REPORT_FIELDS.map(f=>f.id), hideUnavailable:false });
-  const pdfTenant = activeRestaurant?.id || null;
-  const pdfConfig = customPdf.scope===pdfTenant ? customPdf : {scope:pdfTenant,enabled:false,fields:PDF_REPORT_FIELDS.map(f=>f.id),hideUnavailable:false};
-  const changePdf = patch => setCustomPdf({...pdfConfig,...patch});
-  const pdfTr = (en,fa,ar) => lang==='fa'?fa:lang==='ar'?ar:en;
-  const emptyPdf = pdfConfig.enabled && !pdfConfig.fields.length;
-
   const reportScope = JSON.stringify([activeRestaurant?.id,selectedBranchId,reportRange.from,reportRange.to]);
   const reportScopeRef = useRef(reportScope);
   reportScopeRef.current = reportScope;
 
   const handleGeneratePDF = async () => {
     if (hasReportError || isLoading) return;
-    if (emptyPdf) return;
     if (pdfInFlight.current) return;
     pdfInFlight.current = true;
     setPdfStatus('generating');setPdfError(null);
@@ -421,7 +411,6 @@ export default function Reports() {
         range:reportRange, branchLabel:isAllBranches?copy.all:selectedBranchLabel,
         businessName:activeRestaurant?.name || 'BizCTRL', currency, lang, dir,
         operationsReport,fullAnalytics,
-        customFields:pdfConfig.enabled?pdfConfig.fields:null,hideUnavailable:pdfConfig.hideUnavailable,
       });
       setPdfStatus('done');
     } catch (e) {
@@ -438,7 +427,7 @@ export default function Reports() {
     <Button
       size="sm"
       onClick={handleGeneratePDF}
-      disabled={pdfStatus === 'generating' || hasReportError || isLoading || emptyPdf}
+      disabled={pdfStatus === 'generating' || hasReportError || isLoading}
       variant={pdfStatus === 'done' ? 'outline' : 'default'}
       className={`gap-1.5 ${pdfStatus === 'done' ? 'text-emerald-600 border-emerald-300' : ''}`}
     >
@@ -455,32 +444,6 @@ export default function Reports() {
   return (
     <div className="max-w-full overflow-x-hidden px-3 pb-8">
       <PageHeader title={t('erp_analytics')} action={PDFButton} />
-      <details className="mb-4 rounded-xl border bg-card p-3" data-testid="custom-pdf-settings">
-        <summary className="cursor-pointer font-semibold text-sm">{pdfTr('Customize PDF','تنظیمات PDF','تخصيص PDF')}</summary>
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={pdfConfig.enabled} onChange={e=>changePdf({enabled:e.target.checked})} />
-          {pdfTr('Use custom financial summary instead of full analytics','گزارش مالی سفارشی به جای تحلیل جامع','استخدام الملخص المالي المخصص بدلاً من التحليلات الكاملة')}
-        </label>
-        {pdfConfig.enabled && <div className="mt-3 space-y-3">
-          <p className="text-xs text-muted-foreground">{pdfTr('Only selected metrics will be included. Charts and detailed tables are not part of this custom summary. Settings apply to this session.','فقط شاخص‌های انتخابی درج می‌شوند. نمودار و جدول تفصیلی در این خلاصه نیست. تنظیمات برای همین جلسه است.','تُدرج المؤشرات المحددة فقط. لا يتضمن هذا الملخص الرسوم والجداول التفصيلية. الإعدادات لهذه الجلسة.')}</p>
-          <div className="flex flex-wrap gap-2 items-center">
-            <Button type="button" size="sm" variant="outline" onClick={()=>changePdf({fields:PDF_REPORT_FIELDS.map(f=>f.id)})}>{pdfTr('Select all','انتخاب همه','تحديد الكل')}</Button>
-            <Button type="button" size="sm" variant="outline" onClick={()=>changePdf({fields:[]})}>{pdfTr('Clear all','حذف همه انتخاب‌ها','إلغاء تحديد الكل')}</Button>
-            <span className="text-xs text-muted-foreground">{pdfConfig.fields.length} / {PDF_REPORT_FIELDS.length}</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {PDF_REPORT_FIELDS.map(f=><label key={f.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm">
-              <span>{f.labels[lang]||f.labels.en}</span>
-              <input type="checkbox" role="switch" checked={pdfConfig.fields.includes(f.id)} onChange={e=>changePdf({fields:e.target.checked?[...pdfConfig.fields,f.id]:pdfConfig.fields.filter(id=>id!==f.id)})} />
-            </label>)}
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={pdfConfig.hideUnavailable} onChange={e=>changePdf({hideUnavailable:e.target.checked})}/>
-            {pdfTr('Hide unavailable values (keep recorded zero)','پنهان کردن مقادیر ناموجود (صفر ثبت‌شده باقی بماند)','إخفاء القيم غير المتاحة (مع إبقاء الصفر المسجل)')}
-          </label>
-          {emptyPdf&&<p role="alert" className="text-sm text-red-600">{pdfTr('Select at least one field.','حداقل یک فیلد انتخاب کنید.','حدد حقلاً واحداً على الأقل.')}</p>}
-        </div>}
-      </details>
       <div data-testid="sales-report-controls" className="mb-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/40 p-3 shadow-sm dark:border-blue-900/60 dark:from-slate-950 dark:to-blue-950/30 sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
           <div className="min-w-0">
