@@ -15,6 +15,7 @@ DECLARE
   ln jsonb; ref text; k int:=0; n int; nstock int; debt_id uuid;
   qty numeric; cost numeric; allocated numeric:=0; extra numeric; share numeric;
   oldqty numeric; avgcost numeric; prev numeric; remaining numeric;
+  net_line numeric; net_subtotal numeric; net_allocated numeric:=0; org_currency text;
   actor text:=coalesce(auth.jwt()->>'email',auth.uid()::text);
 BEGIN
   IF auth.uid() IS NULL OR p_mode IS NULL OR p_mode NOT IN ('draft','post','approve') THEN RAISE EXCEPTION 'PURCHASE_PERMISSION_OR_MODE'; END IF;
@@ -47,6 +48,14 @@ BEGIN
   IF v.retail_stock_mode='direct' AND (NOT public.erp_retail_pos_portal_allowed(v.restaurant_id) OR v.supplier_id IS NULL) THEN
     RAISE EXCEPTION 'PURCHASE_DIRECT_REQUIRES_RETAIL_AND_REGISTERED_SUPPLIER';
   END IF;
+  IF v.retail_stock_mode='direct' THEN
+    SELECT CASE WHEN btrim(currency) IN ('ر.س','ر.س.','﷼','SR','S.R') THEN 'SAR'
+      WHEN upper(btrim(currency)) ~ '^[A-Z]{3}$' THEN upper(btrim(currency)) ELSE NULL END
+      INTO org_currency FROM public.restaurants WHERE id=v.restaurant_id;
+    IF org_currency IS NULL OR upper(btrim(v.currency)) IS DISTINCT FROM org_currency THEN
+      RAISE EXCEPTION 'PURCHASE_DIRECT_CURRENCY_MUST_MATCH_EXPLICIT_BUSINESS_CURRENCY';
+    END IF;
+  END IF;
   IF p_mode<>'approve' THEN
     IF p_invoice_id IS NULL THEN
       IF nullif(btrim(v.invoice_number),'') IS NULL THEN RAISE EXCEPTION 'PURCHASE_NUMBER_REQUIRED'; END IF;
@@ -70,9 +79,25 @@ BEGIN
   -- Serialize simultaneous purchases of the same product; deterministic order prevents deadlocks between invoices.
   PERFORM p.id FROM public.products p WHERE p.restaurant_id=i.restaurant_id AND p.id::text IN (SELECT x->>'product_id' FROM jsonb_array_elements(i.items) x) ORDER BY p.id FOR UPDATE;
   n:=jsonb_array_length(i.items); extra:=round(i.total_amount-i.subtotal,2);
+  IF i.retail_stock_mode='direct' THEN
+    -- Cost excludes separately recorded recoverable input VAT.
+    SELECT coalesce(sum(round(round((x->>'quantity')::numeric*(x->>'unit_cost')::numeric,2)-coalesce((x->>'discount')::numeric,0),2)),0)
+      INTO net_subtotal FROM jsonb_array_elements(i.items) x;
+    IF extra<>0 AND net_subtotal<=0 THEN RAISE EXCEPTION 'PURCHASE_DIRECT_LANDED_COST_ALLOCATION_INVALID'; END IF;
+  END IF;
   FOR ln IN SELECT value FROM jsonb_array_elements(i.items) LOOP
     k:=k+1; qty:=(ln->>'quantity')::numeric; cost:=(ln->>'unit_cost')::numeric;
-    IF extra<>0 AND i.subtotal<>0 THEN
+    IF i.retail_stock_mode='direct' THEN
+      IF qty IS NULL OR qty<=0 OR qty::text IN ('NaN','Infinity','-Infinity') OR cost IS NULL OR cost<0 OR cost::text IN ('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'PURCHASE_DIRECT_INVALID_LINE'; END IF;
+      net_line:=round(round(qty*cost,2)-coalesce((ln->>'discount')::numeric,0),2);
+      share:=0;
+      IF extra<>0 THEN
+        net_allocated:=net_allocated+net_line;
+        share:=CASE WHEN k=n THEN round(extra-allocated,2) ELSE round(extra*net_allocated/net_subtotal,2)-allocated END;
+        allocated:=round(allocated+share,2);
+      END IF;
+      cost:=round((net_line+share)/qty,6);
+    ELSIF extra<>0 AND i.subtotal<>0 THEN
       share:=CASE WHEN k=n THEN round(extra-allocated,2) ELSE round(extra*(ln->>'line_total')::numeric/i.subtotal,2) END;
       allocated:=round(allocated+share,2); cost:=round(((ln->>'line_total')::numeric+share)/qty,2);
     END IF;
@@ -106,7 +131,7 @@ BEGIN
       INSERT INTO public.inventory(restaurant_id,branch_id,branch,product_id,product_name,quantity,opening_stock,average_cost,last_purchase_price,total_value,unit,date,created_by)
       VALUES(i.restaurant_id,i.branch_id,i.branch,ref,prod.name,qty,0,cost,cost,round(qty*cost,2),coalesce(ln->>'unit',''),i.date,actor);
     END IF;
-    IF cost>0 THEN
+    IF cost>0 OR i.retail_stock_mode='direct' THEN
       prev:=coalesce(prod.purchase_cost,prod.default_cost,0);
       UPDATE public.products SET default_cost=cost,purchase_cost=cost,updated_date=now() WHERE id=prod.id AND restaurant_id=i.restaurant_id RETURNING * INTO STRICT prod;
       IF prev<>cost THEN
@@ -126,5 +151,100 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.erp_save_purchase_invoice_atomic(jsonb,uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.erp_save_purchase_invoice_atomic(jsonb,uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION retail_inventory_private.legacy_stock()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare j jsonb; oldj jsonb; v_restaurant uuid; v_branch uuid; v_product uuid; v_warehouse uuid; v_delta numeric; v_cost numeric;
+  v_event text; v_doc uuid; v_batch text:=''; v_expiry date; v_line public.retail_inventory_lines; v_id uuid; v_step text;
+begin
+  j:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  v_restaurant:=(j->>'restaurant_id')::uuid;
+  if not public.erp_retail_pos_portal_allowed(v_restaurant) then return coalesce(new,old); end if;
+  -- Updating a legacy reporting projection must not reverse/repost unchanged opening stock.
+  if tg_table_name='inventory' and tg_op='UPDATE'
+    and (to_jsonb(old)->>'restaurant_id') is not distinct from j->>'restaurant_id'
+    and (to_jsonb(old)->>'branch_id') is not distinct from j->>'branch_id'
+    and (to_jsonb(old)->>'branch') is not distinct from j->>'branch'
+    and (to_jsonb(old)->>'product_id') is not distinct from j->>'product_id'
+    and coalesce((to_jsonb(old)->>'opening_stock')::numeric,0)=coalesce((j->>'opening_stock')::numeric,0)
+    and coalesce(to_jsonb(old)->>'batch_number','')=coalesce(j->>'batch_number','')
+    and (to_jsonb(old)->>'expiry_date') is not distinct from j->>'expiry_date'
+  then return new; end if;
+
+  if tg_table_name='purchases' and tg_op<>'INSERT' and nullif(to_jsonb(old)->>'inventory_receipt_line_id','') is not null then
+    raise exception 'Posted receipts are locked; create a return or reviewed adjustment' using errcode='55000';
+  end if;
+  if tg_op='UPDATE' and (to_jsonb(old)->>'restaurant_id') is distinct from j->>'restaurant_id' then raise exception 'Cannot move stock history to another business'; end if;
+  v_id:=(j->>'id')::uuid;
+  v_event:=tg_table_name||':'||v_id||':'||case when tg_op='INSERT' then 'insert' else gen_random_uuid()::text end;
+  for v_step in select unnest(case when tg_op='UPDATE' then array['reverse','apply'] when tg_op='DELETE' then array['reverse'] else array['apply'] end) loop
+    oldj:=case when v_step='reverse' then to_jsonb(old) else j end;
+    v_branch:=nullif(oldj->>'branch_id','')::uuid;
+    if v_branch is null then select id into v_branch from public.branches where restaurant_id=v_restaurant and branch_key=oldj->>'branch'; end if;
+    v_product:=retail_inventory_private.resolve_product(v_restaurant,oldj->>'product_id');
+    if v_branch is null or v_product is null then raise exception 'Select a valid branch and master product for inventory' using errcode='22023'; end if;
+    v_warehouse:=retail_inventory_private.default_warehouse(v_restaurant,v_branch);
+    v_doc:=null; v_batch:=''; v_expiry:=null;
+    select coalesce(purchase_cost,default_cost,0) into v_cost from public.products where id=v_product;
+    if tg_table_name='purchases' then
+      v_delta:=coalesce((oldj->>'qty')::numeric,0); v_cost:=coalesce((oldj->>'used_price')::numeric,(oldj->>'current_price')::numeric,0);
+      if nullif(oldj->>'inventory_receipt_line_id','') is not null then
+        select * into v_line from public.retail_inventory_lines where id=(oldj->>'inventory_receipt_line_id')::uuid and restaurant_id=v_restaurant and branch_id=v_branch and product_id=v_product;
+        if v_line.id is null or v_line.quantity<>v_delta then raise exception 'Invalid receipt line' using errcode='42501'; end if;
+        select warehouse_id into v_warehouse from public.retail_inventory_documents where id=v_line.document_id and kind='receipt';
+        v_doc:=v_line.document_id; v_batch:=v_line.batch_number; v_expiry:=v_line.expiry_date;
+      end if;
+    elsif tg_table_name='inventory' then
+      v_delta:=coalesce((oldj->>'opening_stock')::numeric,0); v_batch:=coalesce(oldj->>'batch_number',''); v_expiry:=nullif(oldj->>'expiry_date','')::date;
+    elsif tg_table_name='inventory_waste' then v_delta:=-abs(coalesce((oldj->>'quantity')::numeric,0));
+    else v_delta:=retail_inventory_private.source_delta(oldj->>'transaction_type',coalesce((oldj->>'quantity')::numeric,0)); v_cost:=coalesce((oldj->>'unit_cost')::numeric,v_cost); end if;
+    if v_step='reverse' then v_delta:=-v_delta; end if;
+    if v_delta<>0 then perform retail_inventory_private.post(v_restaurant,v_warehouse,v_product,v_delta,v_cost,
+      case when v_step='reverse' then 'reversal' else tg_table_name end,v_id,coalesce(oldj->>'product_name',tg_table_name),v_event||':'||v_step,v_doc,v_batch,v_expiry,true); end if;
+  end loop;
+  return coalesce(new,old);
+end $function$;
+-- A posted direct purchase is an inventory source, not an editable standalone line.
+CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_purchase()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $guard$
+BEGIN
+  IF OLD.supplier_invoice_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.supplier_invoices i WHERE i.id=OLD.supplier_invoice_id
+      AND i.restaurant_id=OLD.restaurant_id AND i.retail_stock_mode='direct'
+  ) THEN RAISE EXCEPTION 'PURCHASE_DIRECT_LINKED_STOCK_IMMUTABLE' USING ERRCODE='55000'; END IF;
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END $guard$;
+REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_purchase() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS retail_direct_purchase_immutable ON public.purchases;
+CREATE TRIGGER retail_direct_purchase_immutable BEFORE UPDATE OR DELETE ON public.purchases
+FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_purchase();
+
+CREATE OR REPLACE FUNCTION retail_inventory_private.protect_direct_invoice()
+RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $guard$
+BEGIN
+  IF OLD.retail_stock_mode='direct' AND coalesce(OLD.approval_status,'') IN ('approved','auto_approved') THEN
+    IF TG_OP='DELETE' THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
+    IF NEW.retail_stock_mode IS DISTINCT FROM OLD.retail_stock_mode
+      OR NEW.restaurant_id IS DISTINCT FROM OLD.restaurant_id OR NEW.branch_id IS DISTINCT FROM OLD.branch_id
+      OR NEW.branch IS DISTINCT FROM OLD.branch OR NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+      OR NEW.invoice_number IS DISTINCT FROM OLD.invoice_number OR NEW.currency IS DISTINCT FROM OLD.currency
+      OR NEW.date IS DISTINCT FROM OLD.date OR NEW.items IS DISTINCT FROM OLD.items
+      OR NEW.additional_costs IS DISTINCT FROM OLD.additional_costs
+      OR NEW.debt_record_id IS DISTINCT FROM OLD.debt_record_id
+      OR NEW.approval_status IS DISTINCT FROM OLD.approval_status
+      OR NEW.total_amount IS DISTINCT FROM OLD.total_amount
+      OR NEW.status NOT IN ('approved','partial','paid','unpaid')
+    THEN RAISE EXCEPTION 'PURCHASE_DIRECT_FINALIZED_INVOICE_IMMUTABLE' USING ERRCODE='55000'; END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END $guard$;
+REVOKE ALL ON FUNCTION retail_inventory_private.protect_direct_invoice() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS retail_direct_invoice_immutable ON public.supplier_invoices;
+CREATE TRIGGER retail_direct_invoice_immutable BEFORE UPDATE OR DELETE ON public.supplier_invoices
+FOR EACH ROW EXECUTE FUNCTION retail_inventory_private.protect_direct_invoice();
 
 COMMIT;
