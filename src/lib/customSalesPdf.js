@@ -33,6 +33,9 @@ export function drawCustomSalesPdf(doc,{snapshot,previousSnapshot,growth,operati
   if(pageRows.some(r=>r.id==='receiptsDifference')){
    T(tr('Network flow difference is not a verified bank balance.','اختلاف جریان شبکه مانده تأییدشده بانک نیست.','فرق تدفق الشبكة ليس رصيد بنك مؤكداً.'),9,y,192,8,false,[92,110,136]);y+=6;
   }
+  if(pageRows.some(r=>['cash','network','credit','other'].includes(r.id))){
+   T(tr('Payment channels are included in total sales, not additional revenue.','روش‌های پرداخت شامل مجموع فروش است، نه درآمد اضافه.','قنوات الدفع ضمن إجمالي المبيعات وليست إيراداً إضافياً.'),9,y,192,8,false,[92,110,136]);y+=6;
+  }
   T(tr('Selected fields only; missing values: —','فقط فیلدهای انتخابی؛ اطلاعات ناموجود: —','الحقول المختارة فقط؛ القيم غير المتاحة: —'),9,y,192,8,false,[92,110,136]);
  }
 }
