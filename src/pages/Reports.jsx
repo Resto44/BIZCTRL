@@ -388,7 +388,8 @@ export default function Reports() {
   reportScopeRef.current = reportScope;
 
   const handleGeneratePDF = async () => {
-    if (hasReportError || isLoading || emptyPdf) return;
+    if (hasReportError || isLoading) return;
+    if (emptyPdf) return;
     if (pdfInFlight.current) return;
     pdfInFlight.current = true;
     setPdfStatus('generating');setPdfError(null);
