@@ -3,6 +3,7 @@ import {prepareLocalizedPdf,safePdfFilename} from './pdfLocalization';
 import {loadERPReportIcon} from './erpPdfBrand';
 import {drawTwoPageERPReport} from './twoPageERPReport';
 import {drawPdfNetworkManagement} from './drawPdfNetworkManagement';
+import {drawCustomSalesPdf} from './customSalesPdf';
 
 
 /**
@@ -11,7 +12,7 @@ import {drawPdfNetworkManagement} from './drawPdfNetworkManagement';
  */
 export async function generateSalesAnalyticsPDF({
  snapshot = undefined,previousSnapshot=null,growth=null,range = undefined,branchLabel = undefined,businessName='BizCTRL',
- currency='SAR',lang='en',dir = undefined,operationsReport=null,fullAnalytics=null,download=true,
+ currency='SAR',lang='en',dir = undefined,operationsReport=null,fullAnalytics=null,download=true,customFields=null,hideUnavailable=false,
 }={}){
  if(!snapshot || !range?.from || !range?.to || !branchLabel)
    throw new Error('A verified report, period and selected branch are required');
@@ -27,6 +28,12 @@ export async function generateSalesAnalyticsPDF({
   creator: 'BizCTRL ERP',
  });
  const iconData=await loadERPReportIcon();
+ if(Array.isArray(customFields)){
+  doc.setProperties({title:'BizCTRL ERP | Custom financial report',subject:'Selected fields only',creator:'BizCTRL ERP'});
+  drawCustomSalesPdf(doc,{snapshot,previousSnapshot,growth,range,businessName,branchLabel,currency,lang:language,operationsReport,fullAnalytics,iconData,selection:customFields,hideUnavailable});
+  if(download)doc.save(safePdfFilename('BizCTRL-Custom-Report-'+range.from+'-'+range.to,language));
+  return doc;
+ }
  drawTwoPageERPReport(doc,{
   snapshot,previousSnapshot,growth,range,report:operationsReport,branchLabel,
   businessName,currency,lang:language,iconData,fullAnalytics,
