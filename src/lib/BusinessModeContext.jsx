@@ -122,7 +122,7 @@ const BusinessModeContext = createContext({
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 export function BusinessModeProvider({ children }) {
-  const { activeRestaurant, updateRestaurant } = useTenant();
+  const { activeRestaurant } = useTenant();
   const { configuration } = useWorkspaceCustomization();
 
   const activeMode = useMemo(() => {
@@ -130,8 +130,8 @@ export function BusinessModeProvider({ children }) {
   }, [activeRestaurant?.business_mode]);
 
   const setMode = async (mode) => {
-    if (!activeRestaurant?.id) return;
-    await updateRestaurant(activeRestaurant.id, { business_mode: mode });
+    if (!activeRestaurant?.id || mode === activeMode) return;
+    throw new Error('Business type changes require the authorized workspace customization flow.');
   };
 
   const isRestaurant     = activeMode === BUSINESS_MODES.RESTAURANT;
