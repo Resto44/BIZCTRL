@@ -19,8 +19,8 @@ describe('Owner dashboard business-first priority (mobile and desktop)',()=>{
 
   it('puts sales, purchases, net operating estimate and expenses in the first four KPI cards',async()=>{
     const source=await read('../src/components/dashboard/ExecutiveSnapshotV2.jsx');
-    const firstRow=source.slice(source.indexOf('data-testid="snapshot-sales"'),source.indexOf('data-testid="executive-expense-breakdown"'));
-    const keys=['data-testid="snapshot-sales"','testId="snapshot-purchases-primary"','testId="snapshot-profit"','testId="snapshot-expenses"'];
+    const firstRow=source.slice(source.indexOf('testId="snapshot-sales"'),source.indexOf('data-testid="executive-expense-breakdown"'));
+    const keys=['testId="snapshot-sales"','testId="snapshot-purchases-primary"','testId="snapshot-profit"','testId="snapshot-expenses"'];
     const indexes=keys.map(key=>firstRow.indexOf(key));
     expect(indexes.every(index=>index>=0)).toBe(true);
     expect(indexes).toEqual([...indexes].sort((a,b)=>a-b));
@@ -34,11 +34,16 @@ describe('Owner dashboard business-first priority (mobile and desktop)',()=>{
   });
 
   it('keeps financial tiles responsive and leaves actual accounting calculations unchanged',async()=>{
-    const [snapshot, owner]=await Promise.all([
+    const [snapshot, owner, css]=await Promise.all([
       read('../src/components/dashboard/ExecutiveSnapshotV2.jsx'),
-      read('../src/pages/OwnerDashboard.jsx')
+      read('../src/pages/OwnerDashboard.jsx'),
+      read('../src/components/dashboard/ExecutiveSnapshotKpi.css')
     ]);
-    expect(snapshot).toContain('grid grid-cols-2 gap-2.5 lg:grid-cols-4');
+    expect(snapshot).toContain('data-testid="executive-kpi-grid"');
+    expect(css).toContain('repeat(2, minmax(0, 1fr))');
+    expect(css).toContain('repeat(4, minmax(0, 1fr))');
+    expect(css).toContain('@container executive-kpis (min-width: 640px)');
+    expect(css).toContain('grid-template-rows: subgrid');
     expect(snapshot).toContain('buildExecutiveSnapshotPresentation');
     expect(owner).toContain('calculateERPAccounting');
     expect(owner).toContain("filters: { closing_state: 'finalized' }");
