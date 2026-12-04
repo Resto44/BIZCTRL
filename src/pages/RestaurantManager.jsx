@@ -29,7 +29,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from 'sonner';
 import BusinessTypeSelector from '@/components/shared/BusinessTypeSelector';
-import { supabase } from '@/api/supabaseClient';
 import { cn } from '@/lib/utils';
 
 export const businessRenameCopy = lang => ({
@@ -110,22 +109,7 @@ export default function RestaurantManager() {
     if (!restForm.business_mode) { toast.error('Please select a Business Type'); return; }
     setSaving(true);
     try {
-      await createRestaurant(restForm);
-      // Also update the business_mode in Supabase restaurants table
-      const { data: created } = await supabase
-        .from('restaurants')
-        .select('id')
-        .eq('created_by', user?.email)
-        .order('created_date', { ascending: false })
-        .limit(1)
-        .single();
-
-      if (created?.id) {
-        await supabase
-          .from('restaurants')
-          .update({ business_mode: restForm.business_mode })
-          .eq('id', created.id);
-      }
+      await createRestaurant({ ...restForm, business_type: restForm.business_mode });
 
       setRestForm({ name: '', address: '', currency: '$', business_mode: '' });
       setShowNewRestaurant(false);
