@@ -5,6 +5,12 @@ import { readFile } from 'node:fs/promises';
 
 const mode = vi.hoisted(() => ({ isRetail: false, modeLabel: 'Restaurant' }));
 vi.mock('@/lib/BusinessModeContext', () => ({ useBusinessMode: () => mode }));
+// This SSR check renders the badge without loading the browser-only iframe utility.
+vi.mock('@/lib/utils', async () => {
+  const { clsx } = await import('clsx');
+  const { twMerge } = await import('tailwind-merge');
+  return { cn: (...inputs) => twMerge(clsx(inputs)) };
+});
 const { default: ModeBadge } = await import('../src/components/shared/ModeBadge.jsx');
 
 describe('portal mode consistency', () => {
