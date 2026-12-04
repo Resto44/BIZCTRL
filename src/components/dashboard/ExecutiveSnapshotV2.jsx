@@ -8,6 +8,7 @@ import {
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { buildExecutiveSnapshotPresentation, buildExecutiveComparisonTrend, moneyChange } from '@/lib/executiveSnapshotPresentation';
 import OwnerOrderSourcesAnalytics from './OwnerOrderSourcesAnalytics';
+import './ExecutiveSnapshotKpi.css';
 const ExecutiveAnalyticsDrilldown = React.lazy(() => import('./ExecutiveAnalyticsDrilldown'));
 import { buildOwnerOrderSourceAnalytics } from '@/lib/ownerOrderSourceAnalytics';
 
@@ -35,7 +36,7 @@ function ComparisonMeter({ current, previous, color }) {
     <span className={`w-2.5 rounded-t ${color}`} style={{height:`${Math.max(2,100*a/max)}%`}}/>
   </div>;
 }
-function StatCard({ title, value, icon: Icon, tone, hint, change, previous, current, testId, lowerIsBetter = false, comparisonLabel }) {
+function StatCard({ title, value, icon: Icon, tone, hint, change, previous, current, testId, lowerIsBetter = false, comparisonLabel, primary = false }) {
   const tones = {
     blue:'border-blue-200/70 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/40 text-blue-700',
     green:'border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-900 dark:from-emerald-950/45 dark:to-slate-950 text-emerald-700',
@@ -43,6 +44,17 @@ function StatCard({ title, value, icon: Icon, tone, hint, change, previous, curr
     rose:'border-rose-200/70 bg-gradient-to-br from-rose-50 to-white dark:border-rose-900 dark:from-rose-950/40 dark:to-slate-950 text-rose-700',
     amber:'border-amber-200/70 bg-gradient-to-br from-amber-50 to-white dark:border-amber-900 dark:from-amber-950/40 dark:to-slate-950 text-amber-700',
   };
+  if (primary) return <div data-testid={testId} className={`executive-kpi-card min-w-0 rounded-2xl border shadow-sm ${tones[tone]||tones.green}`}>
+    <div data-kpi-slot="title" className="flex min-w-0 items-start gap-1.5 text-xs font-black leading-4">
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true"/><span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+    </div>
+    <p data-kpi-slot="amount" className="executive-kpi-amount font-black leading-tight tracking-tight tabular-nums text-slate-950 dark:text-white" dir="ltr" title={String(value)}>{value}</p>
+    <div data-kpi-slot="comparison" className="flex min-w-0 flex-wrap items-start gap-1">
+      <Change percent={change} lowerIsBetter={lowerIsBetter}/>
+      {comparisonLabel && <p className="w-full text-[10px] leading-4 text-muted-foreground">{comparisonLabel}</p>}
+    </div>
+    <div data-kpi-slot="description" className="min-w-0 text-[10px] leading-4 text-muted-foreground">{hint}</div>
+  </div>;
   return <div data-testid={testId} className={`min-w-0 rounded-2xl border p-3.5 shadow-sm ${tones[tone]||tones.green}`}>
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-black sm:text-xs"><Icon className="h-4 w-4 shrink-0"/><span className="break-words">{title}</span></span>
@@ -118,19 +130,17 @@ export default function ExecutiveSnapshotV2({model,copy}) {
           {(hasQueryError||accountingProvisional)&&<span role="status" className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-800">{hasQueryError?t(copy,'syncRequired','Sync required'):t(copy,'accountingProvisionalLabel','Management estimate · pending expenses')}</span>}
         </div>
       </SectionHeader>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div data-testid="snapshot-sales" className="min-w-0 rounded-2xl border border-blue-200/70 bg-blue-50/60 p-3.5 dark:border-blue-900 dark:bg-blue-950/40">
-          <span className="flex items-center gap-1.5 text-xs font-black text-blue-700 dark:text-blue-300"><BarChart3 className="h-4 w-4"/>{t(copy,'sales','Sales')}</span>
-          <p className="my-2 break-words text-[clamp(1.05rem,3.5vw,1.65rem)] font-black tracking-tight tabular-nums" dir="ltr">{money(presentation.sales)}</p>
-          {!hasQueryError&&<Change percent={presentation.salesChange}/>}
-          <p className="mt-1 text-[10px] text-muted-foreground">{compareLabel}</p>
+      <div className="executive-kpi-container">
+        <div data-testid="executive-kpi-grid" className="executive-kpi-grid">
+          <StatCard primary testId="snapshot-sales" title={t(copy,'sales','Sales')} value={money(presentation.sales)} icon={BarChart3} tone="blue"
+            change={hasQueryError?null:presentation.salesChange} comparisonLabel={compareLabel}/>
+          <StatCard primary testId="snapshot-purchases-primary" title={t(copy,'purchases','Purchases')} value={money(periodMetrics.totalPurchaseCost)} icon={ShoppingBasket} tone="amber"
+            hint={lang==='fa'?'فاکتورهای خرید تأییدشده':lang==='ar'?'فواتير الشراء المعتمدة':'Approved purchase invoices'} />
+          <StatCard primary testId="snapshot-profit" title={t(copy,'netProfit','Operating estimate')} value={money(periodMetrics.netProfit)} icon={TrendingUp} tone={periodMetrics.netProfit<0?'rose':'violet'}
+            change={hasQueryError?null:presentation.profitChange} comparisonLabel={compareLabel}/>
+          <StatCard primary testId="snapshot-expenses" title={t(copy,'operatingExpense','Recorded expenses')} value={money(periodMetrics.totalExpenses)} icon={ReceiptText} tone="rose" lowerIsBetter
+            change={hasQueryError?null:moneyChange(periodMetrics.totalExpenses,prev.totalExpenses)} hint={lang==='fa'?'مصارف متغیر + سهم ثابت':lang==='ar'?'المصروفات المتغيرة + حصة الثابتة':'Variable + allocated fixed costs'} comparisonLabel={compareLabel}/>
         </div>
-        <StatCard testId="snapshot-purchases-primary" title={t(copy,'purchases','Purchases')} value={money(periodMetrics.totalPurchaseCost)} icon={ShoppingBasket} tone="amber"
-          hint={lang==='fa'?'فاکتورهای خرید تأییدشده':lang==='ar'?'فواتير الشراء المعتمدة':'Approved purchase invoices'} />
-        <StatCard testId="snapshot-profit" title={t(copy,'netProfit','Operating estimate')} value={money(periodMetrics.netProfit)} icon={TrendingUp} tone={periodMetrics.netProfit<0?'rose':'violet'}
-          change={hasQueryError?null:presentation.profitChange} comparisonLabel={compareLabel}/>
-        <StatCard testId="snapshot-expenses" title={t(copy,'operatingExpense','Recorded expenses')} value={money(periodMetrics.totalExpenses)} icon={ReceiptText} tone="rose" lowerIsBetter
-          change={hasQueryError?null:moneyChange(periodMetrics.totalExpenses,prev.totalExpenses)} hint={lang==='fa'?'مصارف متغیر + سهم ثابت':lang==='ar'?'المصروفات المتغيرة + حصة الثابتة':'Variable + allocated fixed costs'} comparisonLabel={compareLabel}/>
       </div>
       <dl data-testid="executive-expense-breakdown" className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-slate-50/50 p-3 dark:bg-slate-900/40">
         {[[lang==='fa'?'سهم مصارف ثابت':lang==='ar'?'نصيب المصروفات الثابتة':'Allocated fixed costs',periodMetrics.fixedDeduction],
