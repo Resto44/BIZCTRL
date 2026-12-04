@@ -45,6 +45,13 @@ describe('Unified Sales Closing workflow contract', () => {
     expect(workspace).toContain('data-testid="closing-review-finalize"');
     expect(workspace).toContain('data-testid="closing-finalize-review"');
     expect(workspace).toContain('data-testid="closing-confirm-finalize"');
+    expect(workspace).toContain('data-testid="closing-review-finalize-quick"');
+    expect(workspace.match(/onClick=\{openFinalizeReview\}/g)).toHaveLength(2);
+    expect(workspace).toContain('ref={formRef} onSubmit={handleSubmit} noValidate');
+    expect(workspace).toContain('if (!explicitDraft && !confirmed)');
+    expect(workspace).toContain('if (confirmed && (closingStep !== 2 || !allValid || !cashContextReady || ledgerOverdrawn))');
+    expect(workspace).toContain('id="closing-runtime-error"');
+    expect(workspace).toContain('data-testid="closing-runtime-error-reference"');
     expect(workspace).toContain("ref={formRef} onSubmit={handleSubmit}");
     expect(workspace).toContain('formRef.current?.requestSubmit()');
     expect(workspace).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn}');
