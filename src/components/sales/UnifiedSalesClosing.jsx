@@ -1570,6 +1570,19 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+  // Both review actions share the same explicit confirmation and ERP guards.
+  const openFinalizeReview = () => {
+    if (isSubmitting || submissionInFlight.current) return;
+    if (!allValid || cashLedgerLoading || cashLedgerUnavailable || !cashContextReady || ledgerOverdrawn || purchasesLoading) {
+      setShowBlockers(true);
+      if (cashLedgerLoading || purchasesLoading) {
+        toast.error(lang === 'fa' ? 'اطلاعات ERP هنوز در حال بارگذاری است.' : lang === 'ar' ? 'لا تزال بيانات ERP قيد التحميل.' : 'ERP data is still loading.');
+      }
+      document.getElementById('closing-readiness-anchor')?.scrollIntoView({behavior:'smooth', block:'start'});
+      return;
+    }
+    setShowFinalizeReview(true);
+  };
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1856,6 +1869,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
         requestAnimationFrame(() => document.getElementById('closing-funding')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       }
       toast.error(closingTr(userMessage));
+      requestAnimationFrame(() => { const alert = document.getElementById('closing-runtime-error'); alert?.focus({preventScroll:true}); alert?.scrollIntoView({behavior:'smooth',block:'start'}); });
     } finally {
       submissionInFlight.current = false;
       setIsSubmitting(false);
@@ -1937,7 +1951,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   // Save returns immediately to Daily Sales via onSubmit callback.
 
   return (
-    <form id="erp-sales-closing-form" ref={formRef} onSubmit={handleSubmit} className="min-w-0">
+    <form id="erp-sales-closing-form" ref={formRef} onSubmit={handleSubmit} noValidate className="min-w-0">
       <StickyClosingTotal active={workspaceTabActive} totalSales={totalSales} currency={currency} lang={lang} />
       {!initial?.id && <p className="mb-3 rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-800" data-testid="incremental-closing-hint">{lang === 'fa' ? 'فقط فروش این نوبت را وارد کنید. داشبورد مجموع تمام کلوزینگ‌های امروز را نشان می‌دهد.' : lang === 'ar' ? 'أدخل مبيعات هذه الجلسة فقط. تعرض لوحة التحكم مجموع إقفالات اليوم.' : 'Enter sales for this session only. The dashboard adds all of today’s closings.'}</p>}
       {/* Embedded in the ERP page scroller: a second momentum scroller with
@@ -1945,12 +1959,10 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       <div id="sales-closing-workspace" className="min-w-0">
         <div className="mx-auto w-full max-w-4xl space-y-3 px-2 py-2 sm:space-y-4 sm:p-4">
           {runtimeError && (
-            <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-950">
+            <div id="closing-runtime-error" role="alert" tabIndex={-1} className="rounded-xl border border-red-300 bg-red-50 p-3 text-red-950">
               <p className="text-sm font-bold">{closingTr("Save failed")}</p>
               <p className="mt-1 text-xs">{closingTr(runtimeError.userMessage)}</p>
-              {(import.meta.env.DEV || new URLSearchParams(window.location.search).has('closing_diagnostics')) && (
-                <p className="mt-2 text-[11px] font-medium" data-testid="closing-runtime-error-reference">{closingTr("Error:")}{runtimeError.code} {closingTr("· Request ID:")}{runtimeError.request_id || closingTr('unavailable')}</p>
-              )}
+              <p className="mt-2 break-all text-[11px] font-medium" data-testid="closing-runtime-error-reference">{closingTr("Error:")}{runtimeError.code} {closingTr("· Request ID:")}{runtimeError.request_id || closingTr('unavailable')}</p>
             </div>
           )}
           {savedClosing && (
@@ -1991,6 +2003,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
 
             </div>
 
+            {closingStep === 2 && allValid && <Button type="button" data-testid="closing-review-finalize-quick" className="min-h-11 shrink-0 whitespace-normal rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700" disabled={isSubmitting} onClick={openFinalizeReview}>{isSubmitting ? (lang === 'fa' ? 'در حال ذخیره...' : lang === 'ar' ? 'جارٍ الحفظ...' : closingTr('Saving…')) : (lang === 'fa' ? 'ثبت نهایی' : lang === 'ar' ? 'اعتماد الإقفال' : closingTr('Review & Finalize'))}</Button>}
             {!allValid && <button type="button" className="min-h-9 rounded-lg px-1.5 text-xs font-bold text-amber-800 underline" data-testid="closing-toggle-blockers" aria-expanded={showBlockers} onClick={() => setShowBlockers(x => !x)}>{lang === 'fa' ? 'بررسی' : lang === 'ar' ? 'مراجعة' : closingTr('Review')}</button>}
           </section>
           {attentionCount > 0 && showBlockers && <section data-testid="closing-blockers" role="status" className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-2.5">
@@ -2243,14 +2256,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
           {ledgerOverdrawn && canSaveClosingDraft && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{lang === 'fa' ? 'فروش و شمارش نقد را با «ذخیره برای بررسی» نگه دارید. کلوزینگ تا رفع اختلاف پیش‌نویس می‌ماند؛ لازم نیست برای ادامه تمویل ثبت کنید.' : lang === 'ar' ? 'احفظ المبيعات والعد النقدي عبر «حفظ للمراجعة». يبقى الإقفال مسودة حتى معالجة الفرق؛ لا يلزم تسجيل تمويل للمتابعة.' : 'Save sales and the cash count with “Save for review”. The closing remains a draft until the difference is reviewed; recording funding is not required to save.'}</p>}
           <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
             <Button type="submit" data-closing-intent="draft" variant={ledgerOverdrawn ? "default" : "outline"} className="min-h-12 min-w-0 rounded-xl px-2 text-xs font-bold sm:text-sm" onClick={() => flushSync(() => setRequestedClosingState('draft'))} disabled={!canSaveClosingDraft || isSubmitting || purchasesLoading || cashLedgerLoading || cashLedgerUnavailable || !cashContextReady}><Save className="mr-1 h-4 w-4 shrink-0" />{ledgerOverdrawn ? (lang === 'fa' ? 'ذخیره برای بررسی' : lang === 'ar' ? 'حفظ للمراجعة' : 'Save for review') : (lang === 'fa' ? 'ذخیره موقت' : lang === 'ar' ? 'حفظ المسودة' : closingTr('Save Draft'))}</Button>
-            {closingStep < 2 ? <Button type="button" data-testid="closing-next-step" className="min-h-12 min-w-0 whitespace-normal rounded-xl bg-blue-600 px-2 text-xs font-black hover:bg-blue-700 sm:text-sm" disabled={isSubmitting} onClick={() => goToClosingStep(closingStep + 1)}>{stepCopy.next[closingStep]}</Button> : <Button type="button" aria-label={closingTr("Review & Finalize Closing")} data-testid="closing-review-finalize" className="min-h-12 min-w-0 rounded-xl bg-blue-600 px-2 text-xs font-black hover:bg-blue-700 sm:text-sm" disabled={isSubmitting} onClick={() => {
-              if (!allValid || cashLedgerLoading || cashLedgerUnavailable || !cashContextReady || ledgerOverdrawn || purchasesLoading) {
-                setShowBlockers(true);
-                document.getElementById('closing-readiness-anchor')?.scrollIntoView({behavior:'smooth', block:'start'});
-                return;
-              }
-              setShowFinalizeReview(true);
-            }}>{isSubmitting ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />{lang === 'fa' ? 'در حال ذخیره...' : lang === 'ar' ? 'جارٍ الحفظ...' : closingTr('Saving…')}</> : <><ShieldCheck className="mr-1 h-4 w-4 shrink-0" />{lang === 'fa' ? 'بررسی و نهایی‌سازی' : lang === 'ar' ? 'مراجعة وإقفال' : closingTr('Review & Finalize')}</>}</Button>}
+            {closingStep < 2 ? <Button type="button" data-testid="closing-next-step" className="min-h-12 min-w-0 whitespace-normal rounded-xl bg-blue-600 px-2 text-xs font-black hover:bg-blue-700 sm:text-sm" disabled={isSubmitting} onClick={() => goToClosingStep(closingStep + 1)}>{stepCopy.next[closingStep]}</Button> : <Button type="button" aria-label={closingTr("Review & Finalize Closing")} data-testid="closing-review-finalize" className="min-h-12 min-w-0 rounded-xl bg-blue-600 px-2 text-xs font-black hover:bg-blue-700 sm:text-sm" disabled={isSubmitting} onClick={openFinalizeReview}>{isSubmitting ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />{lang === 'fa' ? 'در حال ذخیره...' : lang === 'ar' ? 'جارٍ الحفظ...' : closingTr('Saving…')}</> : <><ShieldCheck className="mr-1 h-4 w-4 shrink-0" />{lang === 'fa' ? 'بررسی و نهایی‌سازی' : lang === 'ar' ? 'مراجعة وإقفال' : closingTr('Review & Finalize')}</>}</Button>}
           </div>
         </div>
       </div>
