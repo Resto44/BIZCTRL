@@ -36,6 +36,7 @@ export function normalizeClosingPayload(payload, requestId) {
 const BUSINESS_MESSAGES = {
   SALES_CLOSING_SESSION_CHANGED: 'Another closing was saved. Reload the drawer balance before confirming this session.',
   SALES_CLOSING_HAS_LATER_SESSION: 'A later closing uses this drawer balance. Open a new session instead of changing the earlier count.',
+  SHORTAGE_ATOMIC_SETTLEMENT_NOT_CONFIRMED: 'The server could not confirm the selected shortage settlement. No closing was committed.',
   SHORTAGE_WALLET_INSUFFICIENT: 'The selected wallet balance changed. Refresh balances and select another eligible source.',
   SHORTAGE_OWNER_WALLET_CHECK_REQUIRED: 'Verify the owner wallet balance before selecting external cash.',
   SHORTAGE_ALREADY_SETTLED_OR_PARTIAL: 'This shortage already has a settlement. Open Closing History before retrying.',
@@ -139,7 +140,7 @@ export async function saveClosingSession({ payload, closingId = null, requestId 
   }
   try {
     const rpcName = normalizedPayload.closing_state === 'finalized'
-      ? (normalizedPayload.wallet_funding ? 'erp_finalize_sales_closing_with_funding' : 'erp_finalize_sales_closing')
+      ? (normalizedPayload.counted_shortage_funding ? 'erp_finalize_sales_closing_with_selected_shortage' : normalizedPayload.wallet_funding ? 'erp_finalize_sales_closing_with_funding' : 'erp_finalize_sales_closing')
       : 'erp_save_sales_closing_draft';
     const { data, error } = await supabase.rpc(rpcName, {
       p_payload: normalizedPayload,
