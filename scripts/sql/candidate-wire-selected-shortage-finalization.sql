@@ -17,3 +17,30 @@ BEGIN
     END IF;$body$;
  EXECUTE replace(definition,old_call,new_call);
 END $migration$;
+
+-- Dedicated entry point: never report a successful selected settlement if the
+-- canonical finalizer ignored the selection. Any failure rolls back the closing.
+CREATE OR REPLACE FUNCTION public.erp_finalize_sales_closing_with_selected_shortage(p_payload jsonb,p_closing_id uuid,p_request_id uuid)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
+DECLARE f jsonb:=p_payload->'counted_shortage_funding'; result jsonb; c uuid; evidence jsonb;
+BEGIN
+ IF auth.uid() IS NULL OR p_request_id IS NULL OR jsonb_typeof(f) IS DISTINCT FROM 'object'
+ OR f->'confirmed' IS DISTINCT FROM 'true'::jsonb
+ OR jsonb_typeof(p_payload->'wallet_funding')='object'
+ OR p_payload->>'closing_state' IS DISTINCT FROM 'finalized'
+ OR NOT public.treasury_account_is_owner((p_payload->>'restaurant_id')::uuid)
+ OR NOT public.erp_can_write_scope((p_payload->>'restaurant_id')::uuid,(p_payload->>'branch_id')::uuid)
+ THEN RAISE EXCEPTION 'SHORTAGE_SELECTION_INVALID'; END IF;
+ result:=public.erp_finalize_sales_closing(p_payload,p_closing_id,p_request_id);
+ c:=(result->'closing'->>'id')::uuid;
+ SELECT new_value INTO evidence FROM public.sales_closing_audit_log
+ WHERE closing_id=c AND restaurant_id=p_payload->>'restaurant_id' AND actor_id=auth.uid()
+ AND action='selected_counted_shortage_settled' AND request_id=p_request_id LIMIT 1;
+ IF evidence IS NULL OR evidence->>'source' IS DISTINCT FROM f->>'source'
+ OR evidence->>'account_id' IS DISTINCT FROM f->>'account_id'
+ OR (evidence->>'amount')::numeric IS DISTINCT FROM (f->>'amount')::numeric
+ THEN RAISE EXCEPTION 'SHORTAGE_ATOMIC_SETTLEMENT_NOT_CONFIRMED'; END IF;
+ RETURN result||jsonb_build_object('shortage_settlement',evidence);
+END $fn$;
+REVOKE ALL ON FUNCTION public.erp_finalize_sales_closing_with_selected_shortage(jsonb,uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.erp_finalize_sales_closing_with_selected_shortage(jsonb,uuid,uuid) TO authenticated;
