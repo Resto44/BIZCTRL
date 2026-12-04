@@ -34,11 +34,16 @@ describe('Owner dashboard business-first priority (mobile and desktop)',()=>{
   });
 
   it('keeps financial tiles responsive and leaves actual accounting calculations unchanged',async()=>{
-    const [snapshot, owner]=await Promise.all([
+    const [snapshot, owner, css]=await Promise.all([
       read('../src/components/dashboard/ExecutiveSnapshotV2.jsx'),
-      read('../src/pages/OwnerDashboard.jsx')
+      read('../src/pages/OwnerDashboard.jsx'),
+      read('../src/components/dashboard/ExecutiveSnapshotKpi.css')
     ]);
-    expect(snapshot).toContain('grid grid-cols-2 gap-2.5 lg:grid-cols-4');
+    expect(snapshot).toContain('data-testid="executive-kpi-grid"');
+    expect(css).toContain('repeat(2, minmax(0, 1fr))');
+    expect(css).toContain('repeat(4, minmax(0, 1fr))');
+    expect(css).toContain('@container executive-kpis (min-width: 640px)');
+    expect(css).toContain('grid-template-rows: subgrid');
     expect(snapshot).toContain('buildExecutiveSnapshotPresentation');
     expect(owner).toContain('calculateERPAccounting');
     expect(owner).toContain("filters: { closing_state: 'finalized' }");
