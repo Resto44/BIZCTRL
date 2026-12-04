@@ -68,6 +68,7 @@ import { closingCashSalesSources } from '@/lib/closing/ClosingCashSalesSources';
 import ClosingControlOverview from '@/components/sales/ClosingControlOverview';
 import ClosingStepNavigation, { closingStepCopy, closingStepIssues } from '@/components/sales/ClosingStepNavigation';
 import ClosingFundingPanel from '@/components/sales/ClosingWalletChoice';
+import CountedShortageChoice from '@/components/sales/CountedShortageChoice';
 import { activeClosingNetworkAccounts, closingNetworkBranchAliases, closingNetworkAccountId, hasDuplicateClosingNetworkAccounts, validClosingNetworkEntries, isClosingSettlementMovement } from '@/lib/closing/ClosingFunding';
 import { closingErrorDetails } from '@/lib/closing/ClosingRepository';
 import { hasCanonicalCustomerScope, loadCanonicalActiveCustomers } from '@/lib/closing/CanonicalCustomerLoader';
@@ -415,6 +416,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   const [runtimeError, setRuntimeError] = useState(null);
   const [savedClosing, setSavedClosing] = useState(null);
   const [fundingPlan, setFundingPlan] = useState(null);
+  const [countedShortagePlan, setCountedShortagePlan] = useState(null);
   const [isRecordingOwnerPayment, setIsRecordingOwnerPayment] = useState(false);
   const [openingVerificationAmount, setOpeningVerificationAmount] = useState('');
   const [openingVerificationBusy, setOpeningVerificationBusy] = useState(false);
@@ -1454,6 +1456,10 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     : (activeOwnerSettlement?.status || 'PENDING');
   const expectedCash = !cashContextReady ? null : reconciliation.expectedCash;
   const cashDifference = !cashContextReady || ledgerOverdrawn ? null : reconciliation.difference;
+  const countedShortageRequired = role === 'owner' && canSaveClosingDraft && (activeRestaurant?.business_mode || activeRestaurant?.business_type) === 'restaurant' && cashContextReady && !activeFundingPlan && cashDifference !== null && cashDifference < 0 && form.date === new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const selectedShortage = countedShortageRequired && countedShortagePlan?.scope === fundingScope ? countedShortagePlan.value : null;
+  const countedShortageReady = !countedShortageRequired || selectedShortage?.confirmed === true;
+  const shortageSelectMessage = lang === 'fa' ? 'منبع تمویل کسری را انتخاب و تأیید کنید.' : lang === 'ar' ? 'اختر مصدر تسوية العجز وأكده.' : 'Select and confirm a shortage settlement source.';
   const cashReconcStatus = cashDifference === null ? null : cashDifference === 0 ? 'Balanced' : cashDifference < 0 ? 'Shortage' : 'Overage';
   // Closing Cash for this shift equals the counted physical drawer cash.
   // Wallet settlement and network receipts are never silently added to it.
@@ -1581,6 +1587,11 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       document.getElementById('closing-readiness-anchor')?.scrollIntoView({behavior:'smooth', block:'start'});
       return;
     }
+    if (!countedShortageReady) {
+      toast.error(shortageSelectMessage);
+      document.querySelector('[data-testid="counted-shortage-choice"]')?.scrollIntoView({behavior:'smooth',block:'center'});
+      return;
+    }
     setShowFinalizeReview(true);
   };
   // ── Submit ────────────────────────────────────────────────────────────────
@@ -1601,6 +1612,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       return;
     }
 
+    if (confirmed && !countedShortageReady) { toast.error(shortageSelectMessage); return; }
     const invalidCredit = customerCreditSales.find((entry) => {
       const amount = Number(entry.amount);
       return (Boolean(entry.amount) && !validCreditAmount(entry.amount)) || !Number.isFinite(amount) || amount < 0 || (amount > 0 && !entry.customer_id);
@@ -1729,6 +1741,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
         closing_session_id: initial?.closing_session_id || (initial?.id ? null : newClosingSessionId),
         previous_closing_id: cashLedgerContext.previous_closing_id || null,
         wallet_funding: requestedClosingState === 'finalized' ? activeFundingPlan : null,
+        ...(requestedClosingState === 'finalized' && selectedShortage?.confirmed ? {counted_shortage_funding:selectedShortage} : {}),
         date: form.date,
         branch: selectedBranch?.key || selectedBranch?.branch_key || form.branch,
         shift: form.shift,
@@ -1838,6 +1851,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       console.log('[UnifiedSalesClosing] Calling onSubmit(payload)...');
       const saved = await onSubmit(payload);
       setFundingPlan(null);
+      setCountedShortagePlan(null);
       setSavedClosing(saved || { id: initial?.id || null, status: 'saved' });
       // Finalized credit and cash queries are invalidated by the parent exactly
       // once. Do not hold the saving state after an authoritative commit.
@@ -2217,6 +2231,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               allValid={allValid}
               onEditSales={() => goToClosingStep(0)}
               onEditCash={() => goToClosingStep(1)}
+              countedShortageContent={countedShortageRequired && <CountedShortageChoice restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch} currency={currency} restaurantCurrency={activeRestaurant?.currency} expectedCash={expectedCash} actualCash={actualCount} cashContextReady={cashContextReady} role={role} lang={lang} value={selectedShortage} onChange={value=>setCountedShortagePlan(value?{scope:fundingScope,value}:null)} disabled={isSubmitting}/>}
             />
           <details open className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5" data-testid="closing-operating-statement" data-i18n-skip="true">
             <summary className="min-h-11 cursor-pointer text-sm font-bold text-slate-900">{lang === 'fa' ? 'خریدها و مصارف' : lang === 'ar' ? 'المشتريات والمصروفات' : <>{closingTr("Expenses &amp; purchases")}</>}</summary>
@@ -2283,12 +2298,13 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               <span className="text-blue-900">{lang === 'fa' ? 'نقد واقعی' : lang === 'ar' ? 'نقد فعلي' : closingTr('Actual Cash')}</span><Money currency={currency} value={actualCount} className="text-right font-black" />
               <span className="font-black text-blue-900">{lang === 'fa' ? 'اختلاف صندوق' : lang === 'ar' ? 'فرق الصندوق' : closingTr('Variance')}</span><Money currency={currency} value={cashDifference} signed className={`text-right text-sm font-black ${cashDifference === 0 ? 'text-emerald-700' : 'text-amber-700'}`} />
             </div>
+            {selectedShortage?.confirmed && <p className="rounded-xl bg-blue-50 p-3 text-sm font-bold" data-testid="selected-counted-shortage-confirmation">{lang==='fa'?'منبع تسویه کسری':lang==='ar'?'مصدر تسوية العجز':'Shortage settlement source'}: {selectedShortage.source==='restaurant'?(lang==='fa'?'والت ریستورنت':lang==='ar'?'محفظة المطعم':'Restaurant wallet'):selectedShortage.source==='treasury'?(lang==='fa'?'والت مالک':lang==='ar'?'محفظة المالك':'Owner wallet'):(lang==='fa'?'نقد شخصی مالک':lang==='ar'?'نقد شخصي من المالك':'Owner personal cash')} · <bdi>{currency} {selectedShortage.amount.toFixed(2)}</bdi></p>}
             {cashDifference !== 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{lang === 'fa' ? 'کسری یا اضافه به‌صورت جدا ثبت می‌شود و مبلغ فروش را تغییر نمی‌دهد.' : lang === 'ar' ? 'يُسجل العجز أو الفائض بشكل منفصل دون تغيير قيمة المبيعات.' : closingTr('Cash shortage or overage is recorded separately; it does not change sales revenue.')}</p>}
             <p className="text-xs text-slate-600">{lang === 'fa' ? 'قبل از ثبت قطعی، ارقام نقدی و فروش را با اسناد همین شیفت تطبیق کنید.' : lang === 'ar' ? 'راجع أرقام الوردية والمستندات قبل الاعتماد النهائي.' : closingTr('Verify this shift’s amounts against the cash count and sales evidence before posting.')}</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="min-h-12 rounded-xl" onClick={() => setShowFinalizeReview(false)}>{lang === 'fa' ? 'ویرایش' : lang === 'ar' ? 'تعديل' : closingTr('Edit')}</Button>
-            <Button type="button" data-testid="closing-confirm-finalize" className="min-h-12 rounded-xl bg-blue-600 font-black hover:bg-blue-700" disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn} onClick={() => {
+            <Button type="button" data-testid="closing-confirm-finalize" className="min-h-12 rounded-xl bg-blue-600 font-black hover:bg-blue-700" disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn || !countedShortageReady} onClick={() => {
               setShowFinalizeReview(false);
               flushSync(() => setRequestedClosingState('finalized'));
               finalConfirmation.current = true;
