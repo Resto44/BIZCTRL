@@ -6,10 +6,10 @@ Reported example: sales SAR 706, expected cash 345, physical count 25, counted s
 - UnifiedSalesClosing / ClosingWalletChoice uses actual minus expected (when positive) for cash received before finalization. It must not be reused for counted losses.
 - Production erp_apply_sales_closing_wallet_settlement automatically debits the legacy branch wallet on finalized transition, then leaves an owner payable for any remainder.
 - erp_record_sales_closing_owner_payment posts a separate owner receipt for an outstanding finalized shortage. It is not a debit from a selected owner wallet.
-- Production and test database schemas differ. The independent BizCTRL-ERP-Test currently lacks cash_shortages, wallet_transactions and the finalization/settlement RPCs.
+- Production and test database schemas differ. The independent BizCTRL-ERP-Test has isolated settlement helpers and support tables but still lacks the canonical finalization RPC chain.
 
 ## Requested behavior
-Expose three sources in Review / Funding & Exceptions for an owner with verified scoped count and wallet balances: restaurant wallet, owner wallet, and genuinely received external owner cash if verified owner-wallet funds are insufficient. Never interpret missing balance data as zero. Selection is explicit; no automatic external money, no fictional receipt, no silent choice of another source.
+Expose three sources in Review / Funding & Exceptions for an owner with verified scoped count and wallet balances: restaurant wallet, owner wallet, and genuinely received external owner cash only if the verified eligible owner wallet balances are all exactly zero; a positive insufficient balance cannot use this option. Never interpret missing balance data as zero. Selection is explicit; no automatic external money, no fictional receipt, no silent choice of another source.
 
 The pure preview helper in this draft calculates full-shortage eligibility. Partial split funding is not implemented. It does not authorize or perform accounting writes.
 

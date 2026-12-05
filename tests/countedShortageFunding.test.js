@@ -10,9 +10,13 @@ describe('counted shortage settlement preview',()=>{
    expect(enabled(result)).toEqual([true,true,false]);
    expect(result.choices.map(c=>c.source)).toEqual(['restaurant','treasury','owner']);
  });
- it('allows actual owner cash only with verified insufficient owner funds',()=>{
-   expect(enabled(build({...base,ownerWallet:wallet('owner',0)}))).toEqual([true,false,true]);
-   expect(enabled(build({...base,ownerWallet:wallet('owner',100)}))).toEqual([true,false,true]);
+ it('allows actual owner cash only with explicitly verified zero owner balances',()=>{
+   expect(enabled(build({...base,ownerWallet:wallet('owner',0),ownerWallets:[wallet('owner',0)]}))).toEqual([true,false,true]);
+   expect(enabled(build({...base,ownerWallet:wallet('owner',0)}))).toEqual([true,false,false]);
+   expect(enabled(build({...base,ownerWallet:wallet('owner',0),ownerWallets:[wallet('owner',0),wallet('other',100)]}))).toEqual([true,false,false]);
+   expect(enabled(build({...base,ownerWallet:wallet('owner',0),ownerWallets:[wallet('owner',0),wallet('other',-1)]}))).toEqual([true,false,false]);
+   expect(enabled(build({...base,ownerWallet:wallet('owner',0),ownerWallets:[wallet('owner',0),wallet('other',null)]}))).toEqual([true,false,false]);
+   expect(enabled(build({...base,ownerWallet:wallet('owner',100),ownerWallets:[wallet('owner',100)]}))).toEqual([true,false,false]);
    expect(enabled(build({...base,ownerWallet:undefined}))).toEqual([true,false,false]);
    expect(enabled(build({...base,ownerWallet:wallet('owner',0,'USD')}))).toEqual([true,false,false]);
  });

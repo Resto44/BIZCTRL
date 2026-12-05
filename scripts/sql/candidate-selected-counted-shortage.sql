@@ -6,8 +6,8 @@ CREATE OR REPLACE FUNCTION public.erp_apply_selected_counted_shortage(
 DECLARE
  c public.daily_sales; s public.cash_shortages; a public.treasury_accounts;
  v_source text:=p_selection->>'source'; v_account uuid:=NULLIF(p_selection->>'account_id','')::uuid;
- v_amount numeric; v_balance numeric; v_owner_max numeric; v_owner_count integer;
- v_currency text; v_debit uuid; v_result jsonb;
+ v_amount numeric; v_balance numeric; v_owner_all_zero boolean; v_owner_count integer;
+ v_currency text; v_business_mode text; v_debit uuid; v_result jsonb;
 BEGIN
  IF auth.uid() IS NULL OR p_request_id IS NULL OR p_selection->'confirmed' IS DISTINCT FROM 'true'::jsonb
  OR v_source IS NULL OR v_source NOT IN ('restaurant','treasury','owner')
@@ -28,18 +28,20 @@ BEGIN
  IF s.status='Resolved' OR s.wallet_payment_amount<>0 OR s.owner_payment_amount<>0
  OR EXISTS(SELECT 1 FROM public.wallet_transactions WHERE reference_id=c.id::text AND transaction_type='closing_settlement')
  THEN RAISE EXCEPTION 'SHORTAGE_ALREADY_SETTLED_OR_PARTIAL'; END IF;
- SELECT currency INTO v_currency FROM public.restaurants WHERE id=c.restaurant_id::uuid;
+ SELECT r.currency,coalesce(nullif(r.business_mode::text,''),r.business_type) INTO v_currency,v_business_mode
+ FROM public.restaurants r WHERE r.id=c.restaurant_id::uuid;
+ IF v_business_mode IS DISTINCT FROM 'restaurant' THEN RAISE EXCEPTION 'SHORTAGE_RESTAURANT_SCOPE_REQUIRED'; END IF;
  IF v_currency IS NULL OR v_currency IS DISTINCT FROM p_selection->>'currency' THEN RAISE EXCEPTION 'SHORTAGE_CURRENCY_CHANGED'; END IF;
  -- Lock the account rows in consistent order before computing the ledger balance.
  PERFORM 1 FROM public.treasury_accounts ta WHERE ta.restaurant_id=c.restaurant_id::uuid AND ta.currency=v_currency AND ta.is_active ORDER BY ta.id FOR UPDATE;
  IF v_source='owner' THEN
   IF v_account IS NOT NULL THEN RAISE EXCEPTION 'SHORTAGE_SELECTION_INVALID'; END IF;
-  SELECT count(*),max(x.balance) INTO v_owner_count,v_owner_max FROM (
+  SELECT count(*),bool_and(x.balance IS NOT DISTINCT FROM 0) INTO v_owner_count,v_owner_all_zero FROM (
    SELECT ta.id,ta.opening_balance+coalesce(sum(CASE WHEN w.direction='in' THEN w.amount WHEN w.direction='out' THEN -w.amount ELSE 0 END),0) balance
    FROM public.treasury_accounts ta LEFT JOIN public.wallet_transactions w ON w.account_id=ta.id AND w.restaurant_id=ta.restaurant_id
    WHERE ta.restaurant_id=c.restaurant_id::uuid AND ta.is_active AND ta.currency=v_currency AND ta.branch_id IS NULL AND ta.branch_key IS NULL AND ta.account_type IN ('cash','bank','digital_wallet')
    GROUP BY ta.id) x;
-  IF v_owner_count=0 OR v_owner_max IS NULL OR v_owner_max>=v_amount THEN RAISE EXCEPTION 'SHORTAGE_OWNER_WALLET_CHECK_REQUIRED'; END IF;
+  IF v_owner_count=0 OR v_owner_all_zero IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'SHORTAGE_OWNER_WALLET_CHECK_REQUIRED'; END IF;
   IF s.owner_settlement_required IS DISTINCT FROM v_amount THEN RAISE EXCEPTION 'SHORTAGE_AMOUNT_CHANGED'; END IF;
   v_result:=public.erp_record_sales_closing_owner_payment(c.id,p_request_id);
  ELSE

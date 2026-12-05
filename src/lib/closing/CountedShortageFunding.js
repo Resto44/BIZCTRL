@@ -11,7 +11,7 @@ const verifiedBalance = (account, currency) => account?.verified === true && acc
 
 export function buildCountedShortageFundingChoices({
   expectedCash, actualCash, cashContextReady = false, currency, role,
-  restaurantWallet, ownerWallet,
+  restaurantWallet, ownerWallet, ownerWallets = [],
 } = {}) {
   const expected = cents(expectedCash);
   const actual = cents(actualCash);
@@ -19,6 +19,8 @@ export function buildCountedShortageFundingChoices({
   const shortage = valid ? Math.max(expected - actual, 0) : null;
   const branchBalance = verifiedBalance(restaurantWallet, currency);
   const ownerBalance = verifiedBalance(ownerWallet, currency);
+  const ownerWalletsVerifiedZero = Array.isArray(ownerWallets) && ownerWallets.length > 0 &&
+    ownerWallets.every(account => verifiedBalance(account, currency) === 0);
   const authorized = role === 'owner';
   const eligible = authorized && shortage !== null && shortage > 0;
   return {
@@ -32,7 +34,7 @@ export function buildCountedShortageFundingChoices({
         availableBalance: ownerBalance === null ? null : ownerBalance / 100,
         enabled: eligible && ownerBalance !== null && ownerBalance >= shortage },
       { source: 'owner', accountId: null, availableBalance: null,
-        enabled: eligible && ownerBalance !== null && ownerBalance < shortage,
+        enabled: eligible && ownerBalance === 0 && ownerWalletsVerifiedZero,
         requiresActualReceipt: true },
     ],
   };
