@@ -83,6 +83,7 @@ export default function Sales() {
   const [newClosingInstance, setNewClosingInstance] = useState(0);
   const [sessionContext, setSessionContext] = useState(null);
   const [isOpeningNewClosing, setIsOpeningNewClosing] = useState(false);
+  const openingRequest = useRef(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const exportInFlight = useRef(false);
@@ -158,6 +159,8 @@ export default function Sales() {
     // cancels the newly mounted history observer and leaves it without data.
     // Active reads are already isolated by the complete scope in their key.
     qc.cancelQueries({ queryKey: ['sales'], type: 'inactive' });
+    openingRequest.current = null;
+    setIsOpeningNewClosing(false);
     setEditing(null);
     setNewClosingDefaults(null);
     setSessionContext(null);
@@ -193,15 +196,20 @@ export default function Sales() {
   }, [activeRestaurant?.id]);
 
   const openNewClosing = useCallback(async () => {
-    if (isOpeningNewClosing) return;
+    if (openingRequest.current) return;
     const session = sessionContext;
     if (!session?.date || !session?.branch || !session?.shift || (!session?.cashier_id && !session?.cashier_name)) {
-      toast.error('Select a branch, shift, and cashier before opening a closing session.');
+      setEditing(null);
+      setNewClosingDefaults(null);
+      setShowForm(true);
       return;
     }
+    const request = {};
+    openingRequest.current = request;
     setIsOpeningNewClosing(true);
     try {
       const existing = await findExistingClosingSession(session);
+      if (openingRequest.current !== request) return;
       if (existing && ['draft', 'ready'].includes(existing.closing_state || 'draft')) {
         setNewClosingDefaults(null);
         setEditing(existing);
@@ -226,11 +234,15 @@ export default function Sales() {
       setShowForm(true);
       toast.success('New closing session opened. No record is created until you save it.');
     } catch (error) {
+      if (openingRequest.current !== request) return;
       toast.error(`Unable to open a closing session: ${error?.message || 'Unknown error'}`);
     } finally {
-      setIsOpeningNewClosing(false);
+      if (openingRequest.current === request) {
+        openingRequest.current = null;
+        setIsOpeningNewClosing(false);
+      }
     }
-  }, [findExistingClosingSession, isOpeningNewClosing, sessionContext, lang]);
+  }, [findExistingClosingSession, sessionContext]);
 
   // Only create wallet transactions for COUNTER (restaurant) sales.
   const autoWalletTx = async (saleData, saleId, prevSale = null) => {
@@ -612,9 +624,9 @@ export default function Sales() {
                 </span>
               )}
             </Button>
-            <Button size="sm" onClick={openNewClosing} disabled={isOpeningNewClosing} aria-busy={isOpeningNewClosing} className="w-full sm:w-auto">
+            {!showForm && !editing && <Button size="sm" onClick={openNewClosing} disabled={isOpeningNewClosing} aria-busy={isOpeningNewClosing} className="w-full sm:w-auto">
               {isOpeningNewClosing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Plus className="w-4 h-4 mr-1" />}{isOpeningNewClosing ? 'Opening…' : 'New Closing'}
-            </Button>
+            </Button>}
           </div>
         }
       />
