@@ -142,6 +142,7 @@ function SupplierCatalogPicker({ supplierId, lang, items, multiSupplierMode, onA
 }
 
 const emptyPayment = () => ({
+  requestId: crypto.randomUUID(),
   _id: Math.random().toString(36).slice(2),
   amount: 0,
   payment_method: 'cash',
@@ -517,7 +518,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
     invoice?.additional_costs?.length ? invoice.additional_costs.map(c => ({ ...c, _id: Math.random().toString(36).slice(2) })) : []
   );
 
-  const [payments, setPayments] = useState([emptyPayment()]);
+  const [paymentRows, setPayments] = useState(() => [emptyPayment()]);
   const [payFullAmount, setPayFullAmount] = useState(false);
   const [showOcr, setShowOcr] = useState(false);
   const [attachments, setAttachments] = useState(invoice?.attachment_urls || []);
@@ -608,10 +609,13 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
     catch { return []; }
   })() : [];
   const batchTotal = batchGroups.reduce((sum, group) => sum + Math.round(group.totals.grandTotal * 100), 0) / 100;
-  const paymentTotal = payFullAmount
-    ? totals.grandTotal
-    : payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const remaining = payFullAmount ? 0 : totals.grandTotal - paymentTotal;
+  const outstandingBalance = Math.max(0, totals.grandTotal - Number(invoice?.paid_amount || 0));
+  const payments = payFullAmount
+    ? [{ ...paymentRows[0], amount: outstandingBalance.toFixed(2) }]
+    : paymentRows;
+  const paymentTotal = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const remaining = outstandingBalance - paymentTotal;
+  const productCount = items.filter(item => item.product_id || String(item.product_name || '').trim()).length;
   const displaySubtotal = Math.max(0, totals.subtotal - totals.taxAmount);
   const selectedBranch = branches.find(branch => branch.key === form.branch || branch.branch_key === form.branch);
   const selectedBranchName = selectedBranch?.name || selectedBranch?.branch_name || form.branch;
@@ -622,19 +626,8 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
   // ── Pay Full Amount handler ────────────────────────────────────────────
   const handlePayFullAmount = (checked) => {
     setPayFullAmount(checked);
-    if (checked && totals.grandTotal > 0) {
-      setPayments([{ ...emptyPayment(), amount: totals.grandTotal.toFixed(2) }]);
-    } else if (!checked) {
-      setPayments([emptyPayment()]);
-    }
+    setPayments([emptyPayment()]);
   };
-
-  // Sync payment amount when grand total changes while Pay Full Amount is on
-  useEffect(() => {
-    if (payFullAmount && totals.grandTotal > 0) {
-      setPayments(prev => [{ ...(prev[0] || emptyPayment()), amount: totals.grandTotal.toFixed(2) }]);
-    }
-  }, [payFullAmount, totals.grandTotal]);
 
   // ── Item handlers ──────────────────────────────────────────────────────
   const updateItem = useCallback((id, field, value) => {
@@ -980,7 +973,6 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
     if (!isDraft && items.some((item) => Number(item.quantity) <= 0 || Number(item.unit_cost) < 0 || Number(item.discount || 0) < 0 || Number(item.tax || 0) < 0 || Number(item.tax || 0) > 100)) {
       setError('Every purchase line requires a positive quantity, a non-negative cost and discount, and tax between 0 and 100%.'); return;
     }
-    const outstandingBalance = Math.max(0, totals.grandTotal - Number(invoice?.paid_amount || 0));
     if (!isDraft && paymentTotal > outstandingBalance + 0.005) {
       setError('Payment amount cannot exceed the outstanding invoice balance.'); return;
     }
@@ -1094,17 +1086,11 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
 
       <div inert={submissionRef.current.invoice || (multiSupplierMode && batchRef.current.completed.size) ? '' : undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
         <div className="mx-auto max-w-3xl space-y-3.5 pb-4">
-          {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700" role="alert">
-              <AlertCircle className="mt-0.5 h-4 w-4 flex-none" />{error}
-            </div>
-          )}
-
-          <Card className="grid grid-cols-4 divide-x divide-slate-200 overflow-hidden border-slate-200 bg-white px-1 py-4 shadow-sm">
-            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Items</p><p className="mt-1 truncate text-lg font-black text-slate-950 sm:text-xl">{items.length}</p></div>
-            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Subtotal</p><p className="mt-1 truncate text-sm font-black text-slate-950 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{displaySubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
-            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">VAT</p><p className="mt-1 truncate text-sm font-black text-slate-950 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{totals.taxAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
-            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Total</p><p className="mt-1 truncate text-sm font-black text-blue-700 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{totals.grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
+          <Card className="grid grid-cols-2 gap-y-2 sm:grid-cols-4 border-slate-200 bg-white px-1 py-4 shadow-sm">
+            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Items</p><p className="mt-1 truncate text-lg font-black text-slate-950 sm:text-xl">{productCount}</p></div>
+            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Subtotal</p><p className="mt-1 break-all text-sm font-black text-slate-950 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{displaySubtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
+            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">VAT</p><p className="mt-1 break-all text-sm font-black text-slate-950 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{totals.taxAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
+            <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Total</p><p className="mt-1 break-all text-sm font-black text-blue-700 sm:text-xl"><span className="me-1 text-[10px] font-medium text-slate-500 sm:text-sm">{form.currency}</span>{totals.grandTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
           </Card>
 
           <Card className="space-y-2 p-3">
@@ -1212,7 +1198,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
               <div>{items.map((item, idx) => <PurchaseInvoiceItemRow key={item._id} item={item} idx={idx} itemsCount={items.length} updateItem={updateItem} removeItem={removeItem} supplierId={form.supplier_id} suppliers={suppliers} multiSupplierMode={multiSupplierMode} lang={lang} masterBrands={masterBrands} masterBrandsError={masterBrandsError} categories={categories} categoriesTree={categoriesTree} categoriesLoading={categoriesLoading} categoriesError={categoriesError} retryCategories={retryCategories} missingProduct={invalidLineId===item._id} />)}</div>
               <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 sm:px-5">
                 <Button type="button" variant="ghost" onClick={addItem} className="h-9 gap-2 px-0 font-bold text-blue-700 hover:bg-transparent"><Plus className="h-5 w-5 rounded-full border border-blue-600 p-0.5" /> Add Item</Button>
-                <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">{items.length} item{items.length === 1 ? '' : 's'}</span>
+                <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">{productCount} item{productCount === 1 ? '' : 's'}</span>
               </div>
             </>}
           </Card>
@@ -1255,6 +1241,11 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
         </div>
       </div>
 
+      {error && (
+        <div className="flex-none flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700" role="alert">
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-none" />{error}
+        </div>
+      )}
       <footer className="grid flex-none grid-cols-2 gap-3 border-t border-slate-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] sm:px-5">
         <Button type="button" variant="outline" disabled={saving || !!submissionRef.current.invoice} onClick={e => handleSubmit(e, 'draft')} className="h-12 gap-2 rounded-xl border-blue-300 font-bold text-blue-700">
           <Save className="h-4 w-4" />{saving && submitMode === 'draft' ? 'Saving...' : multiSupplierMode ? 'Save supplier drafts' : 'Save Draft'}
