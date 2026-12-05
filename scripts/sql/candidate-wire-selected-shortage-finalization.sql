@@ -2,9 +2,11 @@
 -- Preserve every existing finalization check and the legacy flow when no explicit selection exists.
 DO $migration$
 DECLARE definition text; old_call text:='PERFORM public.erp_apply_sales_closing_wallet_settlement(v_saved.id, v_request_id);'; new_call text;
+ old_shortage_guard text:=$guard$  IF v_requested_state = 'finalized' AND COALESCE(v_difference, 0) <> 0 THEN$guard$; new_shortage_guard text;
 BEGIN
  SELECT pg_get_functiondef('public.erp_save_sales_closing_core_legacy_customer_balance(jsonb,uuid,uuid)'::regprocedure) INTO definition;
- IF definition IS NULL OR (length(definition)-length(replace(definition,old_call,'')))/length(old_call)<>1 THEN
+ IF definition IS NULL OR (length(definition)-length(replace(definition,old_call,'')))/length(old_call)<>1
+ OR (length(definition)-length(replace(definition,old_shortage_guard,'')))/length(old_shortage_guard)<>1 THEN
   RAISE EXCEPTION 'SHORTAGE_FINALIZATION_PATCH_CONTEXT_CHANGED';
  END IF;
  new_call:=$body$IF jsonb_typeof(p_payload->'counted_shortage_funding')='object' THEN
@@ -15,7 +17,21 @@ BEGIN
     ELSE
       PERFORM public.erp_apply_sales_closing_wallet_settlement(v_saved.id,v_request_id);
     END IF;$body$;
- EXECUTE replace(definition,old_call,new_call);
+ -- A later finalized edit must not recreate a payable for a shortage already
+ -- settled with an explicit source. Keep the original cash/variance evidence;
+ -- corrections that change those amounts need a dedicated reversal workflow.
+ new_shortage_guard:=$body$  IF v_requested_state = 'finalized' AND EXISTS (
+    SELECT 1 FROM public.sales_closing_audit_log l
+    WHERE l.closing_id = v_saved.id AND l.restaurant_id = v_saved.restaurant_id
+      AND l.action = 'selected_counted_shortage_settled'
+  ) THEN
+    IF v_expected_cash IS DISTINCT FROM v_existing.expected_cash
+       OR v_actual IS DISTINCT FROM v_existing.actual_cash
+       OR v_difference IS DISTINCT FROM v_existing.cash_difference THEN
+      RAISE EXCEPTION 'SHORTAGE_SELECTED_SETTLEMENT_REVIEW_REQUIRED';
+    END IF;
+  ELSIF v_requested_state = 'finalized' AND COALESCE(v_difference, 0) <> 0 THEN$body$;
+ EXECUTE replace(replace(definition,old_call,new_call),old_shortage_guard,new_shortage_guard);
 END $migration$;
 
 -- Dedicated entry point: never report a successful selected settlement if the

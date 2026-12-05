@@ -21,5 +21,9 @@ describe('selected counted shortage finalization contract',()=>{
   expect(s).toContain('ELSE\n      PERFORM public.erp_apply_sales_closing_wallet_settlement');
   expect(s).toContain('SHORTAGE_ATOMIC_SETTLEMENT_NOT_CONFIRMED');
   expect(s).toContain('request_id=p_request_id');
+  expect(s).toContain("l.action = 'selected_counted_shortage_settled'");
+  expect(s).toContain('v_actual IS DISTINCT FROM v_existing.actual_cash');
+  expect(s).toContain('SHORTAGE_SELECTED_SETTLEMENT_REVIEW_REQUIRED');
+  expect(s).toContain("ELSIF v_requested_state = 'finalized' AND COALESCE(v_difference, 0) <> 0 THEN");
  });
 });
