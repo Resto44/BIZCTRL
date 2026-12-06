@@ -32,7 +32,7 @@ describe('Owner Dashboard mobile responsiveness contract', () => {
     expect(owner).toContain('grid min-w-0 grid-cols-2 gap-1 sm:grid-cols-4');
     expect(owner).not.toContain('min-w-[38rem]');
     expect(reportCenter).toContain('w-full min-w-0 max-w-full overflow-hidden rounded-[1.45rem]');
-    expect(reportCenter).toContain('w-full min-w-0 max-w-full overflow-x-hidden space-y-4');
+    expect(reportCenter).toContain('w-full min-w-0 max-w-full overflow-x-hidden space-y-3 sm:space-y-4');
     expect(reportCenter).toContain('w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain pb-1');
     expect(reportCenter).toContain('w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain');
     expect(reportCenter).toContain('min-w-[34rem]');
@@ -43,7 +43,7 @@ describe('Owner Dashboard mobile responsiveness contract', () => {
   it('uses a compact mobile Owner Report Center without hiding live state or report controls', async () => {
     const owner = await source('../src/pages/OwnerDashboard.jsx');
     const header = owner.slice(owner.indexOf('data-testid="owner-report-center"'), owner.indexOf('data-testid="owner-report-nav"'));
-    expect(owner).toContain('space-y-3 px-0 pb-8 pt-0 sm:mt-0 sm:space-y-5');
+    expect(owner).toContain('space-y-3 px-0 pb-4 pt-0 sm:mt-0 sm:space-y-4');
     expect(header).toContain('p-3 shadow-');
     expect(header).toContain('sm:p-6');
     expect(header).toContain('flex flex-col gap-2.5 sm:gap-4');
