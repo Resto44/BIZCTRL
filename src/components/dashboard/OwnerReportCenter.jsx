@@ -97,7 +97,7 @@ function MetricCard({ label, value, detail, icon: Icon, tone = 'blue', trend }) 
     <div data-testid="owner-report-metric" className={`min-w-0 rounded-2xl border p-3 sm:p-3.5 ${tones[tone] || tones.blue}`}>
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p data-testid="owner-metric-label" className="whitespace-normal break-words text-[11px] font-bold leading-5 text-muted-foreground [overflow-wrap:anywhere]">{label}</p>
+          <p data-testid="owner-metric-label" className="owner-kpi-label whitespace-normal break-words text-[11px] font-bold leading-5 text-muted-foreground [overflow-wrap:anywhere]">{label}</p>
           <p dir="auto" data-testid="owner-metric-value" className="mt-1 min-w-0 whitespace-normal break-words text-base font-black leading-tight tracking-tight tabular-nums text-foreground [overflow-wrap:anywhere] sm:text-xl">{value}</p>
         </div>
         {Icon ? <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-background/80 shadow-sm"><Icon className="h-4 w-4" /></span> : null}
@@ -162,7 +162,7 @@ function ExecutiveReport({ model, copy }) {
   } = model;
   const navigate = useNavigate();
   return (
-    <div data-testid="report-executive" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-4">
+    <div data-testid="report-executive" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-3 sm:space-y-4">
       <ExecutiveSnapshotV2 model={model} copy={copy} />
       <Panel testId="owner-customer-credit-outstanding">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +197,7 @@ function ExecutiveReport({ model, copy }) {
         </div>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <Panel>
           <SectionTitle icon={ShieldAlert} title={text(copy, 'ownerAttention', 'Owner attention')} subtitle={text(copy, 'ownerAttentionHint', 'Highest-priority ERP exceptions')} badge={`${scopedAlerts.length}`} tone="rose" />
           <div className="mt-4 space-y-2">
@@ -245,15 +245,15 @@ function FinancialReport({ model, copy }) {
   // Network revenue is not available bank cash. Real liquidity requires a
   // settled bank/Treasury ledger; never infer it from sales minus purchases.
   return (
-    <div data-testid="report-finance" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div data-testid="report-finance" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-3 sm:space-y-4">
+      <div className="owner-kpi-grid">
         <MetricCard label={text(copy, 'revenue', 'Revenue')} value={formatMoney(periodMetrics.totalSales)} icon={CircleDollarSign} tone="blue" trend={periodSalesChange} />
         <MetricCard label={text(copy, 'grossProfit', 'Gross profit')} value={formatMoney(periodMetrics.grossProfit)} icon={TrendingUp} tone="green" />
         <MetricCard label={text(copy, 'operatingExpense', 'Operating expense')} value={formatMoney(periodMetrics.totalExpenses)} icon={ReceiptText} tone="amber" />
         <MetricCard label={text(copy, 'netProfit', 'Net profit')} value={formatMoney(periodMetrics.netProfit)} icon={BadgeDollarSign} tone={periodMetrics.netProfit >= 0 ? 'violet' : 'rose'} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
         <Panel>
           <SectionTitle icon={BarChart3} title={text(copy, 'revenueTrend', 'Revenue trend')} subtitle={text(copy, 'revenueTrendHint', 'Verified daily revenue in the selected period')} badge={periodLabel} />
           <TrendChart data={revenueTrend} copy={copy} formatMoney={formatMoney} />
@@ -269,7 +269,7 @@ function FinancialReport({ model, copy }) {
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <Panel>
           <SectionTitle icon={ReceiptText} title={text(copy, 'expenseControl', 'Expense control')} subtitle={text(copy, 'expenseControlHint', 'Month-to-date spending by ERP category')} tone="amber" />
           <div className="mt-4 space-y-3">
@@ -310,8 +310,8 @@ function FinancialReport({ model, copy }) {
 function OperationsReport({ model, copy }) {
   const { formatMoney, consumption, inventoryOverview, periodPurchaseQuantity, periodPurchaseCost, periodLabel, supplierCount } = model;
   return (
-    <div data-testid="report-operations" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div data-testid="report-operations" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-3 sm:space-y-4">
+      <div className="owner-kpi-grid">
         <MetricCard label={text(copy, 'ingredientsUsed', 'Ingredients used')} value={compactNumber(consumption.totalQuantity, 2)} detail={text(copy, 'verifiedMovements', 'Verified stock movements')} icon={ShoppingBasket} tone="blue" />
         <MetricCard label={text(copy, 'consumptionCost', 'Consumption cost')} value={formatMoney(consumption.totalCost)} icon={Calculator} tone="violet" />
         <MetricCard label={text(copy, 'wasteCost', 'Waste cost')} value={formatMoney(consumption.wasteCost)} detail={`${compactNumber(consumption.wasteQuantity, 2)} ${text(copy, 'units', 'units')}`} icon={AlertTriangle} tone={consumption.wasteCost > 0 ? 'rose' : 'green'} />
@@ -337,7 +337,7 @@ function OperationsReport({ model, copy }) {
         </div>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <Panel>
           <SectionTitle icon={Truck} title={text(copy, 'procurementPulse', 'Procurement pulse')} subtitle={text(copy, 'procurementPulseHint', "Today's approved supplier receipts")} tone="blue" />
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -374,8 +374,8 @@ function PriceControlReport({ model, copy }) {
   const { formatMoney, priceReport, supplierComparisons, branchPriceInconsistencies, priceHistory } = model;
   const navigate = useNavigate();
   return (
-    <div data-testid="report-price-control" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div data-testid="report-price-control" className="w-full min-w-0 max-w-full overflow-x-hidden space-y-3 sm:space-y-4">
+      <div className="owner-kpi-grid">
         <MetricCard label={text(copy, 'targetMargin', 'Target margin')} value={`${priceReport.targetMargin}%`} icon={Target} tone="blue" />
         <MetricCard label={text(copy, 'averageMargin', 'Average margin')} value={priceReport.averageMargin == null ? '—' : `${priceReport.averageMargin.toFixed(1)}%`} icon={TrendingUp} tone={priceReport.averageMargin != null && priceReport.averageMargin >= priceReport.targetMargin ? 'green' : 'amber'} />
         <MetricCard label={text(copy, 'costIncreases', 'Cost increases')} value={compactNumber(priceReport.increaseCount)} detail={model.periodLabel} icon={ArrowUpRight} tone={priceReport.increaseCount ? 'rose' : 'green'} />
@@ -399,7 +399,7 @@ function PriceControlReport({ model, copy }) {
         </div>
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <Panel>
           <SectionTitle icon={Truck} title={text(copy, 'supplierComparison', 'Supplier rate comparison')} subtitle={text(copy, 'supplierComparisonHint', 'Latest recorded offer per supplier and product')} badge={`${supplierComparisons.length}`} tone="green" />
           <div className="mt-4 space-y-2">
