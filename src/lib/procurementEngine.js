@@ -12,7 +12,9 @@
  */
 
 import { supabase } from '@/api/supabaseClient';
-import { format } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { supplierOutstandingAmount } from './supplierOpenPayables.js';
+import { readAllPortalRows } from './portalReliability.js';
 import {normalizePurchaseInvoiceDates} from './purchaseInvoiceDates.js';
 
 // ── Approval Threshold ─────────────────────────────────────────────────────
@@ -336,16 +338,12 @@ export async function addInvoicePayment({
 
 // ── Overdue Detection ──────────────────────────────────────────────────────
 export function getOverdueInfo(invoice) {
-  if (!invoice.due_date || invoice.status === 'paid' || invoice.status === 'cancelled') {
+  const daysOverdue = invoice.due_date
+    ? differenceInCalendarDays(new Date(), parseISO(invoice.due_date))
+    : NaN;
+  if (!Number.isFinite(daysOverdue) || daysOverdue <= 0 || supplierOutstandingAmount(invoice) <= 0) {
     return { isOverdue: false, daysOverdue: 0, color: null };
   }
-
-  const today = new Date();
-  const due = new Date(invoice.due_date);
-  const diffMs = today - due;
-  const daysOverdue = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (daysOverdue <= 0) return { isOverdue: false, daysOverdue: 0, color: null };
 
   let color;
   if (daysOverdue <= 7) color = 'yellow';
@@ -356,61 +354,66 @@ export function getOverdueInfo(invoice) {
 }
 
 // ── Procurement KPIs ───────────────────────────────────────────────────────
-export function computeProcurementKPIs(invoices = [], payments = []) {
+export function readProcurementInvoices(scope) {
+  if (!scope.restaurant_id && !scope.created_by) throw new Error('Purchase invoice scope is unavailable');
+  return readAllPortalRows(() => {
+    let query = supabase.from('supplier_invoices').select('*');
+    if (scope.restaurant_id) query = query.eq('restaurant_id', scope.restaurant_id);
+    else query = query.eq('created_by', scope.created_by);
+    if (scope.branch) query = query.eq('branch', scope.branch);
+    return query.order('date', { ascending: false }).order('id', { ascending: true });
+  });
+}
+
+export function computeProcurementKPIs(invoices = []) {
   const today = format(new Date(), 'yyyy-MM-dd');
   const thisMonthStart = today.substring(0, 7) + '-01';
 
   // KPI must include Approved supplier invoices only
-  const approvedInvoices = invoices.filter(i => 
-    ['approved', 'auto_approved'].includes(i.approval_status) || 
-    ['approved', 'paid', 'partial'].includes(i.status)
+  const approvedInvoices = invoices.filter(i =>
+    !['draft', 'cancelled', 'canceled', 'void', 'voided', 'deleted', 'rejected'].includes(i.status) &&
+    i.approval_status !== 'rejected' &&
+    (['approved', 'auto_approved'].includes(i.approval_status) || ['approved', 'paid', 'partial'].includes(i.status))
   );
 
   // Use invoice transaction date (purchase date), never created_at
   const purchasesToday = approvedInvoices
     .filter(i => i.date === today)
-    .reduce((s, i) => s + (i.total_amount || 0), 0);
+    .reduce((s, i) => s + asFiniteNumber(i.total_amount), 0);
 
   const purchasesThisMonth = approvedInvoices
-    .filter(i => i.date >= thisMonthStart)
-    .reduce((s, i) => s + (i.total_amount || 0), 0);
+    .filter(i => i.date >= thisMonthStart && i.date <= today)
+    .reduce((s, i) => s + asFiniteNumber(i.total_amount), 0);
 
-  // Payables usually consider all non-cancelled invoices that are approved or at least not draft
-  const outstandingPayables = approvedInvoices
-    .filter(i => i.status !== 'paid' && i.status !== 'cancelled')
-    .reduce((s, i) => s + ((i.total_amount || 0) - (i.paid_amount || 0)), 0);
-
-  const overduePayables = approvedInvoices
-    .filter(i => {
-      const { isOverdue } = getOverdueInfo(i);
-      return isOverdue;
-    })
-    .reduce((s, i) => s + ((i.total_amount || 0) - (i.paid_amount || 0)), 0);
+  const outstandingPayables = roundMoney(approvedInvoices.reduce((sum, invoice) =>
+    sum + supplierOutstandingAmount(invoice), 0));
+  const overduePayables = roundMoney(approvedInvoices.reduce((sum, invoice) =>
+    sum + (getOverdueInfo(invoice).isOverdue ? supplierOutstandingAmount(invoice) : 0), 0));
 
   // Top supplier by total spend (Approved only)
-  const supplierSpend = {};
+  const supplierSpend = Object.create(null);
   approvedInvoices.forEach(i => {
     const name = i.supplier_name || 'Unknown';
-    supplierSpend[name] = (supplierSpend[name] || 0) + (i.total_amount || 0);
+    supplierSpend[name] = (supplierSpend[name] || 0) + asFiniteNumber(i.total_amount);
   });
   const topSupplier = Object.entries(supplierSpend).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
   // Most purchased product (Approved only)
-  const productQty = {};
+  const productQty = Object.create(null);
   approvedInvoices.forEach(i => {
-    (i.items || []).forEach(item => {
+    (Array.isArray(i.items) ? i.items : []).forEach(item => {
       const name = item.product_name || 'Unknown';
-      productQty[name] = (productQty[name] || 0) + (item.quantity || 0);
+      productQty[name] = (productQty[name] || 0) + asFiniteNumber(item.quantity);
     });
   });
   const mostPurchasedProduct = Object.entries(productQty).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
   const avgPurchaseCost = approvedInvoices.length > 0
-    ? approvedInvoices.reduce((s, i) => s + (i.total_amount || 0), 0) / approvedInvoices.length
+    ? approvedInvoices.reduce((s, i) => s + asFiniteNumber(i.total_amount), 0) / approvedInvoices.length
     : 0;
 
   const inventoryValueAdded = approvedInvoices
-    .reduce((s, i) => s + (i.subtotal || i.total_amount || 0), 0);
+    .reduce((s, i) => s + asFiniteNumber(i.subtotal ?? i.total_amount), 0);
 
   return {
     purchasesToday,
