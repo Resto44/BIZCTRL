@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import {
   BarChart3, ShoppingCart, DollarSign, AlertCircle, Package, TrendingUp, Clock, Star, Boxes
 } from 'lucide-react';
-import { computeProcurementKPIs, getOverdueInfo } from '@/lib/procurementEngine';
+import { readProcurementInvoices, computeProcurementKPIs, getOverdueInfo } from '@/lib/procurementEngine';
 import { Link } from 'react-router-dom';
 
 function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', bgColor = '' }) {
@@ -37,42 +37,22 @@ function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', bgC
 }
 
 export default function ProcurementDashboard() {
-  const { currency } = useLanguage();
+  const { currency, lang } = useLanguage();
   const { ownerFilter, activeRestaurant } = useTenant();
   const procurementScope = useMemo(() => {
-    if (ownerFilter?.branch) return { branch: ownerFilter.branch };
-    if (activeRestaurant?.id) return { restaurant_id: activeRestaurant.id };
-    return ownerFilter || {};
+    return {
+      restaurant_id: activeRestaurant?.id,
+      created_by: activeRestaurant?.id ? undefined : ownerFilter?.created_by,
+      branch: ownerFilter?.branch,
+    };
   }, [ownerFilter, activeRestaurant?.id]);
   const [filterBranch, setFilterBranch] = useState('all');
 
   // ── Fetch invoices ─────────────────────────────────────────────────────
-  const { data: invoices = [], isLoading } = useQuery({
-    queryKey: ['supplier_invoices', procurementScope],
-    queryFn: async () => {
-      let q = supabase.from('supplier_invoices').select('*').order('date', { ascending: false }).limit(5000);
-      if (procurementScope.branch) q = q.eq('branch', procurementScope.branch);
-      else if (procurementScope.restaurant_id) q = q.eq('restaurant_id', procurementScope.restaurant_id);
-      else if (procurementScope.created_by) q = q.eq('created_by', procurementScope.created_by);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!(procurementScope.created_by || procurementScope.branch || procurementScope.restaurant_id),
-  });
-
-  const { data: payments = [] } = useQuery({
-    queryKey: ['supplier_payments', procurementScope],
-    queryFn: async () => {
-      let q = supabase.from('supplier_payments').select('*').order('date', { ascending: false }).limit(5000);
-      if (procurementScope.branch) q = q.eq('branch', procurementScope.branch);
-      else if (procurementScope.restaurant_id) q = q.eq('restaurant_id', procurementScope.restaurant_id);
-      else if (procurementScope.created_by) q = q.eq('created_by', procurementScope.created_by);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!(procurementScope.created_by || procurementScope.branch || procurementScope.restaurant_id),
+  const { data: invoices = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['supplier_invoices', 'procurement', procurementScope],
+    queryFn: () => readProcurementInvoices(procurementScope),
+    enabled: Boolean(procurementScope.restaurant_id || procurementScope.created_by),
   });
 
   // ── Filter by branch ───────────────────────────────────────────────────
@@ -81,7 +61,7 @@ export default function ProcurementDashboard() {
   }, [invoices, filterBranch]);
 
   // ── KPIs ───────────────────────────────────────────────────────────────
-  const kpis = useMemo(() => computeProcurementKPIs(filteredInvoices, payments), [filteredInvoices, payments]);
+  const kpis = useMemo(() => computeProcurementKPIs(filteredInvoices), [filteredInvoices]);
 
   // ── Overdue invoices ───────────────────────────────────────────────────
   const overdueInvoices = useMemo(() => {
@@ -98,6 +78,13 @@ export default function ProcurementDashboard() {
 
   // ── Recent invoices ────────────────────────────────────────────────────
   const recentInvoices = filteredInvoices.slice(0, 5);
+
+  if (isError || !(procurementScope.restaurant_id || procurementScope.created_by)) {
+    return <div role="alert" className="space-y-3 p-4">
+      <p>{lang === 'fa' ? 'اطلاعات خرید در دسترس نیست.' : lang === 'ar' ? 'تعذّر تحميل بيانات المشتريات.' : 'Purchase data is unavailable.'}</p>
+      {(procurementScope.restaurant_id || procurementScope.created_by) && <Button onClick={() => refetch()}>{lang === 'fa' ? 'تلاش دوباره' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</Button>}
+    </div>;
+  }
 
   if (isLoading) {
     return (
