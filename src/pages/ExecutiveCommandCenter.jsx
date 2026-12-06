@@ -151,26 +151,26 @@ export default function ExecutiveCommandCenter() {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-5 mb-4">
-          <TabsTrigger value="overview" className="flex items-center gap-2">
+        <TabsList className="grid h-auto w-full grid-cols-5 mb-3">
+          <TabsTrigger value="overview" className="min-w-0 min-h-11 flex flex-col items-center gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2">
             <BarChart3 className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('overview')}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('overview')}</span>
           </TabsTrigger>
-          <TabsTrigger value="financials" className="flex items-center gap-2">
+          <TabsTrigger value="financials" className="min-w-0 min-h-11 flex flex-col items-center gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2">
             <TrendingUp className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('financials')}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('financials')}</span>
           </TabsTrigger>
-          <TabsTrigger value="cashflow" className="flex items-center gap-2">
+          <TabsTrigger value="cashflow" className="min-w-0 min-h-11 flex flex-col items-center gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2">
             <Zap className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('cash_flow')}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('cash_flow')}</span>
           </TabsTrigger>
-          <TabsTrigger value="alerts" className="flex items-center gap-2">
+          <TabsTrigger value="alerts" className="min-w-0 min-h-11 flex flex-col items-center gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2">
             <AlertTriangle className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('alerts')}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('alerts')}</span>
           </TabsTrigger>
-          <TabsTrigger value="branches" className="flex items-center gap-2">
+          <TabsTrigger value="branches" className="min-w-0 min-h-11 flex flex-col items-center gap-1 whitespace-normal px-1 text-center text-xs sm:flex-row sm:gap-2">
             <BarChart3 className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('branches')}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('branches')}</span>
           </TabsTrigger>
         </TabsList>
 
