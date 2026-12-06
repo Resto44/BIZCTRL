@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createTikTokPixel, TIKTOK_MARKETING_CONSENT_KEY } from '../src/lib/tiktokPixel';
+import { createTikTokPixel, ownerSignupMeasurement, TIKTOK_MARKETING_CONSENT_KEY } from '../src/lib/tiktokPixel';
 
 function setup(initial = null, options = {}) {
   let stored = initial;
@@ -105,4 +105,20 @@ describe('TikTok marketing preferences UI', () => {
     const s = setup('granted'); s.win.location.search = '?ttclid=TEST_click-id.123';
     expect(s.pixel.update('/')).toBe(true);
   });
+});
+
+it('attaches server measurement only to consented production owner signup', () => {
+  const s = setup('granted');
+  Object.assign(s.win.location, { pathname: '/erp-register', search: '?owner=1' });
+  const doc = { cookie: 'other=not-shared; _ttp=demo.123' };
+  const read = () => ownerSignupMeasurement(s.win, doc, true, 'DC58ITRC77U8S1HK7T1G');
+  expect(read()).toEqual({ bizctrl_tiktok_signup_v1: { consent: true, ttp: 'demo.123' } });
+  s.win.location.search += '&token=invitation';
+  expect(read()).toEqual({});
+  s.win.location.search = '?owner=1';
+  s.win.navigator.globalPrivacyControl = true;
+  expect(read()).toEqual({});
+  s.win.navigator.globalPrivacyControl = false;
+  s.consent('denied');
+  expect(read()).toEqual({});
 });

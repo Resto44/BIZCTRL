@@ -70,10 +70,12 @@ export default function TikTokPixel() {
       setShowChoices(true);
       return;
     }
+    const pixelWasLoaded = Boolean(document.getElementById('bizctrl-tiktok-pixel'));
     setChoice(value);
     setShowChoices(false);
     window.dispatchEvent(new Event('bizctrl:marketing-consent-changed'));
-    if (document.getElementById('bizctrl-tiktok-pixel')) window.location.reload();
+    // Refresh synchronously loads the pixel on first opt-in. Reload only on withdrawal.
+    if (pixelWasLoaded && value === 'denied') window.location.reload();
   }
 
   return (
