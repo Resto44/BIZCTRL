@@ -156,7 +156,7 @@ export default function BranchAnalytics() {
   }));
 
   return (
-    <div className="space-y-5 pb-20">
+    <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">
       <PageHeader title="Enterprise Branch Dashboard" />
 
       {/* ── Range Selector ── */}
@@ -184,7 +184,7 @@ export default function BranchAnalytics() {
         <>
           {/* ── Top / Worst Branch ── */}
           {branchMetrics.length > 1 && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="owner-kpi-grid">
               {topBranch && (
                 <Card className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30">
                   <CardContent className="p-3">
@@ -292,7 +292,7 @@ export default function BranchAnalytics() {
                     : <span className="ml-auto text-[10px] font-bold text-red-500 flex items-center gap-0.5"><ArrowDownRight className="w-3 h-3" />{Math.abs(b.growth).toFixed(1)}%</span>
                   }
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="owner-kpi-grid">
                   {[
                     { label: 'Sales', value: fmt(b.sales), color: 'text-blue-600' },
                     { label: 'Purchases', value: fmt(b.purchases), color: 'text-amber-600' },

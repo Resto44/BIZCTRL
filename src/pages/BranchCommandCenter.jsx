@@ -58,7 +58,7 @@ function BranchDashboard({ branch, sales, purchases, expenses, employees, curren
   return (
     <div className="space-y-3">
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="owner-kpi-grid">
         {[
           { label: 'Revenue',    value: fmt(revenue),   color: 'text-blue-600' },
           { label: 'Profit',     value: fmt(profit),    color: profit >= 0 ? 'text-emerald-600' : 'text-red-500' },
@@ -161,7 +161,7 @@ export default function BranchCommandCenter() {
   const activeBranch = selectedBranch || branches[0]?.name;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between pt-1">
         <div>

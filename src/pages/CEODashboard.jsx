@@ -290,18 +290,18 @@ export default function CEODashboard() {
   const isLoading = loadingTodaySales || loadingMonthSales || loadingYearSales || loadingPurchases;
 
   return (
-    <div className="space-y-5 pb-20">
+    <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">
       <PageHeader title="CEO Dashboard" />
 
       <BranchSelect value={branch} onChange={setBranch} includeAll />
 
       {isLoading ? (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="owner-kpi-grid">
           {Array.from({ length: 16 }).map((_, i) => (
             <Card key={i} className="border border-border/50">
               <CardContent className="p-4">
-                <div className="h-4 w-24 bg-muted rounded mb-3 animate-pulse" />
-                <div className="h-7 w-32 bg-muted rounded mb-1 animate-pulse" />
+                <div className="h-4 w-24 max-w-full bg-muted rounded mb-3 animate-pulse" />
+                <div className="h-7 w-32 max-w-full bg-muted rounded mb-1 animate-pulse" />
                 <div className="h-3 w-20 bg-muted rounded animate-pulse" />
               </CardContent>
             </Card>
@@ -310,7 +310,7 @@ export default function CEODashboard() {
       ) : (
         <>
           <SectionTitle>Today</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="owner-kpi-grid">
             <KpiCard title="Today's Revenue" value={fmt(kpis.todayRevenue)} icon={DollarSign} color="blue" subtitle="All sales today" />
             <KpiCard title="Today's Purchases" value={fmt(kpis.todayPurchases)} icon={ShoppingCart} color="amber" subtitle="Approved invoices" />
             <KpiCard title="Today's Gross Profit" value={fmt(kpis.todayGrossProfit)} icon={TrendingUp} color={kpis.todayGrossProfit >= 0 ? 'green' : 'red'} subtitle="Revenue − Purchases" />
@@ -318,19 +318,19 @@ export default function CEODashboard() {
           </div>
 
           <SectionTitle>Monthly</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="owner-kpi-grid">
             <KpiCard title="Monthly Revenue" value={fmt(kpis.monthlyRevenue)} icon={DollarSign} color="blue" subtitle="This month" />
             <KpiCard title="Monthly Profit" value={fmt(kpis.monthlyProfit)} icon={TrendingUp} color={kpis.monthlyProfit >= 0 ? 'green' : 'red'} subtitle="Net this month" />
           </div>
 
           <SectionTitle>Year to Date</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="owner-kpi-grid">
             <KpiCard title="Year Revenue" value={fmt(kpis.yearRevenue)} icon={DollarSign} color="indigo" subtitle="YTD" />
             <KpiCard title="Year Profit" value={fmt(kpis.yearProfit)} icon={TrendingUp} color={kpis.yearProfit >= 0 ? 'green' : 'red'} subtitle="YTD net profit" />
           </div>
 
           <SectionTitle>Financial Position</SectionTitle>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="owner-kpi-grid">
             <KpiCard title="Receivable" value={fmt(kpis.receivable)} icon={CreditCard} color="cyan" subtitle="Open customer debts" />
             <KpiCard title="Payable" value={fmt(kpis.payable)} icon={Banknote} color="orange" subtitle="Outstanding to suppliers" />
             <KpiCard title="Cash Register" value={fmt(kpis.cashRegister)} icon={Wallet} color="green" subtitle="Latest closing cash" />
@@ -339,7 +339,7 @@ export default function CEODashboard() {
           </div>
 
           <SectionTitle>Ratios (Monthly)</SectionTitle>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="owner-kpi-grid">
             <KpiCard title="Profit Margin" value={`${kpis.profitMargin.toFixed(1)}%`} icon={BarChart3} color="purple" subtitle="Net / Sales" />
             <KpiCard title="Expense Ratio" value={`${kpis.expenseRatio.toFixed(1)}%`} icon={Target} color="orange" subtitle="Exp / Sales" />
             <KpiCard title="Purchase Ratio" value={`${kpis.purchaseRatio.toFixed(1)}%`} icon={Zap} color="red" subtitle="Purch / Sales" />

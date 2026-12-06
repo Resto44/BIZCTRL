@@ -98,7 +98,7 @@ export default function InventoryCommandCenter() {
   const fmt = (n) => `${currency}${(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between pt-1">
         <div>
@@ -116,7 +116,7 @@ export default function InventoryCommandCenter() {
       </div>
 
       {/* KPI row */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="owner-kpi-grid">
         <Card className="border-blue-100">
           <CardContent className="p-3">
             <p className="text-lg font-bold text-blue-600">{fmt(totalValue)}</p>
@@ -162,7 +162,7 @@ export default function InventoryCommandCenter() {
           </div>
 
           {/* Quick actions */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="owner-kpi-grid">
             <Button variant="outline" className="h-9 text-xs gap-1" asChild>
               <Link to="/inventory-transfers"><ArrowLeftRight className="w-3 h-3" />{t('transfers')}</Link>
             </Button>

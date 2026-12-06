@@ -535,3 +535,23 @@ html[dir='rtl'] .treasury-tab-trigger > svg {
     padding-inline: 0.625rem;
   }
 }
+
+/* Owner dashboard KPIs size to the available panel, including beside the sidebar. */
+.owner-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, calc((100% - 2.25rem) / 4))), 1fr));
+  align-items: stretch;
+  gap: .75rem;
+}
+.owner-kpi-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .owner-kpi-grid { gap: .5rem; }
+}
+.owner-kpi-label {
+  line-height: 1.25;
+  min-block-size: 2.5em;
+}

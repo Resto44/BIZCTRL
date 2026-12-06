@@ -111,7 +111,7 @@ export default function ProcurementDashboard() {
       <BranchSelect value={filterBranch} onChange={setFilterBranch} includeAll />
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="owner-kpi-grid">
         <KpiCard icon={ShoppingCart} label="Purchases Today" value={`${currency}${kpis.purchasesToday.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="text-blue-600" />
         <KpiCard icon={TrendingUp} label="This Month" value={`${currency}${kpis.purchasesThisMonth.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="text-indigo-600" />
         <KpiCard icon={DollarSign} label="Outstanding Payables" value={`${currency}${kpis.outstandingPayables.toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="text-orange-600" bgColor={kpis.outstandingPayables > 0 ? 'bg-orange-50/30' : ''} />

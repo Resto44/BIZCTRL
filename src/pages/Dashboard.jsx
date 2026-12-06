@@ -309,7 +309,7 @@ export default function Dashboard() {
         currency={currency}
       />
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
+      <div className="owner-kpi-grid mb-3">
         <KPICard label={t('total_sales')} value={formatCurrency(metrics.totalSales, currency)} sublabel={vsLabel(metrics.totalSales, prevMetrics.totalSales)} icon={DollarSign} />
         <KPICard label={t('total_purchase_cost')} value={formatCurrency(metrics.totalPurchaseCost, currency)} sublabel={vsLabel(metrics.totalPurchaseCost, prevMetrics.totalPurchaseCost)} icon={ShoppingCart} color="text-amber-500" />
         <KPICard label={t('profit')} value={formatCurrency(metrics.profit, currency)} sublabel={vsLabel(metrics.profit, prevMetrics.profit)} icon={metrics.profit >= 0 ? TrendingUp : TrendingDown} color={metrics.profit >= 0 ? 'text-emerald-500' : 'text-red-500'} />
@@ -328,7 +328,7 @@ export default function Dashboard() {
             <Scale className="w-3 h-3" /> {t('settlement')}
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="owner-kpi-grid">
           <div className="bg-white dark:bg-background rounded-lg p-2 text-center">
             <p className="text-xs text-muted-foreground">{t('owner_network')}</p>
             <p className={`text-sm font-bold ${walletBalances.ownerNetwork >= 0 ? 'text-blue-600' : 'text-red-500'}`}>
@@ -359,7 +359,7 @@ export default function Dashboard() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
+      <div className="owner-kpi-grid mb-3">
         <KPICard label={t('credit_pct')} value={formatPct(metrics.creditPct)} icon={AlertTriangle} color="text-orange-500" />
         <div className="bg-muted/30 rounded-xl p-3 flex items-center justify-center">
           <div className="text-center">

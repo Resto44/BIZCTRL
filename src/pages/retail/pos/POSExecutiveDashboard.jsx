@@ -85,7 +85,7 @@ export default function POSExecutiveDashboard() {
     }
     return (
       <>
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
+        <section className="owner-kpi-grid 2xl:!grid-cols-6">
           <POSMetricCard label={translateLiteral('Net sales')} value={formatMoney(executive.sales, { maximumFractionDigits: 0 })} hint={`${formatNumber(executive.transactionCount)} ${translateLiteral('transactions')}`} icon={TrendingUp} tone="green" />
           <POSMetricCard label={translateLiteral('Purchases')} value={formatMoney(executive.purchases, { maximumFractionDigits: 0 })} hint={translateLiteral('Selected period')} icon={ShoppingCart} tone="blue" />
           <POSMetricCard label={translateLiteral('Expenses')} value={formatMoney(executive.expenses, { maximumFractionDigits: 0 })} hint={translateLiteral('Selected period')} icon={ReceiptText} tone="amber" />

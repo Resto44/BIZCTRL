@@ -523,7 +523,7 @@ export default function FinancialKPIs({ branch }) {
       </SectionCard>
 
       {/* ── Secondary KPIs ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="owner-kpi-grid">
         <KPICard
           label={lbl.customer_receivables}
           value={fmt(metrics.customerReceivables)}
