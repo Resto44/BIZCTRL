@@ -122,3 +122,16 @@ export function createTikTokPixel({ window: win, document: doc, pixelId, product
 
   return { enabled, update };
 }
+
+export function ownerSignupMeasurement(win, doc, production, pixelId) {
+  if (!production || !allowedOrigin(win) || pixelId !== 'DC58ITRC77U8S1HK7T1G' ||
+      !privacyAllows(win) || win.location.pathname !== '/erp-register') return {};
+  const query = new URLSearchParams(win.location.search);
+  if (query.get('owner') !== '1' || query.has('token')) return {};
+  const marker = { consent: true };
+  try {
+    const cookie = /(?:^|;\s*)_ttp=([A-Za-z0-9._-]{1,160})(?:;|$)/.exec(doc.cookie);
+    if (cookie) marker.ttp = cookie[1];
+  } catch { /* Cookie access is optional. */ }
+  return { bizctrl_tiktok_signup_v1: marker };
+}
