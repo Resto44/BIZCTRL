@@ -45,7 +45,7 @@ describe('Owner Dashboard mobile responsiveness contract', () => {
     const header = owner.slice(owner.indexOf('data-testid="owner-report-center"'), owner.indexOf('data-testid="owner-report-nav"'));
     expect(owner).toContain('space-y-3 px-0 pb-4 pt-0 sm:mt-0 sm:space-y-4');
     expect(header).toContain('p-3 shadow-');
-    expect(header).toContain('sm:p-6');
+    expect(header).toContain('sm:p-4');
     expect(header).toContain('flex flex-col gap-2.5 sm:gap-4');
     expect(header).toContain('data-testid="owner-mobile-live"');
     expect(header).toContain('sm:hidden');
