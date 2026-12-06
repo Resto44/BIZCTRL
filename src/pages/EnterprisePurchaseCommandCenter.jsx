@@ -74,7 +74,7 @@ import PurchaseInvoiceForm from '@/components/purchases/PurchaseInvoiceForm';
 
 // ── Procurement engine ────────────────────────────────────────────────────────
 import {
-  computeProcurementKPIs,
+  readProcurementInvoices, computeProcurementKPIs,
   deletePurchaseInvoiceWithRollback,
   getOverdueInfo,
 } from '@/lib/procurementEngine';
@@ -132,9 +132,11 @@ export default function EnterprisePurchaseCommandCenter() {
       : { overview: 'Overview', invoices: 'Invoices', analytics: 'Analytics' };
   const { ownerFilter, activeRestaurant, branches } = useTenant();
   const procurementScope = useMemo(() => {
-    if (ownerFilter?.branch) return { branch: ownerFilter.branch };
-    if (activeRestaurant?.id) return { restaurant_id: activeRestaurant.id };
-    return ownerFilter || {};
+    return {
+      restaurant_id: activeRestaurant?.id,
+      created_by: activeRestaurant?.id ? undefined : ownerFilter?.created_by,
+      branch: ownerFilter?.branch,
+    };
   }, [ownerFilter, activeRestaurant?.id]);
   const { role } = useRole();
   const qc = useQueryClient();
@@ -153,42 +155,10 @@ export default function EnterprisePurchaseCommandCenter() {
   const [showFilters, setShowFilters] = useState(false);
 
   // ── Data fetching ───────────────────────────────────────────────────────────
-  const { data: invoices = [], isLoading: loadingInvoices, refetch } = useQuery({
-    queryKey: ['supplier_invoices', procurementScope],
-    queryFn: async () => {
-      let q = supabase
-        .from('supplier_invoices')
-        .select('*')
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (procurementScope.branch) q = q.eq('branch', procurementScope.branch);
-      else if (procurementScope.restaurant_id) q = q.eq('restaurant_id', procurementScope.restaurant_id);
-      else if (procurementScope.created_by) q = q.eq('created_by', procurementScope.created_by);
-      const { data, error } = await q;
-      if (error) { console.warn('[EPCC] invoices fetch error:', error.message); return []; }
-      return data || [];
-    },
-    staleTime: 120_000,
-    enabled: !!(procurementScope.created_by || procurementScope.branch || procurementScope.restaurant_id),
-  });
-
-  const { data: payments = [] } = useQuery({
-    queryKey: ['supplier_payments', procurementScope],
-    queryFn: async () => {
-      let q = supabase
-        .from('supplier_payments')
-        .select('*')
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (procurementScope.branch) q = q.eq('branch', procurementScope.branch);
-      else if (procurementScope.restaurant_id) q = q.eq('restaurant_id', procurementScope.restaurant_id);
-      else if (procurementScope.created_by) q = q.eq('created_by', procurementScope.created_by);
-      const { data, error } = await q;
-      if (error) { console.warn('[EPCC] payments fetch error:', error.message); return []; }
-      return data || [];
-    },
-    staleTime: 120_000,
-    enabled: !!(procurementScope.created_by || procurementScope.branch || procurementScope.restaurant_id),
+  const { data: invoices = [], isLoading: loadingInvoices, isError, refetch } = useQuery({
+    queryKey: ['supplier_invoices', 'procurement', procurementScope],
+    queryFn: () => readProcurementInvoices(procurementScope),
+    enabled: Boolean(procurementScope.restaurant_id || procurementScope.created_by),
   });
 
   // ── Delete mutation ─────────────────────────────────────────────────────────
@@ -243,8 +213,8 @@ export default function EnterprisePurchaseCommandCenter() {
   }, [branchFiltered, filterStatus, searchQuery, branches, lang]);
 
   const kpis = useMemo(() =>
-    computeProcurementKPIs(branchFiltered, payments),
-    [branchFiltered, payments]
+    computeProcurementKPIs(branchFiltered),
+    [branchFiltered]
   );
 
   const overdueInvoices = useMemo(() =>
@@ -296,6 +266,13 @@ export default function EnterprisePurchaseCommandCenter() {
   const clearSearch = useCallback(() => setSearchQuery(''), []);
 
   // ── Loading state ───────────────────────────────────────────────────────────
+  if (isError || !(procurementScope.restaurant_id || procurementScope.created_by)) {
+    return <div role="alert" className="space-y-3 p-4">
+      <p>{lang === 'fa' ? 'اطلاعات خرید در دسترس نیست.' : lang === 'ar' ? 'تعذّر تحميل بيانات المشتريات.' : 'Purchase data is unavailable.'}</p>
+      {(procurementScope.restaurant_id || procurementScope.created_by) && <Button onClick={() => refetch()}>{lang === 'fa' ? 'تلاش دوباره' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</Button>}
+    </div>;
+  }
+
   if (loadingInvoices) {
     return (
       <div className="px-3 pt-4 pb-24 max-w-2xl mx-auto">
