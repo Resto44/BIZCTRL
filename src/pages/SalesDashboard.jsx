@@ -25,7 +25,7 @@ function KPICard({ label, value, prev, currency }) {
   const change = prev > 0 ? ((value - prev) / prev) * 100 : null;
   return (
     <Card className="p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="owner-kpi-label text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-bold mt-0.5">{formatCurrency(value, currency)}</p>
       {change !== null && (
         <div className={`flex items-center gap-1 mt-0.5 text-xs font-medium ${change >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
@@ -312,7 +312,7 @@ export default function SalesDashboard() {
       </div>
 
       {/* KPI Cards — dynamic based on Sales Sources */}
-      <div className="grid grid-cols-2 gap-2 mb-4">
+      <div className="owner-kpi-grid mb-3">
         <KPICard label="Total Revenue" value={totalCurrent} prev={totalPrev} currency={currency} />
         {/* Legacy system sources */}
         {revenueSources.find(s => s.system_key === 'cash')?.included_in_dashboard_kpi !== false && (
