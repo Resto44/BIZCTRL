@@ -15,8 +15,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Wifi, Plus, Edit2, Trash2, CheckCircle, XCircle, Building2, ArrowLeftRight, BarChart3, LayoutDashboard,
-  TrendingUp, TrendingDown, DollarSign, AlertTriangle, RefreshCw, Search, Save,
-  Smartphone, Network, FileCheck
+  AlertTriangle, RefreshCw, Search, Save,
+  Smartphone, FileCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

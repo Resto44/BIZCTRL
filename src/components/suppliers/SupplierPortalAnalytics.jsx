@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import { BarChart3,CalendarDays,CheckCircle2,Clock3,FileText,Truck,Wallet } from 'lucide-react';
+import { BarChart3,CalendarDays,CheckCircle2,Clock3,FileText,Wallet } from 'lucide-react';
 import { riyadhDate,supplierPeriodRange,supplierPortalAnalytics } from '@/lib/supplierPortalAnalytics';
 
 const WORDS={

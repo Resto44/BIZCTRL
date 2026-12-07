@@ -6,7 +6,7 @@ import {Card,CardContent} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {toast} from 'sonner';
-import {RefreshCw,ShieldCheck,AlertTriangle,Truck,CheckCircle2} from 'lucide-react';
+import {RefreshCw,AlertTriangle,Truck,CheckCircle2} from 'lucide-react';
 
 // The manager reviews declared cash/card figures against canonical finalized
 // Sales Closings. "Matched" is permitted only by an atomic server-side RPC.

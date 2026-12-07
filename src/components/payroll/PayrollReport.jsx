@@ -15,7 +15,7 @@ import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
 import { summarizePayrollWorkspace, filterPayrollWorkspace, payrollBranchScope } from '@/lib/payrollWorkspaceSummary';
 import PayrollBatchPayment from './PayrollBatchPayment';
 import PayrollRefund from './PayrollRefund';
-import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
+import { Download, CheckCircle2, AlertTriangle  } from 'lucide-react';
 
 const STATUS_COLORS = {
   draft: 'bg-secondary text-secondary-foreground',

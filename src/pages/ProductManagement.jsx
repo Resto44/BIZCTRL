@@ -34,7 +34,7 @@ import { getProductCatalogCounts, setBranchProductAssortment } from '@/lib/produ
 import RestaurantMaterialImport from '@/components/restaurant-pos/RestaurantMaterialImport';
 import RestaurantProductWorkspace, { RawMaterialCatalog } from '@/components/restaurant-pos/RestaurantProductWorkspace';
 import {readAllPortalRows} from '@/lib/portalReliability';
-import { restaurantMaterialFilter } from '@/lib/restaurantProducts';
+import '@/lib/restaurantProducts';
 import { isRestaurantPOSPortal, isSupermarketProductPortal } from '@/lib/productImportAccess';
 
 const PRODUCT_QUERY_LIMIT = 2_000;

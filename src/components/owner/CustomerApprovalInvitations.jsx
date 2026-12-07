@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, ClipboardCopy, Link2, Mail, RefreshCw, Search, ShieldCheck, UserRound, XCircle } from 'lucide-react';
+import { ClipboardCopy, Link2, Mail, RefreshCw, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { supabase } from '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import { customerPortalRpc } from '@/lib/customerPortal';
