@@ -76,6 +76,13 @@ describe('canonical purchase calculation flow', () => {
     expect(allocated[1].effective_unit_cost).toBe(88.16);
   });
 
+  it('keeps landed-cost shares nonnegative when several lines round upward', () => {
+    const items = Array.from({ length: 4 }, () => line({ quantity: 1, unit_cost: 1, discount: 0, tax: 0 }));
+    const allocated = distributeAdditionalCosts(items, [{ amount: 0.02 }]);
+    expect(allocated.map(item => item.allocated_additional_cost)).toEqual([0.01, 0, 0.01, 0]);
+    expect(allocated.map(item => item.effective_unit_cost)).toEqual([1.01, 1, 1.01, 1]);
+  });
+
   it('uses the canonical grand total for payment state', () => {
     const { grandTotal } = calcInvoiceTotals([line({ quantity: 2, unit_cost: 125 })], [{ type: 'delivery', amount: 50 }]);
 

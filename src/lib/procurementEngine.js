@@ -439,14 +439,15 @@ export function distributeAdditionalCosts(items = [], additionalCosts = []) {
   const subtotal = roundMoney(normalizedItems.reduce((sum, item) => sum + item.line_total, 0));
   if (subtotal === 0) return normalizedItems;
 
+  let cumulativeLineTotal = 0;
   let allocated = 0;
   return normalizedItems.map((item, index) => {
-    // Assign any rounding remainder to the last line so allocated costs always
-    // reconcile exactly to the document-level additional-cost total.
-    const allocatedCost = index === normalizedItems.length - 1
-      ? roundMoney(totalAdditional - allocated)
-      : roundMoney(totalAdditional * (item.line_total / subtotal));
-    allocated = roundMoney(allocated + allocatedCost);
+    cumulativeLineTotal = roundMoney(cumulativeLineTotal + item.line_total);
+    const cumulativeTarget = index === normalizedItems.length - 1
+      ? totalAdditional
+      : roundMoney(totalAdditional * (cumulativeLineTotal / subtotal));
+    const allocatedCost = roundMoney(cumulativeTarget - allocated);
+    allocated = cumulativeTarget;
     return {
       ...item,
       allocated_additional_cost: allocatedCost,
