@@ -190,7 +190,7 @@ export default function CashShortageManager({ branch, dateFrom, dateTo }) {
       restaurant_id: activeRestaurantId,
       ...(branch && branch !== 'all' ? { branch } : {}),
       ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-    }, '-date', 100),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });
