@@ -83,6 +83,30 @@ describe('canonical purchase calculation flow', () => {
     expect(allocated.map(item => item.effective_unit_cost)).toEqual([1.01, 1, 1.01, 1]);
   });
 
+  it('matches PostgreSQL numeric half-up allocation at exact half-cent ties', () => {
+    const items = [line({ unit_cost: 0.69 }), line({ unit_cost: 0.09 })];
+    const charges = [{ amount: 1.17 }];
+    const allocated = distributeAdditionalCosts(items, charges);
+    expect(allocated.map(item => item.allocated_additional_cost)).toEqual([1.04, 0.13]);
+    expect(allocated.map(item => item.effective_unit_cost)).toEqual([1.73, 0.22]);
+    const reversed = distributeAdditionalCosts([...items].reverse(), charges);
+    expect(reversed.map(item => item.allocated_additional_cost)).toEqual([0.14, 1.03]);
+  });
+
+  it('reconciles nonnegative shares for uneven lines with discounts and tax', () => {
+    const items = [
+      line({ quantity: 1.5, unit_cost: 2, discount: 0.25, tax: 15 }),
+      line({ quantity: 2, unit_cost: 0.79 }),
+      line({ quantity: 1, unit_cost: 0 }),
+      line({ quantity: 3, unit_cost: 0.25 }),
+    ];
+    const charges = [{ amount: 0.03 }, { amount: 0.08 }];
+    const allocated = distributeAdditionalCosts(items, charges);
+    expect(allocated.map(item => item.allocated_additional_cost)).toEqual([0.06, 0.03, 0, 0.02]);
+    expect(allocated.reduce((sum, item) => sum + Math.round(item.allocated_additional_cost * 100), 0)).toBe(11);
+    expect(distributeAdditionalCosts(items, [])).toEqual(items.map(normalizePurchaseLine));
+  });
+
   it('uses the canonical grand total for payment state', () => {
     const { grandTotal } = calcInvoiceTotals([line({ quantity: 2, unit_cost: 125 })], [{ type: 'delivery', amount: 50 }]);
 
