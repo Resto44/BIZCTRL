@@ -86,7 +86,8 @@ export default function ExpenseAnalytics({ expenses, categories = [], externalBr
     const map = {};
     filtered.forEach(e => {
       const key=branchKey(e);
-      const b=key==='all'?'Shared':(branches.find(br=>br.key===key||br.id===e.branch_id)?.label||key);
+      const matched=e.branch_id ? branches.find(br=>br.id===e.branch_id) : branches.find(br=>(br.branch_key||br.key)===key);
+      const b=matched?.label||matched?.name||(key==='all'&&!e.branch_id?'Shared':key);
       map[b]=(map[b]||0)+expenseAmount(e);
     });
     return Object.entries(map).map(([name, value]) => ({ name, value }))
