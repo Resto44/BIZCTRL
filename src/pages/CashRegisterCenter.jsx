@@ -62,7 +62,7 @@ export default function CashRegisterCenter() {
       restaurant_id: activeRestaurantId,
       status: 'Pending',
       ...(effectiveBranch !== 'all' ? { branch: effectiveBranch } : {}),
-    }, '-date', 50),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
@@ -229,7 +229,7 @@ function OwnerInjectionHistory({ branch, user, currency }) {
     queryFn: () => readCashRows('OwnerCashInjection', {
       restaurant_id: activeRestaurantId,
       ...(branch !== 'all' ? { branch } : {}),
-    }, '-date', 200),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });
