@@ -1,12 +1,12 @@
 import { isReportFixedCategory, invalidateExpenseClosingContext } from '@/lib/expenseConfiguration';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { deleteExpenseRecord } from '@/lib/expenseDeletion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44, supabase } from '@/api/base44Client';
 import { useLanguage } from '@/lib/LanguageContext';
 import PageHeader from '@/components/shared/PageHeader';
-import BranchSelect from '@/components/shared/BranchSelect';
+import { expenseBranchKey, expenseCategoryId, expenseCategoryOptions, effectiveExpenseCategory, expenseRowInScope } from '@/lib/expenseScope';
 import EmptyState from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -135,7 +135,7 @@ function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false
 
 export default function Expenses() {
   const { t, currency, lang } = useLanguage();
-  const { branches, ownerFilter, activeRestaurant } = useTenant();
+  const { branches, activeRestaurant, isBranchScoped } = useTenant();
   const { role, user, can } = useRole();
   const { selectedBranchId, selectedBranchKey, isAllBranches, setSelectedBranchId } = useBranchScope();
   const qc = useQueryClient();
@@ -143,7 +143,8 @@ export default function Expenses() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const filterBranch = isAllBranches ? 'all' : (selectedBranchKey || 'all');
+  const scopeReady = Boolean(activeRestaurant?.id && (isAllBranches ? !isBranchScoped : selectedBranchId));
+  const copy = (fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
   const [showScanner, setShowScanner] = useState(false);
   const [scannedData, setScannedData] = useState(null);
   const [expenseMonth,setExpenseMonth] = useState(riyadhCurrentMonth);
@@ -173,46 +174,45 @@ export default function Expenses() {
 
   // Canonical and legacy records are both restricted by restaurant server-side.
   // The legacy path accepts only null-UUID rows of the selected branch key.
-  const { data: expenses = [], isLoading } = useQuery({
-    queryKey: ['expenses', activeRestaurant?.id, selectedBranchId],
+  const { data: expenses = [], isLoading, isError: expensesError, isSuccess: expensesReady, refetch: retryExpenses } = useQuery({
+    queryKey: ['expenses', activeRestaurant?.id, selectedBranchId, selectedBranchKey],
     queryFn: async () => {
       if (!activeRestaurant?.id) return [];
       const baseQuery = () => supabase.from('expenses').select('*')
         .eq('restaurant_id', activeRestaurant.id)
-        .order('date', { ascending: false })
-        .limit(2000);
-      if (isAllBranches) {
-        const { data, error } = await baseQuery();
-        if (error) throw error;
-        return data || [];
-      }
-      if (!selectedBranchId || !selectedBranchKey) return [];
+        .order('date', { ascending: false }).order('id');
+      if (isAllBranches) return readAllPortalRows(baseQuery);
+      if (!selectedBranchId) throw Error('Branch scope unavailable');
       const [canonical, legacy] = await Promise.all([
-        baseQuery().eq('branch_id', selectedBranchId),
-        baseQuery().is('branch_id', null).eq('branch_key', selectedBranchKey),
+        readAllPortalRows(() => baseQuery().eq('branch_id', selectedBranchId)),
+        selectedBranchKey ? readAllPortalRows(() => baseQuery().is('branch_id', null).eq('branch_key', selectedBranchKey)) : Promise.resolve([]),
       ]);
-      if (canonical.error || legacy.error) throw canonical.error || legacy.error;
-      return Array.from(new Map([...(canonical.data || []), ...(legacy.data || [])]
-        .map((record) => [record.id, record])).values());
+      return Array.from(new Map([...canonical, ...legacy]
+        .filter(row => expenseRowInScope(row, selectedBranchId, selectedBranchKey))
+        .map(record => [record.id, record])).values()).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(a.id).localeCompare(String(b.id)));
     },
     staleTime: 120000,
-    enabled: Boolean(activeRestaurant?.id),
+    enabled: scopeReady,
   });
 
-  const { data: categories = [], isSuccess: categoriesReady } = useExpenseCategories();
+  const { data: categories = [], isSuccess: categoriesReady, isError: categoriesError, refetch: retryCategories } = useExpenseCategories();
+  const availableCategories = expenseCategoryOptions(categories, {branchId: isAllBranches ? null : selectedBranchId, type: expenseType, usedIds: expenses.map(expenseCategoryId)});
+  const selectedCategory = effectiveExpenseCategory(expenseCategory, availableCategories);
+  useEffect(() => { setExpenseCategory('all'); }, [activeRestaurant?.id, selectedBranchId]);
+  useEffect(() => { if (categoriesReady && selectedCategory !== expenseCategory) setExpenseCategory(selectedCategory); }, [categoriesReady, selectedCategory, expenseCategory]);
   // Salaries are sensitive: use the existing employee read RLS plus payroll permission.
   // Only owners see the all-branch payroll budget; scoped users see an authorized branch.
   const payrollAllowed = role === 'owner' || (can?.viewPayroll === true && can?.viewEmployees === true && !isAllBranches && !!selectedBranchId);
   const payrollBudget = useQuery({
     queryKey:['employee-fixed-budget',activeRestaurant?.id,user?.id,role,isAllBranches?'all':selectedBranchId,selectedBranchKey],
-    enabled:!!activeRestaurant?.id && payrollAllowed,
+    enabled:scopeReady && payrollAllowed,
     staleTime:0,
     queryFn:()=>readAllPortalRows(()=>{
       let q=supabase.from('employees').select('id,restaurant_id,branch_id,branch,is_active,base_salary,salary,joining_date,hire_date')
         .eq('restaurant_id',activeRestaurant.id).order('id');
       if(!isAllBranches) {
-        if(!selectedBranchId||!selectedBranchKey)throw Error('Branch scope unavailable');
-        q=q.or(`branch_id.eq.${selectedBranchId},and(branch_id.is.null,branch.eq.${selectedBranchKey})`);
+        if(!selectedBranchId)throw Error('Branch scope unavailable');
+        q=selectedBranchKey ? q.or(`branch_id.eq.${selectedBranchId},and(branch_id.is.null,branch.eq.${selectedBranchKey})`) : q.eq('branch_id',selectedBranchId);
       }
       return q;
     }),
@@ -229,42 +229,26 @@ export default function Expenses() {
     return cat ? expenseCategoryLabel(cat, lang) : t('uncategorized');
   };
 
-  const { activeRestaurantId, restaurants: tenantRestaurants } = useTenant();
+  const { activeRestaurantId } = useTenant();
   // Resolve restaurant_id: prefer the actively selected one, fall back to the first
   // restaurant in the list. This handles the case where localStorage has no saved
   // selection yet (first login / cleared storage) and activeRestaurantId is null.
-  const resolvedRestaurantId = activeRestaurant?.id || activeRestaurantId || tenantRestaurants?.[0]?.id || null;
+  const resolvedRestaurantId = activeRestaurant?.id || activeRestaurantId || null;
   const createMut = useMutation({
     mutationFn: async (d) => {
-      console.log('[Expenses] createMut called with form data:', JSON.stringify(d));
-      console.log('[Expenses] resolvedRestaurantId:', resolvedRestaurantId);
+      if (!scopeReady || !resolvedRestaurantId) throw Error('Restaurant scope unavailable');
       const payload = {
         ...d,
         restaurant_id: resolvedRestaurantId,
         // Use the selected branch key only when a branch is in scope. All-branch
         // creation still requires an explicit form branch, never an unsafe fallback.
         branch_key: d.branch_key || selectedBranchKey || '',
-        branch_id: d.branch_id || (selectedBranchId === 'all' ? null : selectedBranchId),
+        branch_id: d.branch_id || null,
         // category_id must be null (not empty string) when not selected — UUID column
         category_id: d.category_id || null,
+        expense_category_id: d.category_id || null,
       };
-      console.log('[Expenses] payload to Expense.create():', JSON.stringify(payload));
-      console.log('[Expenses] payload fields check:', {
-        restaurant_id: payload.restaurant_id,
-        branch_key: payload.branch_key,
-        category_id: payload.category_id,
-        amount: payload.amount,
-        description: payload.description,
-        date: payload.date,
-      });
-      let exp;
-      try {
-        exp = await base44.entities.Expense.create(payload);
-        console.log('[Expenses] Expense.create() SUCCESS:', JSON.stringify(exp));
-      } catch (createErr) {
-        console.error('[Expenses] Expense.create() THREW:', createErr?.code, createErr?.message, createErr?.details, createErr?.hint, createErr);
-        throw createErr;
-      }
+      const exp = await base44.entities.Expense.create(payload);
       try {
         await notif.expense({ branch: d.branch_key, amount: d.amount, category: d.category_id ? getCatDisplayName(d.category_id) : '', action: 'create' });
       } catch (notifErr) {
@@ -286,9 +270,11 @@ export default function Expenses() {
     }
   });
   const updateMut = useMutation({
+    onError: error => toast.error(error?.message || 'Expense could not be saved'),
     mutationFn: async ({ id, data }) => {
-      const exp = await base44.entities.Expense.update(id, data);
-      await notif.expense({ branch: data.branch_key, amount: data.amount, category: data.category_id ? getCatDisplayName(data.category_id) : '', action: 'update' });
+      if (!scopeReady || !resolvedRestaurantId) throw Error('Restaurant scope unavailable');
+      const exp = await base44.entities.Expense.update(id, {...data, category_id:data.category_id||null, expense_category_id:data.category_id||null});
+      try { await notif.expense({ branch: data.branch_key, amount: data.amount, category: data.category_id ? getCatDisplayName(data.category_id) : '', action: 'update' }); } catch { /* Notification must not fail a saved expense. */ }
       return exp;
     },
     onSuccess: () => {
@@ -336,7 +322,7 @@ export default function Expenses() {
   });
 
   const model = expenseMonthModel(expenses,categories,{
-    month:expenseMonth,type:expenseType,categoryId:expenseCategory,
+    month:expenseMonth,type:expenseType,categoryId:selectedCategory,
     branchId:isAllBranches?null:selectedBranchId,
   });
   const payrollModel=payrollAllowed && payrollBudget.isSuccess && categoriesReady ? employeeFixedBudget(payrollBudget.data,categories,{
@@ -344,8 +330,8 @@ export default function Expenses() {
   }):null;
   const combinedBudget=payrollModel?.combined;
   const filtered=model.visible;
-  const expenseDisplayName=cat=>lang==='fa'?(cat.name_fa||cat.name):
-    lang==='ar'?(cat.name_ar||cat.name):cat.name;
+  const expenseDisplayName=cat=>expenseCategoryLabel(cat,lang);
+  const displayReady=scopeReady && expensesReady && categoriesReady;
 
   return (
     <div>
@@ -353,16 +339,27 @@ export default function Expenses() {
         title={t('expenses')}
         action={
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setShowScanner(true)}>
+            <Button disabled={!scopeReady} size="sm" variant="outline" onClick={() => setShowScanner(true)}>
               <ScanLine className="w-4 h-4 mr-1" /> Scan
             </Button>
-            <Button size="sm" onClick={() => { setShowForm(true); setEditing(null); setScannedData(null); }}>
+            <Button disabled={!scopeReady || !categoriesReady} size="sm" onClick={() => { setShowForm(true); setEditing(null); setScannedData(null); }}>
               <Plus className="w-4 h-4 mr-1" />{t('add_expense')}
             </Button>
           </div>
         }
       />
 
+      <div className="mb-3 min-w-0">
+        <Label className="mb-1 block text-xs">{t('branch')}</Label>
+        <Select value={isBranchScoped && isAllBranches ? '' : selectedBranchId} onValueChange={id=>{setExpenseCategory('all');setSelectedBranchId(id);}} disabled={isBranchScoped || !scopeReady}>
+          <SelectTrigger className="w-full min-w-0"><SelectValue placeholder={t('branch')}/></SelectTrigger>
+          <SelectContent>
+            {!isBranchScoped && <SelectItem value="all">{t('all_branches')}</SelectItem>}
+            {branches.filter(b=>b.id).map(b=><SelectItem key={b.id} value={String(b.id)}>{b.label||b.name||expenseBranchKey(b)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      {(expensesError || categoriesError) && <Card className="mb-3 p-3" role="alert"><p className="text-sm text-destructive">{copy('بارگیری مصارف یا دسته‌ها ناموفق بود.', 'تعذر تحميل المصروفات أو الفئات.', 'Expenses or categories could not be loaded.')}</p><Button size="sm" variant="outline" onClick={()=>{retryExpenses();retryCategories();}}>{payrollCopy.retry}</Button></Card>}
       <Tabs defaultValue="list">
         <TabsList className="w-full mb-4">
           <TabsTrigger value="list" className="flex-1 text-xs">List</TabsTrigger>
@@ -375,25 +372,15 @@ export default function Expenses() {
         </TabsList>
 
         <TabsContent value="list">
-          <div className="mb-4">
-            <BranchSelect
-              value={filterBranch}
-              onChange={(branchKey) => setSelectedBranchId(
-                branchKey === 'all' ? 'all' : branches.find((branch) => (branch.key || branch.branch_key) === branchKey)?.id || 'all'
-              )}
-              includeAll
-            />
-          </div>
-
           <Card className="mb-3 space-y-3 p-3">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div><Label className="mb-1 block text-xs">{labels.month}</Label>
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="min-w-0"><Label className="mb-1 block text-xs">{labels.month}</Label>
                 <Input aria-label={labels.month} type="month" value={expenseMonth}
                   onChange={e=>setExpenseMonth(e.target.value||riyadhCurrentMonth())}
-                  className="h-10"/>
+                  className="h-10 w-full min-w-0 max-w-full box-border"/>
               </div>
               <div><Label className="mb-1 block text-xs">{labels.type}</Label>
-                <Select value={expenseType} onValueChange={setExpenseType}>
+                <Select value={expenseType} onValueChange={v=>{setExpenseType(v);setExpenseCategory("all");}}>
                   <SelectTrigger className="h-10"><SelectValue/></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{labels.all}</SelectItem>
@@ -403,19 +390,18 @@ export default function Expenses() {
                 </Select>
               </div>
               <div><Label className="mb-1 block text-xs">{labels.category}</Label>
-                <Select value={expenseCategory} onValueChange={setExpenseCategory}>
+                <Select value={selectedCategory} onValueChange={setExpenseCategory} disabled={!categoriesReady}>
                   <SelectTrigger className="h-10"><SelectValue/></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{labels.allCategories}</SelectItem>
-                    {categories.filter(cat=>cat.is_active!==false||cat.id===expenseCategory)
-                      .filter(cat=>isAllBranches||!cat.branch_id||cat.branch_id===selectedBranchId)
-                      .map(cat=><SelectItem key={cat.id} value={cat.id}>{expenseDisplayName(cat)}</SelectItem>)}
+                    {availableCategories.map(cat=><SelectItem key={cat.id} value={cat.id}>{expenseDisplayName(cat)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">{labels.monthlyNote}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 text-xs text-muted-foreground">{labels.monthlyNote}</p><Button size="sm" variant="outline" onClick={()=>{setExpenseMonth(riyadhCurrentMonth());setExpenseType('all');setExpenseCategory('all');}}>{copy('پاک کردن فیلترها','إعادة ضبط الفلاتر','Reset filters')}</Button></div>
           </Card>
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">{copy("خلاصه کل ماه و شعبه (مستقل از نوع و دسته)","ملخص الشهر والفرع بالكامل (بصرف النظر عن النوع والفئة)","Full month and branch summary (all expense types and categories)")}</p>
           <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               [labels.actual,model.recordedTotal,'text-red-700'],
@@ -424,7 +410,7 @@ export default function Expenses() {
               [combinedBudget!=null?payrollCopy.combined:labels.budget,combinedBudget??model.configuredFixed,'text-slate-700'],
             ].map(([title,value,color])=><Card key={title} className="min-w-0 p-3">
               <p className="text-[11px] leading-4 text-muted-foreground">{title}</p>
-              <p className={`mt-1 break-words text-base font-bold tabular-nums ${color}`}>{formatCurrency(value,currency)}</p>
+              <p className={`mt-1 break-words text-base font-bold tabular-nums ${color}`}>{displayReady ? formatCurrency(value,currency) : "—"}</p>
             </Card>)}
           </div>
           {payrollAllowed ? <Card className="mb-3 space-y-2 p-3" data-testid="employee-fixed-budget">
@@ -440,15 +426,15 @@ export default function Expenses() {
               </>}
             <p className="text-xs text-muted-foreground">{payrollCopy.note}</p>
           </Card> : <p className="mb-3 text-xs text-muted-foreground">{payrollCopy.restricted}</p>}
-          <p className="mb-3 text-xs text-muted-foreground">{labels.budgetNote} · {model.recordCount} {labels.entries}</p>
+          <p className="mb-3 text-xs text-muted-foreground">{labels.budgetNote} · {displayReady ? `${filtered.length} / ${model.recordCount}` : "—"} {labels.entries}</p>
           <ExpensePurchaseHistory restaurantId={activeRestaurant?.id}
             branchId={selectedBranchId} branchKey={selectedBranchKey}
             isAllBranches={isAllBranches} month={expenseMonth}
-            type={expenseType} categoryId={expenseCategory}
+            type={expenseType} categoryId={selectedCategory}
             categories={categories} expenses={expenses} currency={currency}/>
 
 
-          {isLoading ? <p className="text-center text-muted-foreground text-sm py-8">{t('loading')}</p>
+          {!displayReady ? <p className="text-center text-muted-foreground text-sm py-8">{expensesError||categoriesError ? copy("اطلاعات در دسترس نیست","البيانات غير متاحة","Data unavailable") : t('loading')}</p>
             : filtered.length === 0 ? <EmptyState />
             : (
               <div className="space-y-2">
@@ -483,7 +469,7 @@ export default function Expenses() {
         </TabsContent>
 
         <TabsContent value="analytics">
-          <ExpenseAnalytics expenses={expenses} categories={categories} />
+          {displayReady && <ExpenseAnalytics expenses={expenses} categories={categories} externalBranchScope /> }
         </TabsContent>
 
         <TabsContent value="categories">
@@ -492,7 +478,7 @@ export default function Expenses() {
       </Tabs>
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{t('add_expense')}</DialogTitle></DialogHeader>
           <ExpenseForm isSaving={createMut.isPending} initial={scannedData} categories={categories} onSubmit={d => createMut.mutate(d)} onCancel={() => setShowForm(false)} />
         </DialogContent>
@@ -513,9 +499,9 @@ export default function Expenses() {
       </ScanDialog>
 
       <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{t('edit_expense')}</DialogTitle></DialogHeader>
-          {editing && <ExpenseForm initial={editing} categories={categories} onSubmit={d => updateMut.mutate({ id: editing.id, data: d })} onCancel={() => setEditing(null)} />}
+          {editing && <ExpenseForm isSaving={updateMut.isPending} initial={editing} categories={categories} onSubmit={d => updateMut.mutate({ id: editing.id, data: d })} onCancel={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
 
