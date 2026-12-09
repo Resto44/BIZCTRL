@@ -20,7 +20,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import ExpenseAnalytics from '@/components/expenses/ExpenseAnalytics';
 import ExpensePurchaseHistory from '@/components/expenses/ExpensePurchaseHistory';
 import ExpenseCategoryManager, { useExpenseCategories, expenseCategoryLabel } from '@/components/expenses/ExpenseCategoryManager';
-import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/helpers';
 import ReceiptScanner from '@/components/expenses/ReceiptScanner';
 import { expenseMonthModel, riyadhCurrentMonth } from '@/lib/expenseInvoiceMonthly';
@@ -35,45 +34,47 @@ import { useBranchScope } from '@/lib/BranchScopeContext';
 function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false }) {
   const { t, lang } = useLanguage();
   const copy = (fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
-  const { branches, managerBranch, isBranchScoped } = useTenant();
-  const { selectedBranchId, selectedBranchKey, isAllBranches } = useBranchScope();
-  const defaultBranch = !isAllBranches ? (selectedBranchKey || '') : (managerBranch || branches[0]?.key || branches[0]?.branch_key || '');
-  // Resolve branch_key: use stored value only if it matches a known branch or is 'all';
-  // otherwise fall back to defaultBranch to prevent blank dropdown on edit.
-  const knownBranchKeys = ['all', ...branches.map(b => b.key)];
-  const resolvedBranchKey = (initial?.branch_key && knownBranchKeys.includes(initial.branch_key))
-    ? initial.branch_key
-    : (initial?.branch_key ? defaultBranch : (defaultBranch || 'all'));
+  const { branches, isBranchScoped } = useTenant();
+  const { selectedBranchId, isAllBranches } = useBranchScope();
+  const defaultBranch = !isAllBranches ? selectedBranchId : null;
+  const storedBranch = initial?.branch_id ? branches.find(b=>b.id===initial.branch_id)
+    : initial?.branch_key ? branches.find(b=>expenseBranchKey(b)===initial.branch_key) : null;
+  const branchValue = initial?.id ? (storedBranch?.id || (initial.branch_key==='all' && !initial.branch_id ? 'all' : ''))
+    : defaultBranch || '';
+  const resolvedBranchKey = branches.find(b=>b.id===branchValue) ? expenseBranchKey(branches.find(b=>b.id===branchValue)) : branchValue==='all'?'all':'';
   const [form, setForm] = useState({
-    date: initial?.date || format(new Date(), 'yyyy-MM-dd'),
+    date: initial?.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),
     branch_key: resolvedBranchKey,
-    branch_id: initial?.branch_id || (!isAllBranches ? selectedBranchId : (branches.find((branch) => (branch.key || branch.branch_key) === resolvedBranchKey)?.id || null)),
-    category_id: initial?.expense_category_id || initial?.category_id || '',
+    branch_id: branchValue && branchValue!=='all' ? branchValue : null,
+    category_id: expenseCategoryId(initial),
     description: initial?.description || '',
     amount: initial?.amount || '',
   });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const effectiveBranchId=branches.find(b=>(b.key||b.branch_key)===form.branch_key)?.id||form.branch_id;
-  const activeCats=categories.filter(cat=>cat.is_active!==false
-    && (!cat.branch_id||cat.branch_id===effectiveBranchId));
+  const effectiveBranchId=form.branch_id;
+  const activeCats=categories.filter(cat=>(cat.is_active!==false || cat.id===expenseCategoryId(initial)) && (!cat.branch_id||cat.branch_id===effectiveBranchId));
+  const validBranch=Boolean((form.branch_id && branches.some(b=>b.id===form.branch_id) && (!isBranchScoped || form.branch_id===selectedBranchId)) || (!isBranchScoped && form.branch_key==='all' && !form.branch_id));
+  const validCategory=!form.category_id || activeCats.some(c=>c.id===form.category_id);
+  const validAmount=Number.isFinite(Number(form.amount)) && Number(form.amount)>0;
+  const validForm=validBranch && validCategory && validAmount && /^\d{4}-\d{2}-\d{2}$/.test(form.date);
 
   return (
     <div className="space-y-3">
       <div><Label>{t('date')}</Label><Input type="date" value={form.date} onChange={e => set('date', e.target.value)} /></div>
       <div><Label>{t('branch')}</Label>
-        <Select value={form.branch_key} onValueChange={v => {
-          const target=branches.find(b=>(b.key||b.branch_key)===v);
+        <Select value={form.branch_id || (form.branch_key==='all'?'all':'')} disabled={isBranchScoped} onValueChange={v => {
+          const target=branches.find(b=>b.id===v);
           setForm(current=>({
-            ...current,branch_key:v,branch_id:target?.id||null,
+            ...current,branch_key:v==='all'?'all':expenseBranchKey(target),branch_id:target?.id||null,
             category_id:categories.find(cat=>cat.id===current.category_id
               && (!cat.branch_id||cat.branch_id===target?.id))?.id||'',
           }));
         }}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder={t('branch')} /></SelectTrigger>
           <SelectContent>
-            {!isBranchScoped && <SelectItem value="all">{t('all_branches')}</SelectItem>}
-            {branches.map(b => <SelectItem key={b.key} value={b.key}>{b.label}</SelectItem>)}
+            {!isBranchScoped && <SelectItem value="all">{copy('مصرف مشترک سازمان','مصروف مشترك للمنظمة','Shared organization expense')}</SelectItem>}
+            {branches.filter(b=>b.id).map(b => <SelectItem key={b.id} value={b.id}>{b.label||b.name||expenseBranchKey(b)}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -120,12 +121,12 @@ function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false
         )}
       </div>
       <div><Label>{t('description')}</Label><Input value={form.description} onChange={e => set('description', e.target.value)} /></div>
-      <div><Label>{t('amount')}</Label><Input type="number" value={form.amount} onChange={e => set('amount', e.target.value)} /></div>
+      <div><Label>{t('amount')}</Label><Input type="number" min="0.01" step="0.01" inputMode="decimal" value={form.amount} onChange={e => set('amount', e.target.value)} /></div>
       <div className="flex gap-2 pt-2">
-        <Button disabled={isSaving} className="flex-1" onClick={() => onSubmit({
+        <Button disabled={isSaving || !validForm} className="flex-1" onClick={() => onSubmit({
           ...form,
-          branch_id: branches.find((branch) => (branch.key || branch.branch_key) === form.branch_key)?.id || form.branch_id || null,
-          amount: Number(form.amount) || 0,
+          branch_id: form.branch_id || null,
+          amount: Number(form.amount),
         })}>{t('save')}</Button>
         {onCancel && <Button variant="outline" onClick={onCancel}>{t('cancel')}</Button>}
       </div>
@@ -174,7 +175,7 @@ export default function Expenses() {
 
   // Canonical and legacy records are both restricted by restaurant server-side.
   // The legacy path accepts only null-UUID rows of the selected branch key.
-  const { data: expenses = [], isLoading, isError: expensesError, isSuccess: expensesReady, refetch: retryExpenses } = useQuery({
+  const { data: expenses = [], isError: expensesError, isSuccess: expensesReady, refetch: retryExpenses } = useQuery({
     queryKey: ['expenses', activeRestaurant?.id, selectedBranchId, selectedBranchKey],
     queryFn: async () => {
       if (!activeRestaurant?.id) return [];
@@ -230,9 +231,7 @@ export default function Expenses() {
   };
 
   const { activeRestaurantId } = useTenant();
-  // Resolve restaurant_id: prefer the actively selected one, fall back to the first
-  // restaurant in the list. This handles the case where localStorage has no saved
-  // selection yet (first login / cleared storage) and activeRestaurantId is null.
+  // Never fall back to a different tenant when the active scope is unavailable.
   const resolvedRestaurantId = activeRestaurant?.id || activeRestaurantId || null;
   const createMut = useMutation({
     mutationFn: async (d) => {
@@ -242,7 +241,7 @@ export default function Expenses() {
         restaurant_id: resolvedRestaurantId,
         // Use the selected branch key only when a branch is in scope. All-branch
         // creation still requires an explicit form branch, never an unsafe fallback.
-        branch_key: d.branch_key || selectedBranchKey || '',
+        branch_key: d.branch_key,
         branch_id: d.branch_id || null,
         // category_id must be null (not empty string) when not selected — UUID column
         category_id: d.category_id || null,
@@ -325,7 +324,7 @@ export default function Expenses() {
     month:expenseMonth,type:expenseType,categoryId:selectedCategory,
     branchId:isAllBranches?null:selectedBranchId,
   });
-  const payrollModel=payrollAllowed && payrollBudget.isSuccess && categoriesReady ? employeeFixedBudget(payrollBudget.data,categories,{
+  const payrollModel=scopeReady && payrollAllowed && payrollBudget.isSuccess && categoriesReady ? employeeFixedBudget(payrollBudget.data,categories,{
     restaurantId:activeRestaurant?.id,branchId:isAllBranches?null:selectedBranchId,branchKey:selectedBranchKey,branches,configuredFixed:model.configuredFixed,
   }):null;
   const combinedBudget=payrollModel?.combined;
@@ -427,11 +426,11 @@ export default function Expenses() {
             <p className="text-xs text-muted-foreground">{payrollCopy.note}</p>
           </Card> : <p className="mb-3 text-xs text-muted-foreground">{payrollCopy.restricted}</p>}
           <p className="mb-3 text-xs text-muted-foreground">{labels.budgetNote} · {displayReady ? `${filtered.length} / ${model.recordCount}` : "—"} {labels.entries}</p>
-          <ExpensePurchaseHistory restaurantId={activeRestaurant?.id}
+          {displayReady && <ExpensePurchaseHistory restaurantId={activeRestaurant?.id}
             branchId={selectedBranchId} branchKey={selectedBranchKey}
             isAllBranches={isAllBranches} month={expenseMonth}
             type={expenseType} categoryId={selectedCategory}
-            categories={categories} expenses={expenses} currency={currency}/>
+            categories={categories} expenses={expenses} currency={currency}/>}
 
 
           {!displayReady ? <p className="text-center text-muted-foreground text-sm py-8">{expensesError||categoriesError ? copy("اطلاعات در دسترس نیست","البيانات غير متاحة","Data unavailable") : t('loading')}</p>
