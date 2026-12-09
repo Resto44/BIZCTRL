@@ -1,4 +1,5 @@
 import { isReportFixedCategory, expenseAllocationFields, invalidateExpenseClosingContext } from '@/lib/expenseConfiguration';
+import { expenseGroupsForType, expenseGroupLabel, expenseGroupField, expenseCategoryPath } from '@/lib/expenseGroups';
 import { useBranchScope } from '@/lib/BranchScopeContext';
 import { toast } from 'sonner';
 import React, { useState } from 'react';
@@ -16,12 +17,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Plus, Pencil, Trash2, Tag, FolderOpen, Lock, Zap } from 'lucide-react';
 
 const localized = (lang, fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
-export const expenseCategoryLabel = (cat, lang) => (lang === 'ar' ? cat.name_ar : lang === 'fa' ? cat.name_fa : null) || cat.name;
+export const expenseCategoryLabel = expenseCategoryPath;
 const COLOR_OPTIONS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 
 export function CategoryForm({ initial, onSubmit, onCancel, lang, branchId, isSaving = false }) {
   const [form, setForm] = useState({
     name: initial?.name || '',
+    expense_group_code: initial?.expense_group_code || '',
     name_ar: initial?.name_ar || '',
     name_fa: initial?.name_fa || '',
     color: initial?.color || '#6366f1',
@@ -30,15 +32,15 @@ export function CategoryForm({ initial, onSubmit, onCancel, lang, branchId, isSa
     allocation_days: initial?.allocation_days ?? 30,
     is_active: initial?.is_active !== false,
   });
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v, ...(k === 'is_fixed' && f.is_fixed !== v ? {expense_group_code: ''} : {}) }));
 
   const copy = (fa, ar, en) => localized(lang, fa, ar, en);
   let valid = Boolean(form.name.trim());
-  try { expenseAllocationFields(form, branchId); } catch { valid = false; }
+  try { expenseAllocationFields(form, branchId); expenseGroupField(form.expense_group_code, form.is_fixed); } catch { valid = false; }
   return (
     <div className="space-y-3">
       <div>
-        <Label>{copy("نام دسته *", "اسم الفئة *", "Category Name *")}</Label>
+        <Label>{copy("نام ساب‌کتگوری / دسته *", "اسم الفئة الفرعية *", "Subcategory / category name *")}</Label>
         <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder={copy("مثلاً کرایه", "مثال: الإيجار", "e.g. Rent")} />
       </div>
 
@@ -97,6 +99,14 @@ export function CategoryForm({ initial, onSubmit, onCancel, lang, branchId, isSa
       </div>
 
       {form.is_fixed === null && <p role="alert" className="text-xs text-amber-700">{copy('نوع مصرف را صریحاً انتخاب کنید.', 'اختر نوع المصروف صراحةً.', 'Select an expense type explicitly.')}</p>}
+      {typeof form.is_fixed === 'boolean' && <div className="space-y-1">
+        <Label>{copy('دسته مادر', 'الفئة الرئيسية', 'Parent category')}</Label>
+        <select className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={form.expense_group_code} onChange={e => set('expense_group_code', e.target.value)}>
+          <option value="">{copy('بدون گروه (قدیمی)', 'بدون مجموعة (قديم)', 'Ungrouped (legacy)')}</option>
+          {expenseGroupsForType(form.is_fixed).map(g => <option key={g.code} value={g.code}>{expenseGroupLabel(g.code, lang)}</option>)}
+        </select>
+        <p className="text-xs text-muted-foreground">{copy('گروه مادر صرفاً طبقه‌بندی است؛ مبلغ فقط در دسته فرعی محاسبه می‌شود.', 'الفئة الرئيسية للتصنيف فقط، ويُحسب المبلغ في الفئة الفرعية فقط.', 'The parent group is a classification only; amounts belong to the posting subcategory.')}</p>
+      </div>}
       {form.is_fixed === true && <div className="space-y-2 rounded-xl border p-3">
         <Label>{copy('مبلغ ماهانهٔ همین شعبه', 'المبلغ الشهري لهذا الفرع', 'Monthly amount for this branch')}</Label>
         <Input aria-label="Monthly allocation amount" type="number" min="0" step="0.01" disabled={!branchId} value={form.monthly_amount} onChange={e => set('monthly_amount', e.target.value)} />
@@ -133,11 +143,11 @@ export function useExpenseCategories() {
   return useQuery({
     queryKey: ['expense_categories', activeRestaurantId],
     queryFn: () => base44.entities.ExpenseCategory.filter(
-      activeRestaurantId ? { restaurant_id: activeRestaurantId } : {},
+      { restaurant_id: activeRestaurantId },
       'sort_order',
       500
     ),
-    enabled: true,
+    enabled: Boolean(activeRestaurantId),
     staleTime: 30000,
   });
 }
@@ -160,6 +170,7 @@ export default function ExpenseCategoryManager({ onClose }) {
       if (!activeRestaurantId || (isBranchScoped && !newCategoryBranchId)) throw new Error(copy('شعبه معتبر انتخاب نشده است.', 'لم يتم تحديد فرع صالح.', 'A valid tenant and branch are required.'));
       const payload = { 
         name: d.name,
+        expense_group_code: expenseGroupField(d.expense_group_code, d.is_fixed),
         name_ar: d.name_ar,
         name_fa: d.name_fa,
         color: d.color,
@@ -183,6 +194,7 @@ export default function ExpenseCategoryManager({ onClose }) {
     mutationFn: ({ id, data }) => {
       return base44.entities.ExpenseCategory.update(id, {
         name: data.name,
+        expense_group_code: expenseGroupField(data.expense_group_code, data.is_fixed),
         name_ar: data.name_ar,
         name_fa: data.name_fa,
         color: data.color,
@@ -210,8 +222,9 @@ export default function ExpenseCategoryManager({ onClose }) {
   });
 
   // Split categories into fixed and variable for display
-  const fixedCategories = categories.filter(isReportFixedCategory);
-  const variableCategories = categories.filter(c => !isReportFixedCategory(c));
+  const byGroup = (a, b) => (a.expense_group_code || '').localeCompare(b.expense_group_code || '') || expenseCategoryLabel(a, lang).localeCompare(expenseCategoryLabel(b, lang));
+  const fixedCategories = categories.filter(isReportFixedCategory).sort(byGroup);
+  const variableCategories = categories.filter(c => !isReportFixedCategory(c)).sort(byGroup);
 
   return (
     <div className="space-y-3">
