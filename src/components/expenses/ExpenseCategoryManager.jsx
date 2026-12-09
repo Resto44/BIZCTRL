@@ -146,8 +146,8 @@ export default function ExpenseCategoryManager({ onClose }) {
   const { lang } = useLanguage();
   const qc = useQueryClient();
   const { selectedBranchId } = useBranchScope();
-  const { activeRestaurantId, isBranchScoped, managerBranchObject } = useTenant();
-  const newCategoryBranchId = isBranchScoped ? (managerBranchObject?.id || null) : (selectedBranchId && selectedBranchId !== 'all' ? selectedBranchId : null);
+  const { activeRestaurantId, isBranchScoped, managerBranchObject, managerBranch, branches = [] } = useTenant();
+  const newCategoryBranchId = isBranchScoped ? (managerBranchObject?.id || branches.find(b => (b.key || b.branch_key) === managerBranch || b.id === managerBranch)?.id || null) : (selectedBranchId && selectedBranchId !== 'all' ? selectedBranchId : null);
   const copy = (fa, ar, en) => localized(lang, fa, ar, en);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -222,7 +222,7 @@ export default function ExpenseCategoryManager({ onClose }) {
           <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{categories.length}</span>
         </div>
         <Button size="sm" onClick={() => { setShowForm(true); setEditing(null); }}>
-          <Plus className="w-3.5 h-3.5 mr-1" /> Add Category
+          <Plus className="w-3.5 h-3.5 mr-1" /> {copy("افزودن دسته", "إضافة فئة", "Add Category")}
         </Button>
       </div>
 
@@ -234,7 +234,7 @@ export default function ExpenseCategoryManager({ onClose }) {
           <p className="text-sm font-semibold text-foreground mb-1">{copy("هنوز دسته‌ای وجود ندارد","لا توجد فئات مصروفات بعد","No expense categories yet")}</p>
           <p className="text-xs text-muted-foreground mb-3">{copy("اولین دسته را برای ثبت مصارف بسازید","أنشئ أول فئة لتتبع المصروفات","Create your first category to start tracking expenses")}</p>
           <Button size="sm" onClick={() => setShowForm(true)}>
-            <Plus className="w-3.5 h-3.5 mr-1" /> Create First Category
+            <Plus className="w-3.5 h-3.5 mr-1" /> {copy("ساخت اولین دسته", "إنشاء أول فئة", "Create First Category")}
           </Button>
         </Card>
       ) : (
@@ -299,14 +299,14 @@ export default function ExpenseCategoryManager({ onClose }) {
       )}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{copy("افزودن دسته مصرف","إضافة فئة مصروف","Add Expense Category")}</DialogTitle></DialogHeader>
           <CategoryForm lang={lang} isSaving={createMut.isPending} branchId={newCategoryBranchId} onSubmit={d => createMut.mutate(d)} onCancel={() => setShowForm(false)} />
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{copy("ویرایش دسته","تعديل الفئة","Edit Category")}</DialogTitle></DialogHeader>
           {editing && <CategoryForm lang={lang} isSaving={updateMut.isPending} branchId={editing.branch_id} initial={editing} onSubmit={d => updateMut.mutate({ id: editing.id, data: d })} onCancel={() => setEditing(null)} />}
         </DialogContent>
