@@ -1,3 +1,4 @@
+import { expenseCategoryPath, expenseGroupLabel } from '@/lib/expenseGroups';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
@@ -24,12 +25,7 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   const currentYear = new Date().getFullYear();
   const prevYear = currentYear - 1;
 
-  const getCatName = (cat) => {
-    if (!cat) return '—';
-    if (lang === 'ar' && cat.name_ar) return cat.name_ar;
-    if (lang === 'fa' && cat.name_fa) return cat.name_fa;
-    return cat.name_en || cat.name;
-  };
+  const getCatName = (cat) => expenseCategoryPath(cat, lang) || '—';
 
   const catMap = useMemo(() => {
     const m = {};
@@ -117,6 +113,14 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
     return monthlyTrend.filter(m => m.total > threshold).map(m => ({ ...m, spike: m.total - avg }));
   }, [monthlyTrend]);
 
+  const groupBreakdown = Object.values(categoryBreakdown.reduce((acc, item) => {
+    const code = catMap[item.catId]?.expense_group_code || 'ungrouped';
+    const row = acc[code] ||= { code, label: expenseGroupLabel(code, lang) || (lang === 'ar' ? 'بدون مجموعة' : lang === 'fa' ? 'بدون گروه' : 'Ungrouped'), current: 0, previous: 0 };
+    row.current += item.current;
+    row.previous += item.previous;
+    return acc;
+  }, {})).sort((a,b) => b.current - a.current);
+
   const totalCur = categoryBreakdown.reduce((s, c) => s + c.current, 0);
   const totalPrev = categoryBreakdown.reduce((s, c) => s + c.previous, 0);
   const yoyChange = totalPrev > 0 ? ((totalCur - totalPrev) / totalPrev * 100) : 0;
@@ -180,6 +184,12 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
         </Card>
       )}
 
+      {groupBreakdown.length > 0 && <Card className="p-3 space-y-2">
+        <p className="text-xs font-semibold">{lang === 'ar' ? 'المصروفات حسب الفئة الرئيسية' : lang === 'fa' ? 'مصارف به تفکیک دسته مادر' : 'Expenses by parent category'}</p>
+        {groupBreakdown.map(g => <div key={g.code} className="flex justify-between gap-2 text-sm">
+          <span>{g.label}</span><span className="font-semibold tabular-nums">{fmt(g.current)}</span>
+        </div>)}
+      </Card>}
       {/* Category breakdown YoY */}
       {categoryBreakdown.length > 0 && (
         <Card className="p-3">
