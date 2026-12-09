@@ -16,7 +16,7 @@ const categoryKey = e => e.expense_category_id || e.category_id || e.category ||
 const expenseAmount = e => { const n=Number(e.amount);return Number.isFinite(n)?n:0; };
 const branchKey = e => e.branch_key || e.branch || 'all';
 
-export default function ExpenseAnalytics({ expenses, categories = [] }) {
+export default function ExpenseAnalytics({ expenses, categories = [], externalBranchScope = false }) {
   const { lang, currency } = useLanguage();
   const { branches } = useTenant();
   const fmt = v => formatCurrency(v, currency);
@@ -34,8 +34,8 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   }, [categories]);
 
   const filtered = useMemo(() =>
-    expenses.filter(e => selectedBranch === 'all' || branchKey(e) === selectedBranch || branchKey(e) === 'all'),
-    [expenses, selectedBranch]
+    expenses.filter(e => !['cancelled','canceled','rejected','void','voided','deleted'].includes(String(e.status||'').toLowerCase()) && (externalBranchScope || selectedBranch === 'all' || branchKey(e) === selectedBranch)),
+    [expenses, selectedBranch, externalBranchScope]
   );
 
   // ── Category breakdown ────────────────────────────────────────────────
@@ -84,14 +84,14 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   // ── Branch breakdown ──────────────────────────────────────────────────
   const branchBreakdown = useMemo(() => {
     const map = {};
-    expenses.forEach(e => {
+    filtered.forEach(e => {
       const key=branchKey(e);
       const b=key==='all'?'Shared':(branches.find(br=>br.key===key||br.id===e.branch_id)?.label||key);
       map[b]=(map[b]||0)+expenseAmount(e);
     });
     return Object.entries(map).map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
-  }, [expenses, branches]);
+  }, [filtered, branches]);
 
   // ── Pie data ──────────────────────────────────────────────────────────
   const pieData = useMemo(() =>
@@ -139,13 +139,13 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   return (
     <div className="space-y-4">
       {/* Branch filter */}
-      <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+      {!externalBranchScope && <Select value={selectedBranch} onValueChange={setSelectedBranch}>
         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="All Branches" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All Branches</SelectItem>
           {branches.map(b => <SelectItem key={b.key} value={b.key}>{b.label}</SelectItem>)}
         </SelectContent>
-      </Select>
+      </Select>}
 
       {/* YoY summary */}
       <div className="grid grid-cols-3 gap-2">
