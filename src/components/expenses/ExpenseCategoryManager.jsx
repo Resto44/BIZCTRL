@@ -4,7 +4,8 @@ import { useBranchScope } from '@/lib/BranchScopeContext';
 import { toast } from 'sonner';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44, supabase } from '@/api/base44Client';
+import { readAllPortalRows } from '@/lib/portalReliability';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
 import { Button } from '@/components/ui/button';
@@ -142,11 +143,7 @@ export function useExpenseCategories() {
   
   return useQuery({
     queryKey: ['expense_categories', activeRestaurantId],
-    queryFn: () => base44.entities.ExpenseCategory.filter(
-      { restaurant_id: activeRestaurantId },
-      'sort_order',
-      500
-    ),
+    queryFn: () => readAllPortalRows(() => supabase.from('expense_categories').select('*').eq('restaurant_id',activeRestaurantId).order('sort_order').order('id')),
     enabled: Boolean(activeRestaurantId),
     staleTime: 30000,
   });
