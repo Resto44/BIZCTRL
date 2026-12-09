@@ -4,7 +4,8 @@ import { useBranchScope } from '@/lib/BranchScopeContext';
 import { toast } from 'sonner';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { base44, supabase } from '@/api/base44Client';
+import { readAllPortalRows } from '@/lib/portalReliability';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
 import { Button } from '@/components/ui/button';
@@ -142,11 +143,7 @@ export function useExpenseCategories() {
   
   return useQuery({
     queryKey: ['expense_categories', activeRestaurantId],
-    queryFn: () => base44.entities.ExpenseCategory.filter(
-      { restaurant_id: activeRestaurantId },
-      'sort_order',
-      500
-    ),
+    queryFn: () => readAllPortalRows(() => supabase.from('expense_categories').select('*').eq('restaurant_id',activeRestaurantId).order('sort_order').order('id')),
     enabled: Boolean(activeRestaurantId),
     staleTime: 30000,
   });
@@ -163,7 +160,8 @@ export default function ExpenseCategoryManager({ onClose }) {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  const { data: categories = [], isLoading } = useExpenseCategories();
+  const { data: allCategories = [], isLoading, isError, refetch } = useExpenseCategories();
+  const categories = allCategories.filter(c=>!newCategoryBranchId || !c.branch_id || c.branch_id===newCategoryBranchId);
 
   const createMut = useMutation({
     mutationFn: async (d) => {
@@ -239,7 +237,7 @@ export default function ExpenseCategoryManager({ onClose }) {
         </Button>
       </div>
 
-      {isLoading ? (
+      {isError ? <Card className="p-3 text-sm text-destructive" role="alert">{copy('بارگیری دسته‌ها ناموفق بود.', 'تعذر تحميل الفئات.', 'Could not load categories.')} <Button variant="outline" size="sm" onClick={()=>refetch()}>{copy('تلاش دوباره','إعادة المحاولة','Retry')}</Button></Card> : isLoading ? (
         <p className="text-center text-muted-foreground text-sm py-4">{copy("در حال بارگیری","جارٍ التحميل","Loading...")}</p>
       ) : categories.length === 0 ? (
         <Card className="p-6 text-center border-dashed">
