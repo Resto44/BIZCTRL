@@ -86,9 +86,10 @@ function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false
             <p className="text-xs text-muted-foreground">{copy('هنوز دسته‌ای وجود ندارد. در تب دسته‌ها ایجاد کنید.', 'لا توجد فئات بعد. أنشئها في تبويب الفئات.', 'No categories yet. Create them in the Categories tab.')}</p>
           </div>
         ) : (
-          <Select value={form.category_id} onValueChange={v => set('category_id', v)}>
+          <Select value={form.category_id || '__none__'} onValueChange={v => set('category_id', v==='__none__'?'':v)}>
             <SelectTrigger><SelectValue placeholder={copy('انتخاب دسته...', 'اختر فئة...', 'Select category...')} /></SelectTrigger>
             <SelectContent>
+              <SelectItem value="__none__">{t('uncategorized')}</SelectItem>
               {activeCats.filter(c => isReportFixedCategory(c)).length > 0 && (
                 <>
                   <div className="px-2 py-1 text-[10px] font-bold text-blue-600 uppercase tracking-wider">{copy('ثابت ماهانه', 'مصروفات ثابتة شهرية', 'Fixed Monthly')}</div>
@@ -322,7 +323,7 @@ export default function Expenses() {
 
   const model = expenseMonthModel(expenses,categories,{
     month:expenseMonth,type:expenseType,categoryId:selectedCategory,
-    branchId:isAllBranches?null:selectedBranchId,
+    branchId:isAllBranches?null:selectedBranchId,branchKey:selectedBranchKey,
   });
   const payrollModel=scopeReady && payrollAllowed && payrollBudget.isSuccess && categoriesReady ? employeeFixedBudget(payrollBudget.data,categories,{
     restaurantId:activeRestaurant?.id,branchId:isAllBranches?null:selectedBranchId,branchKey:selectedBranchKey,branches,configuredFixed:model.configuredFixed,
