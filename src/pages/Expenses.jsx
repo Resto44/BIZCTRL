@@ -19,7 +19,7 @@ import { Plus, Pencil, Trash2, ScanLine, BarChart3, FolderOpen, Tag } from 'luci
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import ExpenseAnalytics from '@/components/expenses/ExpenseAnalytics';
 import ExpensePurchaseHistory from '@/components/expenses/ExpensePurchaseHistory';
-import ExpenseCategoryManager, { useExpenseCategories } from '@/components/expenses/ExpenseCategoryManager';
+import ExpenseCategoryManager, { useExpenseCategories, expenseCategoryLabel } from '@/components/expenses/ExpenseCategoryManager';
 import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/helpers';
 import ReceiptScanner from '@/components/expenses/ReceiptScanner';
@@ -33,7 +33,8 @@ import { readAllPortalRows } from '@/lib/portalReliability';
 import { useBranchScope } from '@/lib/BranchScopeContext';
 
 function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const copy = (fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
   const { branches, managerBranch, isBranchScoped } = useTenant();
   const { selectedBranchId, selectedBranchKey, isAllBranches } = useBranchScope();
   const defaultBranch = !isAllBranches ? (selectedBranchKey || '') : (managerBranch || branches[0]?.key || branches[0]?.branch_key || '');
@@ -81,21 +82,21 @@ function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false
         {activeCats.length === 0 ? (
           <div className="mt-1 p-3 rounded-lg border border-dashed text-center">
             <Tag className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
-            <p className="text-xs text-muted-foreground">No categories yet. Create them in the Categories tab.</p>
+            <p className="text-xs text-muted-foreground">{copy('هنوز دسته‌ای وجود ندارد. در تب دسته‌ها ایجاد کنید.', 'لا توجد فئات بعد. أنشئها في تبويب الفئات.', 'No categories yet. Create them in the Categories tab.')}</p>
           </div>
         ) : (
           <Select value={form.category_id} onValueChange={v => set('category_id', v)}>
-            <SelectTrigger><SelectValue placeholder="Select category..." /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={copy('انتخاب دسته...', 'اختر فئة...', 'Select category...')} /></SelectTrigger>
             <SelectContent>
               {activeCats.filter(c => isReportFixedCategory(c)).length > 0 && (
                 <>
-                  <div className="px-2 py-1 text-[10px] font-bold text-blue-600 uppercase tracking-wider">Fixed Monthly</div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-blue-600 uppercase tracking-wider">{copy('ثابت ماهانه', 'مصروفات ثابتة شهرية', 'Fixed Monthly')}</div>
                   {activeCats.filter(c => isReportFixedCategory(c)).map(c => (
                     <SelectItem key={c.id} value={c.id}>
                       <span className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.color || '#888' }} />
-                        <span>{c.name}</span>
-                        <span className="text-[10px] text-blue-500">(Fixed)</span>
+                        <span>{expenseCategoryLabel(c, lang)}</span>
+                        <span className="text-[10px] text-blue-500">({copy('ثابت', 'ثابت', 'Fixed')})</span>
                       </span>
                     </SelectItem>
                   ))}
@@ -103,12 +104,12 @@ function ExpenseForm({ initial, onSubmit, onCancel, categories, isSaving = false
               )}
               {activeCats.filter(c => !isReportFixedCategory(c)).length > 0 && (
                 <>
-                  <div className="px-2 py-1 text-[10px] font-bold text-amber-600 uppercase tracking-wider">Daily Operating</div>
+                  <div className="px-2 py-1 text-[10px] font-bold text-amber-600 uppercase tracking-wider">{copy('متغیر عملیاتی', 'مصروفات تشغيلية متغيرة', 'Daily Operating')}</div>
                   {activeCats.filter(c => !isReportFixedCategory(c)).map(c => (
                     <SelectItem key={c.id} value={c.id}>
                       <span className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.color || '#888' }} />
-                        <span>{c.name}</span>
+                        <span>{expenseCategoryLabel(c, lang)}</span>
                       </span>
                     </SelectItem>
                   ))}
@@ -225,7 +226,7 @@ export default function Expenses() {
   const getCatById = (id) => categories.find(c => c.id === id);
   const getCatDisplayName = (categoryId) => {
     const cat = getCatById(categoryId);
-    return cat ? (lang === 'fa' && cat.name_fa || lang === 'ar' && cat.name_ar || cat.name) : t('uncategorized');
+    return cat ? expenseCategoryLabel(cat, lang) : t('uncategorized');
   };
 
   const { activeRestaurantId, restaurants: tenantRestaurants } = useTenant();
