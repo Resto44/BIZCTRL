@@ -45,7 +45,7 @@ export default function CashRegisterReports({ selectedBranch = 'all' }) {
     queryKey: ['settlements_report', user?.email, activeRestaurantId, dateFrom, dateTo],
     queryFn: () => readCashRows('DailyCashSettlement', {
       restaurant_id: activeRestaurantId,
-    }, '-date', 500),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
@@ -55,7 +55,7 @@ export default function CashRegisterReports({ selectedBranch = 'all' }) {
     queryKey: ['shortages_report', user?.email, activeRestaurantId],
     queryFn: () => readCashRows('CashShortage', {
       restaurant_id: activeRestaurantId,
-    }, '-date', 500),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
@@ -65,7 +65,7 @@ export default function CashRegisterReports({ selectedBranch = 'all' }) {
     queryKey: ['injections_report', user?.email, activeRestaurantId],
     queryFn: () => readCashRows('OwnerCashInjection', {
       restaurant_id: activeRestaurantId,
-    }, '-date', 500),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
@@ -76,7 +76,7 @@ export default function CashRegisterReports({ selectedBranch = 'all' }) {
     queryFn: () => readCashRows('CashMovement', {
       restaurant_id: activeRestaurantId,
       is_reversed: false,
-    }, '-date', 1000),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
