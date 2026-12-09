@@ -125,7 +125,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
       date: d,
       branch,
       restaurant_id: activeRestaurantId,
-    }, '-created_date', 5),
+    }),
     enabled: !!activeRestaurantId && !!branch && !!user?.email,
     staleTime: 15000,
   });
@@ -140,7 +140,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
       branch,
       restaurant_id: activeRestaurantId,
       is_reversed: false,
-    }, '-posted_at', 200),
+    }),
     enabled: !!activeRestaurantId && !!branch && !!user?.email,
     staleTime: 15000,
   });
