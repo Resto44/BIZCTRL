@@ -163,7 +163,8 @@ export default function ExpenseCategoryManager({ onClose }) {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  const { data: categories = [], isLoading } = useExpenseCategories();
+  const { data: allCategories = [], isLoading, isError, refetch } = useExpenseCategories();
+  const categories = allCategories.filter(c=>!newCategoryBranchId || !c.branch_id || c.branch_id===newCategoryBranchId);
 
   const createMut = useMutation({
     mutationFn: async (d) => {
@@ -239,7 +240,7 @@ export default function ExpenseCategoryManager({ onClose }) {
         </Button>
       </div>
 
-      {isLoading ? (
+      {isError ? <Card className="p-3 text-sm text-destructive" role="alert">{copy('بارگیری دسته‌ها ناموفق بود.', 'تعذر تحميل الفئات.', 'Could not load categories.')} <Button variant="outline" size="sm" onClick={()=>refetch()}>{copy('تلاش دوباره','إعادة المحاولة','Retry')}</Button></Card> : isLoading ? (
         <p className="text-center text-muted-foreground text-sm py-4">{copy("در حال بارگیری","جارٍ التحميل","Loading...")}</p>
       ) : categories.length === 0 ? (
         <Card className="p-6 text-center border-dashed">
