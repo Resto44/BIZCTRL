@@ -226,7 +226,7 @@ export default function Expenses() {
   const getCatById = (id) => categories.find(c => c.id === id);
   const getCatDisplayName = (categoryId) => {
     const cat = getCatById(categoryId);
-    return cat ? (lang === 'fa' && cat.name_fa || lang === 'ar' && cat.name_ar || cat.name) : t('uncategorized');
+    return cat ? expenseCategoryLabel(cat, lang) : t('uncategorized');
   };
 
   const { activeRestaurantId, restaurants: tenantRestaurants } = useTenant();
