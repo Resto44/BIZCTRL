@@ -64,8 +64,10 @@ export default function PurchaseOrders() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase_orders'] }),
   });
 
+  /** @type {(input: {id: string, status: string}) => Promise<unknown>} */
+  const updateOrderStatus = async ({ id, status }) => base44.entities.PurchaseOrder.update(id, { status });
   const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.PurchaseOrder.update(id, { status }),
+    mutationFn: updateOrderStatus,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase_orders'] }),
   });
 
