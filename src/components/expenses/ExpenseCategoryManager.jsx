@@ -288,10 +288,10 @@ export default function ExpenseCategoryManager({ onClose }) {
                     <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{expenseCategoryLabel(cat, lang)}</p><p className="text-[10px] text-muted-foreground">{scopeLabel(cat)}</p></div>
                     <Badge variant="outline" className="text-[10px] border-blue-300 text-blue-700 dark:text-blue-300">{copy("ثابت","ثابت","Fixed")}</Badge>
                     {!cat.is_active && <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{copy("غیرفعال","غير نشط","Inactive")}</span>}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isBranchScoped} onClick={() => setEditing(cat)}>
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setDeleting(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled={isBranchScoped && (!cat.branch_id || cat.branch_id!==newCategoryBranchId)} onClick={() => setDeleting(cat)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
@@ -314,10 +314,10 @@ export default function ExpenseCategoryManager({ onClose }) {
                     <span className="w-3 h-3 rounded-full shrink-0" style={{ background: cat.color || '#888' }} />
                     <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{expenseCategoryLabel(cat, lang)}</p><p className="text-[10px] text-muted-foreground">{scopeLabel(cat)}</p></div>
                     {!cat.is_active && <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{copy("غیرفعال","غير نشط","Inactive")}</span>}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isBranchScoped} onClick={() => setEditing(cat)}>
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setDeleting(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled={isBranchScoped && (!cat.branch_id || cat.branch_id!==newCategoryBranchId)} onClick={() => setDeleting(cat)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
