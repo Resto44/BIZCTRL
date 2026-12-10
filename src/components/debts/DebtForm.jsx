@@ -16,6 +16,8 @@ import { generateInvoiceNumber, processDebtSave, generateInvoicePDF, openPDFInNe
 import { isWhatsAppConfigured } from '@/lib/whatsappService';
 import { createCustomerReceivable, customerDebtPaymentErrorMessage, newReceivableRequestId } from '@/lib/debt/customerReceivableRepository';
 
+/** @typedef {{id?: string, invoice_auto_number?: string, customer_id?: string, party_id?: string, employee_id?: string, employee_name?: string, driver_id?: string, driver_name?: string}} DebtReferences */
+/** @param {{initial?: DebtReferences, onSave: Function, onCancel: Function}} props */
 export default function DebtForm({ initial = {}, onSave, onCancel }) {
   const { branches, activeRestaurantId, ownerFilter } = useTenant();
   const { user } = useAuth();

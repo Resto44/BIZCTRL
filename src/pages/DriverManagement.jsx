@@ -275,7 +275,7 @@ export default function DriverManagement() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'drivers', filter: `restaurant_id=eq.${activeRestaurant.id}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_sales_entries', filter: `restaurant_id=eq.${activeRestaurant.id}` }, refresh)
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => { void supabase.removeChannel(channel); };
   }, [activeRestaurant?.id, effectiveBranchId, invalidateDriverData]);
 
   const saveMutation = useMutation({

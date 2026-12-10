@@ -6,7 +6,7 @@ import { useTenant } from '@/lib/TenantContext';
 import { ALL_BRANCHES, useBranchScope } from '@/lib/BranchScopeContext';
 import { cn } from '@/lib/utils';
 
-export function SettingsPageFrame({ title, subtitle, badge, children, actions, backTo = '/settings' }) {
+export function SettingsPageFrame({ title, subtitle, badge = undefined, children, actions = undefined, backTo = '/settings' }) {
   return (
     <div className="mx-auto min-h-full w-full max-w-6xl px-3 pb-4 pt-3 sm:px-5 sm:pb-6 sm:pt-5 lg:px-8">
       <header className="mb-4 flex min-w-0 items-start gap-3 sm:mb-5">
@@ -37,7 +37,7 @@ export function SettingsPageFrame({ title, subtitle, badge, children, actions, b
   );
 }
 
-export function SettingsScopeSelector({ className }) {
+export function SettingsScopeSelector({ className = undefined }) {
   const { restaurants, activeRestaurant, setActiveRestaurant, branches, isBranchScoped } = useTenant();
   const { selectedBranchId, setSelectedBranchId } = useBranchScope();
   const restaurantId = activeRestaurant?.id ? String(activeRestaurant.id) : '';
@@ -76,7 +76,7 @@ export function SettingsScopeSelector({ className }) {
   );
 }
 
-export function SettingsSection({ title, description, action, children, className }) {
+export function SettingsSection({ title, description = undefined, action = undefined, children, className = undefined }) {
   return (
     <section className={cn('space-y-3', className)}>
       <div className="flex min-w-0 items-end justify-between gap-3 px-1">
@@ -91,11 +91,11 @@ export function SettingsSection({ title, description, action, children, classNam
   );
 }
 
-export function SettingsCard({ children, className }) {
+export function SettingsCard({ children, className = undefined }) {
   return <div className={cn('min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900', className)}>{children}</div>;
 }
 
-export function SettingRow({ icon: Icon, title, description, value, children, to, className }) {
+export function SettingRow({ icon: Icon = undefined, title, description = undefined, value = undefined, children = undefined, to = undefined, className = undefined }) {
   const body = (
     <div className={cn('flex min-w-0 items-center gap-3 px-4 py-3.5', className)}>
       {Icon && <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300"><Icon className="h-5 w-5" /></span>}

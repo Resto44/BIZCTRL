@@ -89,7 +89,7 @@ export function WorkspaceCustomizationProvider({ children }) {
         () => queryClient.invalidateQueries({ queryKey }),
       )
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => { void supabase.removeChannel(channel); };
   }, [queryClient, queryKey, restaurantId]);
 
   const configuration = useMemo(
