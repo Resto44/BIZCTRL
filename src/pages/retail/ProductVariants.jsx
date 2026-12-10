@@ -102,6 +102,7 @@ export default function ProductVariants() {
 
   // ── Create variant ──────────────────────────────────────────────────────────
   const createVariantMutation = useMutation({
+    /** @param {typeof variantForm} data */
     mutationFn: async (data) => {
       const { error } = await supabase.from('product_variants').insert({
         product_id: selectedParent.id,
@@ -127,6 +128,7 @@ export default function ProductVariants() {
 
   // ── Delete variant ──────────────────────────────────────────────────────────
   const deleteVariantMutation = useMutation({
+    /** @param {string} id */
     mutationFn: async (id) => {
       const { error } = await supabase.from('product_variants').delete().eq('id', id);
       if (error) throw error;

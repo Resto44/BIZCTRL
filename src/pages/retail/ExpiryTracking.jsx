@@ -114,6 +114,7 @@ export default function ExpiryTracking() {
 
   // ── Write-off expired batch ─────────────────────────────────────────────────
   const writeOffMutation = useMutation({
+    /** @param {{id: string}} batch */
     mutationFn: async (batch) => {
       const { error } = await supabase
         .from('product_batches')

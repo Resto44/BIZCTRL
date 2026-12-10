@@ -105,6 +105,7 @@ export default function InventoryTransfer() {
   });
 
   const createMutation = useMutation({
+    /** @param {{qty: number|string}} data */
     mutationFn: (data) => base44.entities.InventoryTransfer.create({ ...data, qty: Number(data.qty) }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['inventory_transfers'] }); setShowForm(false); },
   });

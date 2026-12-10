@@ -103,6 +103,7 @@ export default function ScheduledReports() {
   }):null,[reportData,scopedBranches,revenueSources,reportRange]);
 
   const createMutation = useMutation({
+    /** @param {typeof form} data */
     mutationFn: (data) => base44.entities.ScheduledReport.create(reportSchedulePayload(data,activeRestaurant?.id,isAllBranches?null:selectedBranchId)),
     onError: showError,
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['scheduled_reports'] }); setShowForm(false); setForm({name:'',email_to:'',frequency:'weekly'}); toast.success(messages.saved); },
@@ -110,6 +111,7 @@ export default function ScheduledReports() {
 
   const deleteMutation = useMutation({
     onError: showError,
+    /** @param {string} id */
     mutationFn: (id) => base44.entities.ScheduledReport.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduled_reports'] }),
   });
