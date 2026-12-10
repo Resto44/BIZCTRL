@@ -50,6 +50,7 @@ export default function PurchaseExpenseShortcut({restaurantId,branches=[],defaul
    const payload=pending.current||independentExpensePayload({id:crypto.randomUUID(),restaurantId,branch,category,fixed,date,amount,description,cashConfirmed:confirmed,userId:user?.id});
    if(payload.restaurant_id!==restaurantId||!branches.some(b=>b.id===payload.branch_id))throw Error('Expense scope changed');
    pending.current=payload;
+   setBranchId(payload.branch_id);
    const saved=await saveIndependentExpense(supabase,payload);
    pending.current=null;
    setResult(copy('Expense saved independently. Reference: ','تم تسجيل المصروف بشكل مستقل. المرجع: ','مصرف مستقل ثبت شد. شناسه: ')+saved.id);
