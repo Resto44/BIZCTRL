@@ -144,7 +144,7 @@ export default function BatchTracking() {
 
   // ── Create batch ────────────────────────────────────────────────────────────
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {typeof form} data */ async (data) => {
       const { error } = await supabase.from('product_batches').insert({
         restaurant_id: activeRestaurantId,
         product_id: data.product_id,

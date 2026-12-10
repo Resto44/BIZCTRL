@@ -60,7 +60,7 @@ function sameBranch(row, branch) {
 
 function latestPriceByProduct(history) {
   const map = new Map();
-  for (const row of [...history].sort((left, right) => new Date(right?.recorded_at || 0) - new Date(left?.recorded_at || 0))) {
+  for (const row of [...history].sort((left, right) => new Date(right?.recorded_at || 0).getTime() - new Date(left?.recorded_at || 0).getTime())) {
     const key = String(row?.product_id || '');
     if (key && !map.has(key)) map.set(key, row);
   }

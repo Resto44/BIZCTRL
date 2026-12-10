@@ -44,7 +44,7 @@ function bucketKey(date,step){
   return date;
 }
 function lastWeeks(range){
-  const days=Math.round((asDate(range.to)-asDate(range.from))/86400000)+1;
+  const days=Math.round((asDate(range.to).getTime() - asDate(range.from).getTime())/86400000)+1;
   return days>93?'month':days>31?'week':'day';
 }
 

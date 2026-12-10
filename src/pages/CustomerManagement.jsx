@@ -402,7 +402,7 @@ export default function CustomerManagement() {
   // ── Mutations ─────────────────────────────────────────────────────────
 
   const saveCustomerMutation = useMutation({
-    mutationFn: async (form) => {
+    mutationFn: /** @param {typeof customerForm} form */ async (form) => {
       const { data: { user } } = await supabase.auth.getUser();
       const selectedBranchId = form.branch_id || (branches.find(b => b.key === form.branch)?.id);
       
@@ -442,7 +442,7 @@ export default function CustomerManagement() {
   });
 
   const deleteCustomerMutation = useMutation({
-    mutationFn: async (id) => {
+    mutationFn: /** @param {string} id */ async (id) => {
       const { error } = await supabase.from('customers').delete().eq('id', id);
       if (error) throw error;
     },
@@ -455,7 +455,7 @@ export default function CustomerManagement() {
   });
 
   const addCreditSaleMutation = useMutation({
-    mutationFn: async (form) => {
+    mutationFn: /** @param {typeof creditSaleForm} form */ async (form) => {
       const branch = form.branch || managerBranch || '';
       const branchId = branches.find((candidate) => candidate.key === branch || candidate.branch_key === branch)?.id || null;
       if (!activeRestaurantId || !branchId) {
@@ -486,7 +486,7 @@ export default function CustomerManagement() {
   });
 
   const addCollectionMutation = useMutation({
-    mutationFn: async (form) => recordCustomerDebtPayment({
+    mutationFn: /** @param {typeof collectionForm} form */ async (form) => recordCustomerDebtPayment({
       debtId: form.debt_id,
       amount: form.amount,
       date: form.date,
@@ -505,7 +505,7 @@ export default function CustomerManagement() {
   });
 
   const addNoteMutation = useMutation({
-    mutationFn: async (form) => {
+    mutationFn: /** @param {typeof noteForm} form */ async (form) => {
       const { data: { user } } = await supabase.auth.getUser();
       const name = selectedCustomer?.customer_name || selectedCustomer?.name;
       const { data, error } = await supabase.from('customer_notes').insert({

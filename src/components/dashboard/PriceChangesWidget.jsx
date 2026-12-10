@@ -31,7 +31,7 @@ function pctColor(pct) {
 function relativeDate(dateStr, t) {
   const d = new Date(dateStr);
   const now = new Date();
-  const diffMs = now - d;
+  const diffMs = Number(now) - Number(d);
   const diffDays = Math.floor(diffMs / 86400000);
   if (diffDays === 0) return t('today_label');
   if (diffDays === 1) return t('yesterday_label');

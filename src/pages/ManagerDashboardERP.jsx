@@ -314,7 +314,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
         ...(p.data || []).map(r => ({ type: 'purchase', amount: r.total_amount, label: 'Purchase',    time: r.created_date })),
         ...(e.data || []).map(r => ({ type: 'expense',  amount: r.amount,       label: r.description || 'Expense', time: r.created_date })),
       ];
-      return items.sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 10);
+      return items.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()).slice(0, 10);
     },
     enabled: !!branchId,
   });

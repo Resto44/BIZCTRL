@@ -218,7 +218,7 @@ export default function EmployeeControl() {
                   const checkInTime = new Date(`2000-01-01 ${record.check_in}`);
                   const scheduledTime = new Date('2000-01-01 08:00:00');
                   const lateMinutes = Math.round(
-                    (checkInTime - scheduledTime) / 60000
+                    (Number(checkInTime) - Number(scheduledTime)) / 60000
                   );
 
                   return (

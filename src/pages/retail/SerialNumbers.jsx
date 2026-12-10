@@ -130,7 +130,7 @@ export default function SerialNumbers() {
 
   // ── Create serial ───────────────────────────────────────────────────────────
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {typeof form} data */ async (data) => {
       // Check uniqueness
       const { data: existing } = await supabase
         .from('serial_numbers')
@@ -162,7 +162,7 @@ export default function SerialNumbers() {
 
   // ── Update status ───────────────────────────────────────────────────────────
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status }) => {
+    mutationFn: /** @param {{id: string, status: string}} input */ async ({ id, status }) => {
       const { error } = await supabase.from('serial_numbers').update({ status }).eq('id', id);
       if (error) throw error;
     },
