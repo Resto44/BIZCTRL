@@ -138,6 +138,7 @@ export default function EmployeeAttendance() {
   };
 
   const kioskMutation = useMutation({
+    /** @param {{employeeId: string, method:'pin'|'qr', credential:string}} event */
     mutationFn: async ({ employeeId, method, credential }) => {
       if (!ready) throw new Error(tr('Select an active branch first.'));
       const { data, error } = await supabase.rpc('erp_attendance_kiosk_event', {
@@ -184,6 +185,7 @@ export default function EmployeeAttendance() {
     onError: error => toast.error(error.message),
   });
   const qrMutation = useMutation({
+    /** @param {{emp: {id:string}, rotate?:boolean}} request */
     mutationFn: async ({ emp, rotate = false }) => {
       const { data, error } = await supabase.rpc('erp_attendance_issue_kiosk_qr', {
         p_restaurant_id: restaurantId, p_employee_id: emp.id, p_rotate: rotate,

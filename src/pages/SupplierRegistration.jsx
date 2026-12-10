@@ -32,7 +32,7 @@ export default function SupplierRegistration() {
     phone: '',
     notes: '',
   });
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState(/** @type {Partial<Record<'supplier_name'|'contact_name'|'email', string>>} */ ({}));
 
   const toggleCategory = (cat) => {
     setSelectedCategories(prev =>

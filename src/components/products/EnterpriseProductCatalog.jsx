@@ -169,6 +169,7 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
   };
 
   const assortmentMutation = useMutation({
+    /** @param {{productIds:string[], active:boolean}} selection */
     mutationFn: ({ productIds, active }) => setBranchProductAssortment({ restaurantId, branchId, productIds, active }),
     onSuccess: async (changed, variables) => {
       setSelected(new Set());

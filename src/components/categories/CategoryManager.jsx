@@ -135,6 +135,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const createMut = useMutation({
+    /** @param {Record<string,unknown>} data */
     mutationFn: (data) => {
       if (!activeRestaurantId) throw new Error('Select a business first');
       if (isBranchScoped && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId || '')) {
@@ -154,6 +155,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const updateMut = useMutation({
+    /** @param {{id:string,data: Record<string,unknown>}} change */
     mutationFn: ({ id, data }) => base44.entities[mod.entity].update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [mod.queryKey] });
@@ -163,6 +165,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: (id) => base44.entities[mod.entity].delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [mod.queryKey] });
@@ -172,6 +175,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const reorderMut = useMutation({
+    /** @param {string[]} orderedIds */
     mutationFn: async (orderedIds) => {
       await Promise.all(
         orderedIds.map((id, idx) => base44.entities[mod.entity].update(id, { sort_order: idx }))
@@ -258,7 +262,7 @@ function ColorPicker({ value, onChange }) {
 }
 
 // ── Category Form ─────────────────────────────────────────────────────────────
-function CategoryForm({ initial, parentOptions, onSubmit, onCancel, mod, isLoading }) {
+function CategoryForm({ initial = undefined, parentOptions, onSubmit, onCancel, mod, isLoading }) {
   const [form, setForm] = useState({
     name: initial?.name || '',
     name_ar: initial?.name_ar || '',
