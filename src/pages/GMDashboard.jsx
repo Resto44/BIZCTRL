@@ -12,7 +12,7 @@ import { TrendingUp, Building2, Users, DollarSign,
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { calculateERPAccounting, tagExpensesWithCategories } from '@/lib/helpers';
 
-function StatCard({ title, value, sub, icon: Icon, color = 'text-slate-400', trend }) {
+function StatCard({ title, value, sub = null, icon: Icon, color = 'text-slate-400', trend = null }) {
   return (
     <Card className="bg-white/5 border-white/10">
       <CardContent className="p-4">

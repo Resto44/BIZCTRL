@@ -30,8 +30,9 @@ export default function CashFlow() {
  const scope=useMemo(()=>{try{return {branch:resolveCashflowBranch({role,user,branches,selectedBranch:selected})};}catch(error){return {error};}},[role,user,branches,selected]);
  const query=useQuery({queryKey:['canonical-cashflow',activeRestaurant?.id,role,user?.id,scope.branch?.id,range.to],enabled:Boolean(activeRestaurant?.id&&!scope.error),staleTime:15000,refetchOnMount:'always',
   queryFn:()=>readCashflow(supabase,{restaurantId:activeRestaurant.id,branch:scope.branch,to:range.to})});
- const report=useMemo(()=>{if(!query.data)return null;try{return computeRunningCashflow({...query.data,branches:scope.branch?[scope.branch]:branches,fromStr:range.from,toStr:range.to});}catch(error){return {error};}},[query.data,scope.branch,branches,range.from,range.to]);
- const ready=Boolean(report&&!report.error&&!query.isError&&!scope.error);
+ const result=useMemo(()=>{if(!query.data)return null;try{return computeRunningCashflow({...query.data,branches:scope.branch?[scope.branch]:branches,fromStr:range.from,toStr:range.to});}catch(error){return {error};}},[query.data,scope.branch,branches,range.from,range.to]);
+ const report = result && !('error' in result) ? result : null;
+ const ready = Boolean(report && !query.isError && !scope.error);
  const fmt=value=>value==null?m.unknown:`${currency} ${Number(value).toLocaleString(lang==='fa'?'fa-IR':lang==='ar'?'ar-SA':'en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
  const refresh=()=>{setNow(new Date());query.refetch();};
  const exportCSV=()=>{
@@ -53,7 +54,7 @@ export default function CashFlow() {
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
   a.download=`cash_register_audit_${range.from}_${range.to}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- const metric=(label,value,color='text-foreground',note)=> <Card key={label} className="min-w-0 rounded-2xl p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p dir="ltr" className={`mt-2 break-words text-start text-lg font-black tabular-nums sm:text-2xl ${color}`}>{fmt(value)}</p>{note&&<p className="mt-1 text-xs text-muted-foreground">{note}</p>}</Card>;
+ const metric=(label,value,color='text-foreground',note=null)=> <Card key={label} className="min-w-0 rounded-2xl p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p dir="ltr" className={`mt-2 break-words text-start text-lg font-black tabular-nums sm:text-2xl ${color}`}>{fmt(value)}</p>{note&&<p className="mt-1 text-xs text-muted-foreground">{note}</p>}</Card>;
  return <div className="min-w-0 space-y-4" dir={['fa','ar'].includes(lang)?'rtl':'ltr'} data-i18n-skip="true">
   <PageHeader title={m.title} action={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={refresh} disabled={query.isFetching} aria-label={m.refresh}><RefreshCw className={`h-4 w-4 ${query.isFetching?'animate-spin':''}`}/></Button><Button size="sm" variant="outline" disabled={!ready||query.isFetching} onClick={exportCSV}><Download className="me-2 h-4 w-4"/>{m.csv}</Button></div>}/>
   <div className="flex flex-wrap gap-2">{['today','week','month','year'].map(p=><Button key={p} aria-pressed={p===period} variant={p===period?'default':'outline'} onClick={()=>{setNow(new Date());setPeriod(p);}}>{m[p]}</Button>)}
