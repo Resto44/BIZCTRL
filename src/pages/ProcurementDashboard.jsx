@@ -23,7 +23,7 @@ import {
 import { readProcurementInvoices, computeProcurementKPIs, getOverdueInfo } from '@/lib/procurementEngine';
 import { Link } from 'react-router-dom';
 
-function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', bgColor = '' }) {
+function KpiCard({ icon: Icon, label, value, sub = undefined, color = 'text-foreground', bgColor = '' }) {
   return (
     <Card className={`p-3 ${bgColor}`}>
       <div className="flex items-center gap-2 mb-1">

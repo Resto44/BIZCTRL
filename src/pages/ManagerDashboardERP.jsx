@@ -80,7 +80,7 @@ function LayersIcon(props) {
 }
 
 // ─── Reusable KPI card ────────────────────────────────────────────────────────
-function KPICard({ label, value, sub, icon: Icon, colorClass = 'text-primary', bgClass = 'bg-primary/10', trend, loading }) {
+function KPICard({ label, value, sub = undefined, icon: Icon, colorClass = 'text-primary', bgClass = 'bg-primary/10', trend = undefined, loading }) {
   if (loading) return <Skeleton className="h-24 rounded-xl" />;
   return (
     <Card className="kpi-card-hover border-border/60">
@@ -110,7 +110,7 @@ function KPICard({ label, value, sub, icon: Icon, colorClass = 'text-primary', b
 }
 
 // ─── Section header ───────────────────────────────────────────────────────────
-function SectionHeader({ title, icon: Icon, action }) {
+function SectionHeader({ title, icon: Icon, action = undefined }) {
   return (
     <div className="flex items-center justify-between mb-3">
       <div className="flex items-center gap-2">

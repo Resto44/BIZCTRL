@@ -67,7 +67,7 @@ function NumericKeypad({ value, onChange, onConfirm }) {
 }
 
 // ── Cash Line Item ────────────────────────────────────────────────────────────
-function CashLineItem({ label, value, direction, color, bold }) {
+function CashLineItem({ label, value, direction = undefined, color = undefined, bold = false }) {
   const { currency } = useLanguage();
   const fmt = (n) => `${currency} ${(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return (

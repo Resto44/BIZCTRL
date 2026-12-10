@@ -149,7 +149,7 @@ function SectionCard({ icon: Icon, title, badge, borderColor = 'border-border', 
   );
 }
 
-function Row({ label, value, highlight, indent, valueColor }) {
+function Row({ label, value, highlight = false, indent = false, valueColor = undefined }) {
   return (
     <div className={`flex justify-between items-center py-1 ${indent ? 'pl-3' : ''} ${highlight ? 'border-t border-border mt-1 pt-2' : ''}`}>
       <span className={`text-xs ${indent ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}>{label}</span>
@@ -173,7 +173,7 @@ function StatusPill({ status, lbl }) {
   );
 }
 
-function KPICard({ label, value, icon: Icon, color = 'text-primary', bgColor = 'bg-primary/10', trend, sublabel }) {
+function KPICard({ label, value, icon: Icon, color = 'text-primary', bgColor = 'bg-primary/10', trend = undefined, sublabel = undefined }) {
   return (
     <Card className="p-4 flex items-start gap-3 bg-card border-border/50 shadow-sm">
       <div className={`p-2.5 rounded-xl ${bgColor} ${color}`}>

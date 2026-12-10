@@ -54,7 +54,7 @@ const textByLanguage={
 const tone=n=>Number(n)<0?'text-rose-600 dark:text-rose-400':'text-emerald-600 dark:text-emerald-400';
 const Card=({children,className=''})=><section className={'rounded-[22px] border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-700/70 dark:bg-slate-900 '+className}>{children}</section>;
 const Money=({value,fmt,className=''})=><span dir="ltr" className={'block break-words font-black tracking-tight tabular-nums '+tone(value)+' '+className}>{value==null?'—':fmt(Number(value)||0)}</span>;
-function Header({icon:Icon,title,hint,action}){
+function Header({icon:Icon,title,hint=undefined,action=undefined}){
  return <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
   <div className="flex min-w-0 items-center gap-2">
     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/80 dark:text-blue-300"><Icon className="h-5 w-5"/></span>
