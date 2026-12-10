@@ -69,7 +69,7 @@ const money = (value,currency) => currency+' '+Number(value||0).toLocaleString('
 const percent = value => value == null ? '—' : Number(value).toFixed(1)+'%';
 const shortValue = value => Number(value).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1});
 const AXIS = {fontSize:11,fill:'#64748b'};
-function Metric({name,value,sub,icon:Icon,highlight=false,warning=false}) {
+function Metric({name,value,sub=undefined,icon:Icon,highlight=false,warning=false}) {
   return <Card className={'min-w-0 border p-3 sm:p-4 '+(warning?'border-amber-300 ':'')+(highlight?'border-blue-200 bg-gradient-to-br from-blue-50 to-white':'')}>
     <div className="flex items-start justify-between gap-1">
       <span className="min-w-0 text-xs font-semibold leading-5 text-slate-600">{name}</span>
