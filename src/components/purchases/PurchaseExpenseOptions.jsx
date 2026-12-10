@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, AlertTriangle, Link2 } from 'lucide-react';
 import { expenseAllocationFields, invalidateExpenseClosingContext } from '@/lib/expenseConfiguration';
+import { expenseCategoryPath, expenseGroupsForType, expenseGroupLabel, expenseGroupField } from '@/lib/expenseGroups';
 import { invoiceExpenseLinkInput } from '@/lib/expenseInvoiceMonthly';
 
 const textByLanguage={
@@ -58,6 +59,7 @@ export default function PurchaseExpenseOptions({
   const [creating,setCreating]=useState(false);
   const [name,setName]=useState('');
   const [isFixed,setIsFixed]=useState(false);
+  const [group,setGroup]=useState('');
   const [monthlyAmount,setMonthlyAmount]=useState('');
   const [days,setDays]=useState('30');
   const [saving,setSaving]=useState(false);
@@ -67,7 +69,7 @@ export default function PurchaseExpenseOptions({
     enabled:Boolean(restaurantId),
     queryFn:async()=>{
       const {data,error}=await supabase.from('expense_categories')
-        .select('id,name,name_ar,name_fa,expense_type,is_fixed,monthly_amount,branch_id,is_active')
+        .select('id,name,name_ar,name_fa,expense_group_code,expense_type,is_fixed,monthly_amount,branch_id,is_active')
         .eq('restaurant_id',restaurantId).order('name').limit(500);
       if(error)throw error;
       return data||[];
@@ -95,7 +97,7 @@ export default function PurchaseExpenseOptions({
     (cat.is_active!==false||cat.id===value?.expense_category_id)
     && (!cat.branch_id||cat.branch_id===branchId)
   ),[categories,branchId,value?.expense_category_id]);
-  const categoryName=cat=>lang==='ar'?(cat.name_ar||cat.name):lang==='fa'?(cat.name_fa||cat.name):cat.name;
+  const categoryName=cat=>expenseCategoryPath(cat,lang);
   const readableRecord=rec=>{
     const category=categories.find(cat=>cat.id===(rec.expense_category_id||rec.category_id));
     return [rec.date,rec.description||category?.name||'—', 'SAR '+Number(rec.amount||0).toLocaleString(undefined,{maximumFractionDigits:2})].join(' · ');
@@ -115,10 +117,11 @@ export default function PurchaseExpenseOptions({
       const {data,error:insertError}=await supabase.from('expense_categories')
         .insert({restaurant_id:restaurantId,branch_id:branchId,
           name:name.trim().slice(0,120),is_active:true,color:isFixed?'#3b82f6':'#f59e0b',
-          ...allocation}).select('id').single();
+          expense_group_code:expenseGroupField(group,isFixed),...allocation}).select('id').single();
       if(insertError)throw insertError;
       await qc.invalidateQueries({queryKey:['purchase-expense-categories',restaurantId]});
       await qc.invalidateQueries({queryKey:['expense_categories']});
+      await qc.invalidateQueries({queryKey:['purchase-expense-shortcut-categories',restaurantId]});
       await qc.invalidateQueries({queryKey:['expense_categories_dash']});
       invalidateExpenseClosingContext(qc);
       onChange({expense_id:null,expense_category_id:data.id});
@@ -179,10 +182,14 @@ export default function PurchaseExpenseOptions({
         onChange={e=>setName(e.target.value)} disabled={saving}/>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant={isFixed?'default':'outline'} disabled={saving}
-          onClick={()=>setIsFixed(true)}>{tr.fixed}</Button>
+          onClick={()=>{setIsFixed(true);setGroup('');}}>{tr.fixed}</Button>
         <Button type="button" variant={!isFixed?'default':'outline'} disabled={saving}
-          onClick={()=>setIsFixed(false)}>{tr.variable}</Button>
+          onClick={()=>{setIsFixed(false);setGroup('');}}>{tr.variable}</Button>
       </div>
+      <Label>{lang==='ar'?'الفئة الرئيسية':lang==='fa'?'دسته مادر':'Parent category'}</Label>
+      <Select value={group||'none'} onValueChange={v=>setGroup(v==='none'?'':v)} disabled={saving}>
+        <SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">{lang==='ar'?'بدون مجموعة':lang==='fa'?'بدون گروه':'Ungrouped'}</SelectItem>{expenseGroupsForType(isFixed).map(g=><SelectItem key={g.code} value={g.code}>{expenseGroupLabel(g.code,lang)}</SelectItem>)}</SelectContent>
+      </Select>
       {isFixed&&<div className="grid grid-cols-2 gap-2">
         <div><Label>{tr.monthly}</Label><Input type="number" min="0" step="0.01" value={monthlyAmount}
           onChange={e=>setMonthlyAmount(e.target.value)} disabled={saving}/></div>

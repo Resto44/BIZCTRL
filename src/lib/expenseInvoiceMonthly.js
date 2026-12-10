@@ -1,4 +1,5 @@
 import { isReportFixedCategory } from './expenseConfiguration';
+import { expenseRowInScope } from './expenseScope';
 
 /** Totals cover only the selected Riyadh calendar month, never all-time expense history.
  * Configured monthly fixed budgets are shown separately: they are NOT added to
@@ -18,7 +19,7 @@ export function expenseMonthModel(expenses=[],categories=[],options={}) {
   const categoryMap=new Map(categories.map(c=>[c.id,c]));
   const excluded=new Set(['cancelled','canceled','rejected','void','voided','deleted']);
   const monthly=(Array.isArray(expenses)?expenses:[])
-    .filter(e=>String(e.date||'').slice(0,7)===month
+    .filter(e=>expenseRowInScope(e,branchId,options.branchKey) && String(e.date||'').slice(0,7)===month
       && !excluded.has(String(e.status||'').toLowerCase()));
   const isFixed=e=>isReportFixedCategory(categoryMap.get(e.expense_category_id||e.category_id));
   const amount=e=>{const v=Number(e.amount);return Number.isFinite(v)&&v>0?v:0;};

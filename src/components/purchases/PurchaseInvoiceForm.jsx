@@ -50,6 +50,7 @@ import {
 } from '@/lib/procurementEngine';
 import OcrScanDialog from './OcrScanDialog';
 import PurchaseExpenseOptions from './PurchaseExpenseOptions';
+import PurchaseExpenseShortcut from './PurchaseExpenseShortcut';
 import { resumePurchaseSubmission } from '@/lib/purchaseSubmission';
 import {normalizePurchaseInvoiceDates} from '@/lib/purchaseInvoiceDates';
 
@@ -459,7 +460,7 @@ function PurchaseInvoiceItemRow({
   );
 }
 
-function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open, onToggle, trailing = null, children }) {
+function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open, onToggle, trailing = null, children, keepMounted = false }) {
   return (
     <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5" aria-expanded={open}>
@@ -474,7 +475,7 @@ function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open,
         {trailing}
         {open ? <ChevronUp className="h-5 w-5 flex-none text-slate-500" /> : <ChevronDown className="h-5 w-5 flex-none text-slate-500" />}
       </button>
-      {open && <div className="border-t border-slate-100 bg-slate-50/60 p-4 sm:p-5">{children}</div>}
+      {(open || keepMounted) && <div hidden={!open} className="border-t border-slate-100 bg-slate-50/60 p-4 sm:p-5">{children}</div>}
     </Card>
   );
 }
@@ -1226,13 +1227,17 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
             Supplier-specific payment amounts, additional costs and due dates belong on each supplier invoice.
           </Card>}
 
-          {!multiSupplierMode && <InvoiceAccordion title="Options · Expense reference" subtitle={expenseLink.expense_id?'Existing expense linked':expenseLink.expense_category_id?'Expense type selected':'Optional · No extra posting'} icon={ClipboardCheck}
+          {!multiSupplierMode && <InvoiceAccordion title={lang==="ar"?"خيارات · المصروفات":lang==="fa"?"گزینه‌ها · مصارف":"Options · Expenses"} subtitle={lang==="ar"?"تسجيل مستقل أو ربط مرجعي":lang==="fa"?"ثبت مستقل یا ارجاع":"Independent entry or reference"} keepMounted icon={ClipboardCheck}
             open={openSection==='expenseOptions'}
             onToggle={()=>setOpenSection(current=>current==='expenseOptions'?null:'expenseOptions')}>
+            <PurchaseExpenseShortcut restaurantId={restaurantId} branches={branches} defaultBranchId={selectedBranch?.id} disabled={saving||Boolean(submissionRef.current.invoice)}/>
+            <div className="mt-4 border-t pt-3">
+              <p className="mb-2 text-xs font-semibold">{lang==='ar'?'ربط مرجعي اختياري':lang==='fa'?'ارجاع اختیاری':'Options · Expense reference'}</p>
             <PurchaseExpenseOptions restaurantId={restaurantId}
               branchId={selectedBranch?.id||null}
               branchKey={form.branch}
               value={expenseLink} onChange={setExpenseLink} disabled={saving||Boolean(submissionRef.current.invoice)}/>
+            </div>
           </InvoiceAccordion>}
 
           <InvoiceAccordion title="Attachments" subtitle={attachments.length ? `${attachments.length} invoice ${attachments.length === 1 ? 'file' : 'files'}` : 'No invoice file'} icon={Paperclip} open={openSection === 'attachments'} onToggle={() => setOpenSection(current => current === 'attachments' ? null : 'attachments')} trailing={attachments.length ? <span className="hidden h-9 w-9 flex-none items-center justify-center rounded-lg bg-blue-50 text-blue-700 sm:flex"><FileText className="h-4 w-4" /></span> : null}>

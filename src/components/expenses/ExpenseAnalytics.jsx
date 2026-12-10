@@ -1,3 +1,4 @@
+import { expenseCategoryPath, expenseGroupLabel } from '@/lib/expenseGroups';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
@@ -15,7 +16,7 @@ const categoryKey = e => e.expense_category_id || e.category_id || e.category ||
 const expenseAmount = e => { const n=Number(e.amount);return Number.isFinite(n)?n:0; };
 const branchKey = e => e.branch_key || e.branch || 'all';
 
-export default function ExpenseAnalytics({ expenses, categories = [] }) {
+export default function ExpenseAnalytics({ expenses, categories = [], externalBranchScope = false }) {
   const { lang, currency } = useLanguage();
   const { branches } = useTenant();
   const fmt = v => formatCurrency(v, currency);
@@ -24,12 +25,7 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   const currentYear = new Date().getFullYear();
   const prevYear = currentYear - 1;
 
-  const getCatName = (cat) => {
-    if (!cat) return '—';
-    if (lang === 'ar' && cat.name_ar) return cat.name_ar;
-    if (lang === 'fa' && cat.name_fa) return cat.name_fa;
-    return cat.name_en || cat.name;
-  };
+  const getCatName = (cat) => expenseCategoryPath(cat, lang) || '—';
 
   const catMap = useMemo(() => {
     const m = {};
@@ -38,8 +34,8 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   }, [categories]);
 
   const filtered = useMemo(() =>
-    expenses.filter(e => selectedBranch === 'all' || branchKey(e) === selectedBranch || branchKey(e) === 'all'),
-    [expenses, selectedBranch]
+    expenses.filter(e => !['cancelled','canceled','rejected','void','voided','deleted'].includes(String(e.status||'').toLowerCase()) && (externalBranchScope || selectedBranch === 'all' || branchKey(e) === selectedBranch)),
+    [expenses, selectedBranch, externalBranchScope]
   );
 
   // ── Category breakdown ────────────────────────────────────────────────
@@ -88,14 +84,15 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   // ── Branch breakdown ──────────────────────────────────────────────────
   const branchBreakdown = useMemo(() => {
     const map = {};
-    expenses.forEach(e => {
+    filtered.forEach(e => {
       const key=branchKey(e);
-      const b=key==='all'?'Shared':(branches.find(br=>br.key===key||br.id===e.branch_id)?.label||key);
+      const matched=e.branch_id ? branches.find(br=>br.id===e.branch_id) : branches.find(br=>(br.branch_key||br.key)===key);
+      const b=matched?.label||matched?.name||(key==='all'&&!e.branch_id?'Shared':key);
       map[b]=(map[b]||0)+expenseAmount(e);
     });
     return Object.entries(map).map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
-  }, [expenses, branches]);
+  }, [filtered, branches]);
 
   // ── Pie data ──────────────────────────────────────────────────────────
   const pieData = useMemo(() =>
@@ -117,6 +114,14 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
     return monthlyTrend.filter(m => m.total > threshold).map(m => ({ ...m, spike: m.total - avg }));
   }, [monthlyTrend]);
 
+  const groupBreakdown = Object.values(categoryBreakdown.reduce((acc, item) => {
+    const code = catMap[item.catId]?.expense_group_code || 'ungrouped';
+    const row = acc[code] ||= { code, label: expenseGroupLabel(code, lang) || (lang === 'ar' ? 'بدون مجموعة' : lang === 'fa' ? 'بدون گروه' : 'Ungrouped'), current: 0, previous: 0 };
+    row.current += item.current;
+    row.previous += item.previous;
+    return acc;
+  }, {})).sort((a,b) => b.current - a.current);
+
   const totalCur = categoryBreakdown.reduce((s, c) => s + c.current, 0);
   const totalPrev = categoryBreakdown.reduce((s, c) => s + c.previous, 0);
   const yoyChange = totalPrev > 0 ? ((totalCur - totalPrev) / totalPrev * 100) : 0;
@@ -135,13 +140,13 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
   return (
     <div className="space-y-4">
       {/* Branch filter */}
-      <Select value={selectedBranch} onValueChange={setSelectedBranch}>
+      {!externalBranchScope && <Select value={selectedBranch} onValueChange={setSelectedBranch}>
         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="All Branches" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All Branches</SelectItem>
           {branches.map(b => <SelectItem key={b.key} value={b.key}>{b.label}</SelectItem>)}
         </SelectContent>
-      </Select>
+      </Select>}
 
       {/* YoY summary */}
       <div className="grid grid-cols-3 gap-2">
@@ -180,6 +185,12 @@ export default function ExpenseAnalytics({ expenses, categories = [] }) {
         </Card>
       )}
 
+      {groupBreakdown.length > 0 && <Card className="p-3 space-y-2">
+        <p className="text-xs font-semibold">{lang === 'ar' ? 'المصروفات حسب الفئة الرئيسية' : lang === 'fa' ? 'مصارف به تفکیک دسته مادر' : 'Expenses by parent category'}</p>
+        {groupBreakdown.map(g => <div key={g.code} className="flex justify-between gap-2 text-sm">
+          <span>{g.label}</span><span className="font-semibold tabular-nums">{fmt(g.current)}</span>
+        </div>)}
+      </Card>}
       {/* Category breakdown YoY */}
       {categoryBreakdown.length > 0 && (
         <Card className="p-3">
