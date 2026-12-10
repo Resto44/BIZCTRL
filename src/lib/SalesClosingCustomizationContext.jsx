@@ -11,7 +11,9 @@ import {
   sortSalesClosingFields,
 } from '@/lib/salesClosingCustomization';
 
-const SalesClosingCustomizationContext = createContext({
+/** @typedef {{id?: string, branch_ids?: string[], is_global?: boolean, branch_id?: string, category?: string, is_active?: boolean, archived_at?: string, archived_by?: string}} SalesSourceInput */
+
+const SalesClosingCustomizationContext = createContext(/** @type {ReturnType<typeof useSalesClosingCustomizationValue>} */ ({
   config: DEFAULT_SALES_CLOSING_CONFIG,
   fields: [],
   sources: [],
@@ -30,11 +32,11 @@ const SalesClosingCustomizationContext = createContext({
   isSavingClosingField: false,
   isDeletingClosingField: false,
   reload: async () => {},
-});
+}));
 
 const asArray = (value) => Array.isArray(value) ? value.filter(Boolean) : [];
 
-export function SalesClosingCustomizationProvider({ children }) {
+function useSalesClosingCustomizationValue() {
   const queryClient = useQueryClient();
   const { activeRestaurant } = useTenant();
   const { selectedBranchId, selectedBranchKey, isAllBranches } = useBranchScope();
@@ -138,10 +140,11 @@ export function SalesClosingCustomizationProvider({ children }) {
         queryClient.invalidateQueries({ queryKey: ['owner-source-labels', restaurantId] });
       })
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => { void supabase.removeChannel(channel); };
   }, [configKey, fieldsKey, paymentMethodsKey, queryClient, restaurantId, sourceQueryKey]);
 
   const saveMutation = useMutation({
+    /** @param {Partial<typeof DEFAULT_SALES_CLOSING_CONFIG>} nextConfig */
     mutationFn: async (nextConfig) => {
       if (!restaurantId) throw new Error('Select an active restaurant before saving Sales Closing configuration.');
       const settings = normalizeSalesClosingConfig(nextConfig);
@@ -175,6 +178,7 @@ export function SalesClosingCustomizationProvider({ children }) {
   }, [sourceQuery.data, sortSources]);
 
   const saveSourceMutation = useMutation({
+    /** @param {SalesSourceInput} source */
     mutationFn: async (source) => {
       if (!restaurantId) throw new Error('Select an active restaurant before saving a sales source.');
       const branchIds = Array.from(new Set(asArray(source.branch_ids).map(String).filter(Boolean)));
@@ -211,6 +215,7 @@ export function SalesClosingCustomizationProvider({ children }) {
   });
 
   const deleteSourceMutation = useMutation({
+    /** @param {{id: string}} source */
     mutationFn: async (source) => {
       const { error } = await supabase.from('sales_sources').delete().eq('id', source.id);
       if (error) throw error;
@@ -226,6 +231,7 @@ export function SalesClosingCustomizationProvider({ children }) {
   });
 
   const saveFieldMutation = useMutation({
+    /** @param {{id?: string} & Record<string, unknown>} field */
     mutationFn: async (field) => {
       if (!restaurantId) throw new Error('Select an active restaurant before saving a field.');
       const { id: fieldId, ...fieldPayload } = field;
@@ -246,6 +252,7 @@ export function SalesClosingCustomizationProvider({ children }) {
   });
 
   const deleteFieldMutation = useMutation({
+    /** @param {{id: string}} field */
     mutationFn: async (field) => {
       const { error } = await supabase.from('sales_closing_fields').delete().eq('id', field.id);
       if (error) throw error;
@@ -292,6 +299,11 @@ export function SalesClosingCustomizationProvider({ children }) {
     reload,
   }), [canCustomize, config, configQuery.error, configQuery.isLoading, deleteFieldMutation.isPending, deleteFieldMutation.mutateAsync, deleteSourceMutation.isPending, deleteSourceMutation.mutateAsync, fields, fieldsQuery.error, fieldsQuery.isLoading, paymentMethods, paymentMethodsQuery.error, paymentMethodsQuery.isLoading, reload, saveFieldMutation.isPending, saveFieldMutation.mutateAsync, saveMutation.error, saveMutation.isPending, saveMutation.mutateAsync, saveSourceMutation.isPending, saveSourceMutation.mutateAsync, sourceQuery.error, sourceQuery.isLoading, sources]);
 
+  return value;
+}
+
+export function SalesClosingCustomizationProvider({ children }) {
+  const value = useSalesClosingCustomizationValue();
   return <SalesClosingCustomizationContext.Provider value={value}>{children}</SalesClosingCustomizationContext.Provider>;
 }
 
