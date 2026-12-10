@@ -37,6 +37,7 @@ const LABELS = {
   },
 };
 
+/** @type {Array<[string, import('lucide-react').LucideIcon]>} */
 const NAV = [
   ['dashboard', LayoutDashboard], ['organizations', Building2], ['users', Users], ['subscriptions', Layers3], ['trials', FileCheck2], ['plans', SlidersHorizontal], ['modules', Layers3], ['promotions', Tag], ['payments', WalletCards], ['access', ShieldCheck], ['reports', BarChart3], ['activity', Activity], ['integrity', Database], ['cleanup', DatabaseZap], ['settings', Landmark],
 ];
@@ -130,6 +131,7 @@ export default function PlatformOwnerPortal() {
 
   const invalidate = () => client.invalidateQueries({ queryKey: ['platform-owner'] });
   const mutation = useMutation({
+    /** @param {{fn: (...args: any[]) => Promise<unknown>, args: any[]}} operation */
     mutationFn: ({ fn, args }) => fn(...args),
     onSuccess: (result) => { toast.success(result?.status === 'deleted_and_anonymized' ? t.userDeleted : t.saveSucceeded); invalidate(); setReview(null); setAction(null); setPlanEditor(null); },
     onError: (error) => toast.error(error.message || t.operationFailed),

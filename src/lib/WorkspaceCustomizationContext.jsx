@@ -125,6 +125,7 @@ export function WorkspaceCustomizationProvider({ children }) {
   });
 
   const businessSaveMutation = useMutation({
+    /** @param {{template: string, configuration: Partial<typeof DEFAULT_WORKSPACE_CUSTOMIZATION>}} change */
     mutationFn: async ({ template, configuration: nextConfiguration }) => {
       if (!restaurantId) throw new Error('Select an organization before changing its business template.');
       const payload = normalizeWorkspaceCustomization(nextConfiguration);

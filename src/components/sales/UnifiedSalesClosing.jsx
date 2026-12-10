@@ -411,7 +411,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     ) || null;
   }, [branches, isManager, managerBranch, user?.branch_id]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [inlineErrors, setInlineErrors] = useState({});
+  const [inlineErrors, setInlineErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [runtimeError, setRuntimeError] = useState(null);
   const [savedClosing, setSavedClosing] = useState(null);
   const [fundingPlan, setFundingPlan] = useState(null);
@@ -1042,7 +1042,8 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     if (row) {
       pendingCreditRowRef.current = null;
       row.scrollIntoView?.({block:'start',behavior:'auto'});
-      row.querySelector('[role="combobox"]')?.focus?.({preventScroll:true});
+      const control = row.querySelector('[role="combobox"]');
+      if (control instanceof HTMLElement) control.focus({ preventScroll: true });
     }
   }, [customerCreditSales]);
 
@@ -1202,7 +1203,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   });
   const automaticClosing = useMemo(() => {
     if (initial?.id) return { cash: 0, network: 0, credit: 0, other: 0, expectedCash: null, openingCash: null, hasData: false, paymentCount: 0 };
-    const source = automaticClosingData || {};
+    const source = automaticClosingData || { payments: [], pos: [], credit: [] };
     const paymentTotals = asRecordArray(source.payments).reduce((totals, payment) => {
       const status = String(payment.status || '').toLowerCase();
       if (status && !['paid', 'completed', 'success', 'settled'].includes(status)) return totals;
