@@ -384,7 +384,7 @@ function RoleTemplatesPanel({ restaurantId }) {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       setCreateOpen(false);
       setNewName('');
       toast.success('Role template created');
@@ -402,7 +402,7 @@ function RoleTemplatesPanel({ restaurantId }) {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       toast.success('Template cloned');
     },
     onError: (e) => toast.error(e.message),
@@ -414,7 +414,7 @@ function RoleTemplatesPanel({ restaurantId }) {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       toast.success('Template deleted');
     },
     onError: (e) => toast.error(e.message),
@@ -651,7 +651,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Role updated');
     },
     onError: (e) => toast.error(e.message),
@@ -669,7 +669,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Permissions saved');
     },
     onError: (e) => toast.error(e.message),
@@ -686,7 +686,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Status updated');
     },
     onError: (e) => toast.error(e.message),
@@ -703,7 +703,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       setTransferTarget(null);
       toast.success('User transferred');
     },
@@ -720,7 +720,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       setRemoveTarget(null);
       toast.success('User removed');
     },

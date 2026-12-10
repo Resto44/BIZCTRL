@@ -68,9 +68,9 @@ const Mini=({title,value,fmt,icon:Icon,color='emerald'})=><div className={'min-w
  <Money value={value} fmt={fmt} className="mt-1 text-base sm:text-lg"/>
  </div>;
 export default function TreasuryERPOverview({
- accounts=[],accountBalances={},ledger=0,walletBalance={},
- branchBalances={},branches=[],monthlySummary={},trendData=[],
- integrity={},fmt,currency='SAR',appCurrency='SAR',restaurantCurrency=null,financeCurrency=null,valueScope='all',setTab,payrollEstimate=0,lang='en',isLoading=false,mixedCurrencies=false,
+ accounts=[],accountBalances={},ledger=0,walletBalance=/** @type {Partial<Record<'ownerNetwork'|'ownerCash', number>>} */ ({}),
+ branchBalances={},branches=[],monthlySummary=/** @type {Partial<Record<'ownerIn'|'ownerOut', number>>} */ ({}),trendData=[],
+ integrity=/** @type {Partial<Record<'negativeAccounts'|'unknownAccountMovements'|'legacyWalletMovements'|'scopeMismatches'|'duplicateNetworkReferences'|'unpairedFunding', number>>} */ ({}),fmt,currency='SAR',appCurrency='SAR',restaurantCurrency=null,financeCurrency=null,valueScope='all',setTab,payrollEstimate=0,lang='en',isLoading=false,mixedCurrencies=false,
 }){
  const tr=textByLanguage[lang]||textByLanguage.en;
  const balanceRows=accounts.slice(0,6);

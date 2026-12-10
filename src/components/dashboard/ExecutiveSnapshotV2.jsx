@@ -36,7 +36,7 @@ function ComparisonMeter({ current, previous, color }) {
     <span className={`w-2.5 rounded-t ${color}`} style={{height:`${Math.max(2,100*a/max)}%`}}/>
   </div>;
 }
-function StatCard({ title, value, icon: Icon, tone, hint, change, previous, current, testId, lowerIsBetter = false, comparisonLabel, primary = false }) {
+function StatCard({ title, value, icon: Icon, tone, hint = undefined, change = undefined, previous = undefined, current = undefined, testId, lowerIsBetter = false, comparisonLabel = undefined, primary = false }) {
   const tones = {
     blue:'border-blue-200/70 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/40 text-blue-700',
     green:'border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-900 dark:from-emerald-950/45 dark:to-slate-950 text-emerald-700',
@@ -66,7 +66,7 @@ function StatCard({ title, value, icon: Icon, tone, hint, change, previous, curr
     <ComparisonMeter current={current} previous={previous} color={tone==='rose'?'bg-rose-400':tone==='violet'?'bg-violet-500':tone==='amber'?'bg-amber-400':'bg-emerald-500'}/>
   </div>;
 }
-function SectionHeader({ icon: Icon, title, subtitle, children }) {
+function SectionHeader({ icon: Icon, title, subtitle, children = undefined }) {
   return <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
     <div className="flex min-w-0 items-center gap-2.5">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-sm"><Icon className="h-5 w-5"/></div>

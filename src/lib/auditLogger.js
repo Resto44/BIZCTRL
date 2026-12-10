@@ -13,7 +13,7 @@ export function initAuditLogger(user) {
   _orgId = user?.email || '';
 }
 
-export async function auditLog({ action, entity, entityId, description, before, after, branch }) {
+export async function auditLog({ action, entity, entityId = undefined, description, before = undefined, after = undefined, branch = undefined }) {
   if (!_orgId) return; // not initialized yet
   try {
     await base44.entities.AuditLog.create({

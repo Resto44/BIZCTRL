@@ -133,7 +133,7 @@ function printableTable(rows) {
   return `<table>${rows.map((row, index) => `<tr>${row.map((value) => cell(value, index === 0 ? 'th' : 'td')).join('')}</tr>`).join('')}</table>`;
 }
 
-function MetricCard({ label, value, subtitle = null, tone = 'neutral', icon: Icon }) {
+function MetricCard({ label, value, subtitle = null, tone = 'neutral', icon: Icon = undefined }) {
   const toneClasses = {
     positive: 'text-emerald-600',
     negative: 'text-red-500',
