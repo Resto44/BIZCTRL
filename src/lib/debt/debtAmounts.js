@@ -3,7 +3,9 @@ function toMinorUnits(value) {
   const match = /^(\d+)(?:\.(\d{1,2})0*)?$/.exec(normalized);
   if (!match) return null;
   const units = Number(match[1] + (match[2] || '').padEnd(2, '0'));
-  return Number.isSafeInteger(units) ? units : null;
+  if (!Number.isSafeInteger(units)) return null;
+  // Reject amounts that lose a minor unit when serialized as a decimal number.
+  return Math.round((units / 100) * 100) === units ? units : null;
 }
 
 export function debtAmounts(totalInput, paidInput) {
