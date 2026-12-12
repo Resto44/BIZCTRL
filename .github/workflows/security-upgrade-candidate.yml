@@ -22,7 +22,9 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const pkg = JSON.parse(fs.readFileSync('package.json','utf8'));
+          pkg.dependencies.moment = '2.31.0';
           const overrides = {
+            'postcss-selector-parser': '6.1.5',
             'source-map-js': '1.2.2',
             'follow-redirects': '1.16.2',
             ws: '8.23.0',
@@ -46,6 +48,7 @@ jobs:
           fs.writeFileSync('pnpm-workspace.yaml',workspace);
           JS
           pnpm install --lockfile-only --no-frozen-lockfile
+          git diff -- pnpm-lock.yaml | head -150
           git diff -- package.json pnpm-workspace.yaml pnpm-lock.yaml > security-upgrade.patch
       - uses: actions/upload-artifact@v4
         with:
