@@ -133,7 +133,7 @@ export default function PlatformOwnerPortal() {
   const mutation = useMutation({
     /** @param {{fn: (...args: any[]) => Promise<unknown>, args: any[]}} operation */
     mutationFn: ({ fn, args }) => fn(...args),
-    onSuccess: (result) => { toast.success(result && typeof result === 'object' && 'status' in result && result.status === 'deleted_and_anonymized' ? t.userDeleted : t.saveSucceeded); invalidate(); setReview(null); setAction(null); setPlanEditor(null); },
+    onSuccess: (response) => { const result = response && typeof response === 'object' && 'status' in response ? response : null; toast.success(result?.status === 'deleted_and_anonymized' ? t.userDeleted : t.saveSucceeded); invalidate(); setReview(null); setAction(null); setPlanEditor(null); },
     onError: (error) => toast.error(error.message || t.operationFailed),
   });
   const logout = async () => { await supabase.auth.signOut(); client.removeQueries({ queryKey: ['platform-owner'] }); navigate('/platform-owner/login', { replace: true }); };
