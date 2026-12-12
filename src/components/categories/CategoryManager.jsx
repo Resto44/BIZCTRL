@@ -376,7 +376,7 @@ function CategoryForm({ initial = undefined, parentOptions, onSubmit, onCancel, 
               src={form.image_url}
               alt="preview"
               className="w-9 h-9 rounded-md object-cover border border-border"
-              onError={e => { e.target.style.display = 'none'; }}
+              onError={e => { e.currentTarget.style.display = 'none'; }}
             />
           )}
         </div>
@@ -468,7 +468,7 @@ function CategoryTreeNode({
             src={node.image_url}
             alt=""
             className="w-6 h-6 rounded object-cover shrink-0"
-            onError={e => { e.target.style.display = 'none'; }}
+            onError={e => { e.currentTarget.style.display = 'none'; }}
           />
         )}
 
@@ -561,7 +561,7 @@ function CategoryFlatRow({ node, onEdit, onDelete, dragState, onDragStart, onDra
       <CategoryIcon icon={node.icon || mod.defaultIcon} color={node.color || mod.color} className="w-4 h-4 shrink-0" />
       {node.image_url && (
         <img src={node.image_url} alt="" className="w-6 h-6 rounded object-cover shrink-0"
-          onError={e => { e.target.style.display = 'none'; }} />
+          onError={e => { e.currentTarget.style.display = 'none'; }} />
       )}
       <span className="min-w-0 flex-1 break-words text-sm font-medium">{node.name}</span>
       {node.name_ar && (
