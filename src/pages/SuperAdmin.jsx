@@ -123,12 +123,12 @@ export default function SuperAdmin() {
   });
 
   const updateTenantMut = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.TenantProfile.update(id, data),
+    mutationFn: (/** @type {{id:string,data:Partial<{owner_email:string,business_name:string,phone:string,country:string,notes:string,status:string,is_suspended:boolean,suspension_reason:string}>}} */ { id, data }) => base44.entities.TenantProfile.update(id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tenant_profiles'] }); setEditingTenant(null); },
   });
 
   const createTenantMut = useMutation({
-    mutationFn: (data) => base44.entities.TenantProfile.create(data),
+    mutationFn: (/** @type {{owner_email:string,business_name:string,phone:string,country:string,notes:string}} */ data) => base44.entities.TenantProfile.create(data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tenant_profiles'] }); setEditingTenant(null); },
   });
 

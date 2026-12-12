@@ -128,7 +128,7 @@ export default function BrandSettings() {
   }, [activeRestaurantId, brand]);
 
   const saveMutation = useMutation({
-    mutationFn: async (rawForm) => {
+    mutationFn: async (/** @type {typeof defaultForm} */ rawForm) => {
       if (!activeRestaurantId) {
         throw new Error('Select a restaurant before saving brand settings.');
       }
@@ -191,10 +191,10 @@ export default function BrandSettings() {
     onError: (error) => {
       const message = formatDatabaseError(error);
       console.error('[BrandSettings] save failed', {
-        code: error?.code,
+        code: error && 'code' in error ? error.code : undefined,
         message: error?.message,
-        details: error?.details,
-        hint: error?.hint,
+        details: error && 'details' in error ? error.details : undefined,
+        hint: error && 'hint' in error ? error.hint : undefined,
       });
       setSaveError(message);
     },

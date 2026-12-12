@@ -312,7 +312,7 @@ export default function DriverManagement() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: (driver) => {
+    mutationFn: (/** @type {{id:string,is_active?:boolean}} */ driver) => {
       const nextActive = driver.is_active === false;
       return base44.entities.Driver.update(driver.id, {
         is_active: nextActive,
