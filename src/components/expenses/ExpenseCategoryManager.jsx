@@ -1,5 +1,6 @@
 import { isReportFixedCategory, expenseAllocationFields, invalidateExpenseClosingContext } from '@/lib/expenseConfiguration';
 import { expenseGroupsForType, expenseGroupLabel, expenseGroupField, expenseCategoryPath } from '@/lib/expenseGroups';
+import { resolveExpenseCategoryBranch, initialExpenseCategoryScope } from '@/lib/expenseCategoryBranch';
 import { useBranchScope } from '@/lib/BranchScopeContext';
 import { toast } from 'sonner';
 import React, { useState } from 'react';
@@ -21,8 +22,9 @@ const localized = (lang, fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar 
 export const expenseCategoryLabel = expenseCategoryPath;
 const COLOR_OPTIONS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 
-/** @typedef {{name: string, name_ar?:string, name_fa?:string, expense_group_code?:string, is_fixed?:boolean, color?:string, is_active:boolean}} ExpenseCategoryInput */
-export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, branchId, isSaving = false }) {
+/** @typedef {{name: string, name_ar?:string|null, name_fa?:string|null, expense_group_code?:string, is_fixed?:boolean|null, color?:string, is_active:boolean, branch_scope:string, monthly_amount?:number|string, allocation_days?:number|string}} ExpenseCategoryInput */
+export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, branchId, branches = [], isBranchScoped = false, isSaving = false }) {
+  const [scope, setScope] = useState(() => initial ? (initial.branch_id || 'all') : initialExpenseCategoryScope(branchId, branches, isBranchScoped));
   const [form, setForm] = useState({
     name: initial?.name || '',
     expense_group_code: initial?.expense_group_code || '',
@@ -38,9 +40,22 @@ export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, br
 
   const copy = (fa, ar, en) => localized(lang, fa, ar, en);
   let valid = Boolean(form.name.trim());
-  try { expenseAllocationFields(form, branchId); expenseGroupField(form.expense_group_code, form.is_fixed); } catch { valid = false; }
+  let effectiveBranchId = initial ? initial.branch_id || null : null;
+  try { if (!initial) effectiveBranchId = resolveExpenseCategoryBranch(scope, branches, {isBranchScoped, managerBranchId:branchId}); expenseAllocationFields(form, effectiveBranchId); expenseGroupField(form.expense_group_code, form.is_fixed); } catch { valid = false; }
   return (
     <div className="space-y-3">
+      <div>
+        <Label htmlFor="expense-category-branch">{copy('محدوده شعبه *','نطاق الفرع *','Branch scope *')}</Label>
+        <select id="expense-category-branch" className="mt-1 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-sm" value={scope}
+          disabled={Boolean(initial) || isBranchScoped || isSaving}
+          onChange={e=>{setScope(e.target.value);if(e.target.value==='all')set('monthly_amount',0);}}>
+          {!scope && <option value="">{copy('انتخاب شعبه','اختر الفرع','Select branch')}</option>}
+          {(!isBranchScoped || scope==='all') && <option value="all">{copy('تمام شعبه‌ها (مشترک)','جميع الفروع (مشتركة)','All branches (shared)')}</option>}
+          {branches.filter(b=>b.id&&(!isBranchScoped||b.id===branchId)).map(b=><option key={b.id} value={b.id}>{b.label||b.name||b.branch_key||b.key}</option>)}
+          {initial?.branch_id&&!branches.some(b=>b.id===initial.branch_id)&&<option value={initial.branch_id}>{copy('شعبه قبلی','الفرع السابق','Existing branch')}</option>}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">{initial?copy('محدوده دسته موجود برای حفاظت از اسناد قبلی قابل تغییر نیست.','نطاق الفئة الحالية ثابت لحماية السجلات السابقة.','Existing category scope is locked to protect historical records.'):scope==='all'?copy('یک دسته مشترک برای همه شعبه‌ها؛ بدون بودجه اختصاصی شعبه.','فئة مشتركة لجميع الفروع دون ميزانية خاصة بفرع.','One shared category for all branches; no branch-specific budget.'):copy('این دسته فقط در شعبه انتخاب‌شده قابل استفاده است.','هذه الفئة خاصة بالفرع المحدد.','This category belongs only to the selected branch.')}</p>
+      </div>
       <div>
         <Label>{copy("نام ساب‌کتگوری / دسته *", "اسم الفئة الفرعية *", "Subcategory / category name *")}</Label>
         <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder={copy("مثلاً کرایه", "مثال: الإيجار", "e.g. Rent")} />
@@ -111,11 +126,11 @@ export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, br
       </div>}
       {form.is_fixed === true && <div className="space-y-2 rounded-xl border p-3">
         <Label>{copy('مبلغ ماهانهٔ همین شعبه', 'المبلغ الشهري لهذا الفرع', 'Monthly amount for this branch')}</Label>
-        <Input aria-label="Monthly allocation amount" type="number" min="0" step="0.01" disabled={!branchId} value={form.monthly_amount} onChange={e => set('monthly_amount', e.target.value)} />
+        <Input aria-label="Monthly allocation amount" type="number" min="0" step="0.01" disabled={!effectiveBranchId || isSaving} value={form.monthly_amount} onChange={e => set('monthly_amount', e.target.value)} />
         <Label>{copy('تعداد روزهای تخصیص', 'عدد أيام التوزيع', 'Allocation days')}</Label>
         <Input aria-label="Allocation days" type="number" min="1" max="366" step="1" value={form.allocation_days} onChange={e => set('allocation_days', e.target.value)} />
         <p className="text-xs text-muted-foreground">{copy('هر هزینهٔ ثابت مثل کرایه یا معاش، دستهٔ جدا داشته باشد. مبلغ تنظیم‌شده جایگزین سند ماهانه می‌شود؛ دوباره جمع نمی‌شود. صفر یعنی استفاده از آخرین سند واجد شرایط همان ماه، تا تاریخ کلوزینگ.', 'أنشئ فئة منفصلة لكل تكلفة ثابتة كالإيجار والرواتب. المبلغ المحدد يحل محل مستند الشهر ولا يضاف إليه. الصفر يستخدم آخر مستند مؤهل للشهر حتى تاريخ الإقفال.', 'Use a separate category for each recurring cost, such as rent or salaries. Configuration replaces the monthly source; it is not added twice. Zero uses the latest eligible monthly record on or before closing.')}</p>
-        {!branchId && <p className="text-xs text-amber-700">{copy('برای مبلغ ماهانه، دسته باید مخصوص یک شعبه باشد.', 'يجب تخصيص الفئة لفرع لضبط المبلغ الشهري.', 'A configured monthly amount requires a branch-owned category.')}</p>}
+        {!effectiveBranchId && <p className="text-xs text-amber-700">{copy('برای مبلغ ماهانه، دسته باید مخصوص یک شعبه باشد.', 'يجب تخصيص الفئة لفرع لضبط المبلغ الشهري.', 'A configured monthly amount requires a branch-owned category.')}</p>}
       </div>}
       <div>
         <Label>{copy('رنگ', 'اللون', 'Color')}</Label>
@@ -132,7 +147,7 @@ export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, br
         <Label htmlFor="cat_active">{copy("فعال", "نشط", "Active")}</Label>
       </div>
       <div className="flex gap-2 pt-2">
-        <Button className="flex-1" onClick={() => { if (valid) onSubmit({...form, name: form.name.trim(), name_ar: form.name_ar.trim() || null, name_fa: form.name_fa.trim() || null}); }} disabled={!valid || isSaving}>{isSaving ? copy("در حال ذخیره", "جارٍ الحفظ", "Saving…") : copy("ذخیره", "حفظ", "Save")}</Button>
+        <Button className="flex-1" onClick={() => { if (valid) onSubmit({...form, branch_scope: scope, name: form.name.trim(), name_ar: form.name_ar.trim() || null, name_fa: form.name_fa.trim() || null}); }} disabled={!valid || isSaving}>{isSaving ? copy("در حال ذخیره", "جارٍ الحفظ", "Saving…") : copy("ذخیره", "حفظ", "Save")}</Button>
         {onCancel && <Button variant="outline" onClick={onCancel} disabled={isSaving}>{copy("لغو", "إلغاء", "Cancel")}</Button>}
       </div>
     </div>
@@ -157,6 +172,7 @@ export default function ExpenseCategoryManager({ onClose }) {
   const { activeRestaurantId, isBranchScoped, managerBranchObject, managerBranch, branches = [] } = useTenant();
   const newCategoryBranchId = isBranchScoped ? (managerBranchObject?.id || branches.find(b => (b.key || b.branch_key) === managerBranch || b.id === managerBranch)?.id || null) : (selectedBranchId && selectedBranchId !== 'all' ? selectedBranchId : null);
   const copy = (fa, ar, en) => localized(lang, fa, ar, en);
+  const scopeLabel = cat => cat.branch_id ? (branches.find(b=>b.id===cat.branch_id)?.label || branches.find(b=>b.id===cat.branch_id)?.name || copy('شعبه اختصاصی','فرع محدد','Specific branch')) : copy('همه شعبه‌ها','جميع الفروع','All branches');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -168,14 +184,15 @@ export default function ExpenseCategoryManager({ onClose }) {
     /** @param {ExpenseCategoryInput} d */
     mutationFn: async (d) => {
       if (!activeRestaurantId || (isBranchScoped && !newCategoryBranchId)) throw new Error(copy('شعبه معتبر انتخاب نشده است.', 'لم يتم تحديد فرع صالح.', 'A valid tenant and branch are required.'));
+      const targetBranchId = resolveExpenseCategoryBranch(d.branch_scope, branches, {isBranchScoped, managerBranchId:newCategoryBranchId});
       const payload = { 
         name: d.name,
         expense_group_code: expenseGroupField(d.expense_group_code, d.is_fixed),
         name_ar: d.name_ar,
         name_fa: d.name_fa,
         color: d.color,
-        ...expenseAllocationFields(d, newCategoryBranchId),
-        branch_id: newCategoryBranchId,
+        ...expenseAllocationFields(d, targetBranchId),
+        branch_id: targetBranchId,
         is_active: d.is_active,
         restaurant_id: activeRestaurantId,
 
@@ -186,6 +203,8 @@ export default function ExpenseCategoryManager({ onClose }) {
     onSuccess: () => { 
       qc.invalidateQueries({ queryKey: ['expense_categories'] }); 
       qc.invalidateQueries({ queryKey: ['expense_categories_dash'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-categories'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-shortcut-categories'] });
       invalidateExpenseClosingContext(qc);
       setShowForm(false); 
     }
@@ -207,6 +226,8 @@ export default function ExpenseCategoryManager({ onClose }) {
     onSuccess: () => { 
       qc.invalidateQueries({ queryKey: ['expense_categories'] }); 
       qc.invalidateQueries({ queryKey: ['expense_categories_dash'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-categories'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-shortcut-categories'] });
       invalidateExpenseClosingContext(qc);
       setEditing(null); 
     }
@@ -218,6 +239,8 @@ export default function ExpenseCategoryManager({ onClose }) {
     onSuccess: () => { 
       qc.invalidateQueries({ queryKey: ['expense_categories'] }); 
       qc.invalidateQueries({ queryKey: ['expense_categories_dash'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-categories'] });
+      qc.invalidateQueries({ queryKey: ['purchase-expense-shortcut-categories'] });
       invalidateExpenseClosingContext(qc);
       setDeleting(null); 
     }
@@ -266,13 +289,13 @@ export default function ExpenseCategoryManager({ onClose }) {
                 {fixedCategories.map(cat => (
                   <div key={cat.id} className={`flex items-center gap-2 p-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20 ${!cat.is_active ? 'opacity-50' : ''}`}>
                     <span className="w-3 h-3 rounded-full shrink-0" style={{ background: cat.color || '#888' }} />
-                    <span className="flex-1 text-sm font-medium">{expenseCategoryLabel(cat, lang)}</span>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{expenseCategoryLabel(cat, lang)}</p><p className="text-[10px] text-muted-foreground">{scopeLabel(cat)}</p></div>
                     <Badge variant="outline" className="text-[10px] border-blue-300 text-blue-700 dark:text-blue-300">{copy("ثابت","ثابت","Fixed")}</Badge>
                     {!cat.is_active && <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{copy("غیرفعال","غير نشط","Inactive")}</span>}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isBranchScoped} onClick={() => setEditing(cat)}>
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setDeleting(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled={isBranchScoped && (!cat.branch_id || cat.branch_id!==newCategoryBranchId)} onClick={() => setDeleting(cat)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
@@ -293,12 +316,12 @@ export default function ExpenseCategoryManager({ onClose }) {
                 {variableCategories.map(cat => (
                   <div key={cat.id} className={`flex items-center gap-2 p-2 rounded-lg border bg-card ${!cat.is_active ? 'opacity-50' : ''}`}>
                     <span className="w-3 h-3 rounded-full shrink-0" style={{ background: cat.color || '#888' }} />
-                    <span className="flex-1 text-sm font-medium">{expenseCategoryLabel(cat, lang)}</span>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{expenseCategoryLabel(cat, lang)}</p><p className="text-[10px] text-muted-foreground">{scopeLabel(cat)}</p></div>
                     {!cat.is_active && <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{copy("غیرفعال","غير نشط","Inactive")}</span>}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isBranchScoped} onClick={() => setEditing(cat)}>
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setDeleting(cat)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled={isBranchScoped && (!cat.branch_id || cat.branch_id!==newCategoryBranchId)} onClick={() => setDeleting(cat)}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
@@ -316,14 +339,14 @@ export default function ExpenseCategoryManager({ onClose }) {
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{copy("افزودن دسته مصرف","إضافة فئة مصروف","Add Expense Category")}</DialogTitle></DialogHeader>
-          <CategoryForm lang={lang} isSaving={createMut.isPending} branchId={newCategoryBranchId} onSubmit={d => createMut.mutate(d)} onCancel={() => setShowForm(false)} />
+          <CategoryForm lang={lang} isSaving={createMut.isPending} branchId={newCategoryBranchId} branches={branches} isBranchScoped={isBranchScoped} onSubmit={d => createMut.mutate(d)} onCancel={() => setShowForm(false)} />
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}>
         <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{copy("ویرایش دسته","تعديل الفئة","Edit Category")}</DialogTitle></DialogHeader>
-          {editing && <CategoryForm lang={lang} isSaving={updateMut.isPending} branchId={editing.branch_id} initial={editing} onSubmit={d => updateMut.mutate({ id: editing.id, data: d })} onCancel={() => setEditing(null)} />}
+          {editing && <CategoryForm lang={lang} isSaving={updateMut.isPending} branchId={editing.branch_id} branches={branches} isBranchScoped={isBranchScoped} initial={editing} onSubmit={d => updateMut.mutate({ id: editing.id, data: d })} onCancel={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
 
