@@ -70,7 +70,7 @@ export default function Employees({ embedded = false }) {
       }
       const { data, error } = await query;
       if (error) throw error;
-      return data || [];
+      return (data || []).map(row => ({ ...row, base_salary: mayViewPayroll && 'base_salary' in row ? Number(row.base_salary) || 0 : undefined }));
     },
     enabled: Boolean(activeRestaurant?.id) && (role !== 'manager' || Boolean(branchScope)),
   });
@@ -289,8 +289,8 @@ export default function Employees({ embedded = false }) {
                           <Badge variant="outline" className="text-xs flex items-center gap-0.5">
                             <Building2 className="w-2.5 h-2.5" /> {e.branch}
                           </Badge>
-                          {mayViewPayroll && 'base_salary' in e && Number(e.base_salary) > 0 && (
-                            <span className="text-xs font-semibold text-primary">{formatCurrency(Number('base_salary' in e ? e.base_salary : 0), currency)}/mo</span>
+                          {mayViewPayroll && e.base_salary > 0 && (
+                            <span className="text-xs font-semibold text-primary">{formatCurrency(e.base_salary, currency)}/mo</span>
                           )}
                         </div>
                         <div className="flex gap-3 mt-0.5">
