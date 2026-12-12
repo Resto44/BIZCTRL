@@ -84,7 +84,7 @@ function BrandMark({ compact = false }) {
   );
 }
 
-function HeaderLink({ item, onClick }) {
+function HeaderLink({ item, onClick = undefined }) {
   const { translateLiteral: tr } = useLanguage();
   const className = 'text-sm font-medium text-slate-300 transition-colors hover:text-white';
   if (item.to) return <Link to={item.to} className={className} onClick={onClick}>{tr(item.label)}</Link>;
