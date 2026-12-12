@@ -2155,6 +2155,9 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               cashOut={reconciliation.cashOut}
               expectedCash={expectedCash}
               ledgerOverdrawn={ledgerOverdrawn}
+              cashFundingRequired={reconciliation.cashFundingRequired}
+              branchWalletApplied={branchWalletApplied}
+              movements={asRecordArray(cashLedgerContext.movements).filter(movement => !isClosingSettlementMovement(movement, ledgerClosingId))}
               actualCashValue={actualCashCount}
               difference={cashDifference}
               cashNotes={cashNotes}
@@ -2167,7 +2170,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               disabled={isSubmitting}
               fundingContent={cashContextReady ? <ClosingFundingPanel
                 key={`${activeRestaurant?.id}:${selectedBranchId}:${form.date}:${form.shift}:${effectiveCashierId}`}
-                restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch}
+                restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch} date={form.date} shift={form.shift} cashierId={effectiveCashierId}
                 expectedCash={cashContextReady ? rawReconciliation.expectedCash : null} actualCash={actualCount} role={role} lang={lang} currency={currency} restaurantCurrency={activeRestaurant?.currency} disabled={isSubmitting}
                 value={activeFundingPlan} onChange={value => setFundingPlan(value ? {scope: fundingScope, value} : null)}
               /> : null}

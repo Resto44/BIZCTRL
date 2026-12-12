@@ -21,7 +21,7 @@ export function useRetailInventory() {
   const query = useQuery({
     queryKey: ['retail-inventory', restaurantId, 'snapshot', branchId, warehouse.warehouseId],
     queryFn: () => inventoryRPC('snapshot', params), enabled, staleTime: 10000, refetchInterval: 60000,
-    retry: (count, error) => !['42501', '42883', 'PGRST202'].includes(error?.code) && count < 1,
+    retry: (count, error) => !['42501', '42883', 'PGRST202'].includes(error && 'code' in error ? String(error.code) : '') && count < 1,
   });
   useEffect(() => {
     if (!enabled) return undefined;
@@ -33,7 +33,7 @@ export function useRetailInventory() {
     ...['inventory', 'products', 'master-products', 'purchase-orders', 'purchases', 'product-catalog-counts', 'erp-master-catalog', 'erp-master-catalog-counts'].map((key) => qc.invalidateQueries({ queryKey: [key] })),
   ]), [qc, restaurantId]);
   const mutation = useMutation({
-    mutationFn: ({ command, payload, requestKey }) => inventoryRPC('command', { p_restaurant_id: restaurantId, p_command: command, p_payload: payload, p_request_key: requestKey || null }),
+    mutationFn: (/** @type {{command:string,payload:Record<string,unknown>,requestKey?:string}} */ { command, payload, requestKey }) => inventoryRPC('command', { p_restaurant_id: restaurantId, p_command: command, p_payload: payload, p_request_key: requestKey || null }),
     onSuccess: refresh,
   });
   return { ...scope, ...warehouse, branches: branches || [], restaurantId, branchId, isBranchScoped, enabled, params,

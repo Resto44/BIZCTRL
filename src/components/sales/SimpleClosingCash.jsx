@@ -10,7 +10,7 @@ export const cashCountCopy = {
 export default function SimpleClosingCash({ lang = 'en', currency = 'SAR', inputId, actualCashValue, onActualCashChange, actualCashError,
   openingRequired, openingBlockedByPrevious = false, openingValue, onOpeningChange, onSaveOpening, openingBusy, openingError, canSetOpening,
   openingCash, cashSales, cashIn, cashOut, expectedCash, difference, ledgerLoading, ledgerUnavailable, ledgerOverdrawn,
-  onRetryLedger, fundingContent, role, cashNotes, onCashNotesChange, disabled }) {
+  onRetryLedger, fundingContent, role, cashNotes, onCashNotesChange, disabled, cashFundingRequired = 0, branchWalletApplied = 0, movements = [] }) {
   const t = cashCountCopy[lang] || cashCountCopy.en;
   const money = amount => amount === null || amount === undefined ? '—' : `${Number(amount).toLocaleString(lang === 'en' ? 'en-US' : lang === 'ar' ? 'ar-SA' : 'fa-IR', { maximumFractionDigits: 2 })} ${currency}`;
   return <section data-testid="simple-closing-cash" data-i18n-skip="true" dir={lang === 'en' ? 'ltr' : 'rtl'} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -31,9 +31,11 @@ export default function SimpleClosingCash({ lang = 'en', currency = 'SAR', input
     {ledgerUnavailable && <p role="alert" className="text-sm text-red-700">{t.error} <button type="button" onClick={onRetryLedger} className="min-h-11 underline">{t.retry}</button></p>}
     {!openingRequired && !ledgerLoading && !ledgerUnavailable && <>
       {ledgerOverdrawn && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{['owner', 'manager'].includes(role) ? t.funding : t.manager}</p>}
+      {cashFundingRequired > 0 && <p className="text-sm font-semibold text-amber-900" data-testid="closing-required-funding">{lang === 'fa' ? 'تمویل مورد نیاز' : lang === 'ar' ? 'التمويل المطلوب' : 'Required funding'}: <b dir="ltr">{money(cashFundingRequired)}</b></p>}
+      {branchWalletApplied > 0 && <p className="text-sm text-slate-600" data-testid="closing-applied-branch-wallet">{lang === 'fa' ? 'تمویل ثبت‌شده والت شعبه' : lang === 'ar' ? 'تمويل محفظة الفرع المسجل' : 'Recorded branch wallet funding'}: <b dir="ltr">{money(branchWalletApplied)}</b></p>}
       {fundingContent}
       {!ledgerOverdrawn && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3"><span className="text-sm font-bold">{t.difference}</span><strong dir="ltr" className={difference < 0 ? 'text-red-700' : 'text-emerald-700'}>{money(difference)}</strong>{difference !== null && difference !== 0 && <p className="w-full text-xs text-slate-500">{t.variance}</p>}</div>}
-      <details className="rounded-xl border border-slate-100 p-3"><summary className="min-h-9 cursor-pointer text-sm font-bold text-slate-600">{t.details}</summary><dl className="space-y-2 text-sm">{[[t.opening, openingCash], [t.sales, cashSales], [t.inflow, cashIn], [t.outflow, cashOut], [t.expected, expectedCash]].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd dir="ltr">{money(value)}</dd></div>)}</dl></details>
+      <details className="rounded-xl border border-slate-100 p-3"><summary className="min-h-9 cursor-pointer text-sm font-bold text-slate-600">{t.details} ({movements.length})</summary><dl className="space-y-2 text-sm">{[[t.opening, openingCash], [t.sales, cashSales], [t.inflow, cashIn], [t.outflow, cashOut], [t.expected, expectedCash]].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd dir="ltr">{money(value)}</dd></div>)}</dl></details>
     </>}
     <details className="text-sm text-slate-500"><summary className="min-h-11 cursor-pointer py-2">{t.note}</summary><textarea aria-label={t.note} value={cashNotes} onChange={e => onCashNotesChange(e.target.value)} disabled={disabled} className="min-h-20 w-full rounded-xl border border-slate-200 p-3" /></details>
   </section>;
