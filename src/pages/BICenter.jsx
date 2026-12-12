@@ -208,7 +208,7 @@ export default function BICenter() {
         {[
           { label: 'Total Revenue',   value: fmt(summary.revenue),  color: 'text-blue-600',    bg: 'bg-blue-50 border-blue-100' },
           { label: 'Net Profit',      value: fmt(summary.profit),   color: summary.profit >= 0 ? 'text-emerald-600' : 'text-red-500', bg: summary.profit >= 0 ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100' },
-          { label: 'Profit Margin',   value: `${summary.margin}%`,  color: parseFloat(summary.margin) >= 30 ? 'text-emerald-600' : 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
+          { label: 'Profit Margin',   value: `${summary.margin}%`,  color: Number(summary.margin) >= 30 ? 'text-emerald-600' : 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
           { label: 'Avg Daily Rev',   value: fmt(summary.avgDaily), color: 'text-purple-600',   bg: 'bg-purple-50 border-purple-100' },
         ].map(kpi => (
           <Card key={kpi.label} className={`border ${kpi.bg.split(' ')[1]}`}>
@@ -266,7 +266,7 @@ export default function BICenter() {
                 { label: 'Revenue',   value: summary.revenue,  pct: 100,                                                    color: 'bg-blue-500' },
                 { label: 'COGS',      value: summary.cost,     pct: summary.revenue > 0 ? (summary.cost / summary.revenue) * 100 : 0,     color: 'bg-amber-500' },
                 { label: 'Expenses',  value: summary.expenses, pct: summary.revenue > 0 ? (summary.expenses / summary.revenue) * 100 : 0, color: 'bg-red-400' },
-                { label: 'Profit',    value: summary.profit,   pct: parseFloat(summary.margin),                             color: 'bg-emerald-500' },
+                { label: 'Profit',    value: summary.profit,   pct: Number(summary.margin),                             color: 'bg-emerald-500' },
               ].map(row => (
                 <div key={row.label}>
                   <div className="flex justify-between text-xs mb-1">
@@ -323,7 +323,7 @@ export default function BICenter() {
                         <td className="py-2 font-medium">{m.month}</td>
                         <td className="py-2 text-right text-blue-600 font-semibold">{fmt(m.revenue)}</td>
                         <td className={`py-2 text-right font-semibold ${m.profit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>{fmt(m.profit)}</td>
-                        <td className={`py-2 text-right font-semibold ${parseFloat(margin) >= 30 ? 'text-emerald-600' : 'text-amber-600'}`}>{margin}%</td>
+                        <td className={`py-2 text-right font-semibold ${Number(margin) >= 30 ? 'text-emerald-600' : 'text-amber-600'}`}>{margin}%</td>
                       </tr>
                     );
                   })}

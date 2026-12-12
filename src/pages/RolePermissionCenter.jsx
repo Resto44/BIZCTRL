@@ -755,7 +755,7 @@ export default function RolePermissionCenter() {
       <PageHeader
         title="Role & Permission Center"
         subtitle="Owner-controlled access management. All permissions come from the database."
-        icon={Shield}
+        icon={<Shield className="h-5 w-5" />}
       />
 
       {/* Stats row */}

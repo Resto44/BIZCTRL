@@ -466,7 +466,7 @@ export default function CustomerManagement() {
         branchId,
         branch,
         totalAmount: form.total_amount,
-        paidAmount: form.paid_amount,
+        paidAmount: Number(form.paid_amount),
         date: form.date,
         dueDate: form.due_date,
         invoiceNumber: form.invoice_number,
