@@ -274,7 +274,7 @@ export default function KitchenDisplayERP(){
     const next=new Set(orders.filter(o=>o.kitchen_status==='queued').map(o=>o.id));
     if(seenRef.current&&soundRef.current&&[...next].some(id=>!seenRef.current.has(id))){
       try{
-        /** @type {Window & {webkitAudioContext?: typeof AudioContext}} */
+        /** @type {Window & typeof globalThis & {webkitAudioContext?: typeof AudioContext}} */
         const audioWindow=window;
         const AudioCtor=audioWindow.AudioContext||audioWindow.webkitAudioContext;
         if(AudioCtor){

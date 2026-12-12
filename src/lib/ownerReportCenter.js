@@ -310,7 +310,7 @@ export function groupExpensesByCategory(expenses = [], categories = []) {
     .sort((left, right) => right.amount - left.amount);
 }
 
-export function aggregateDailyRevenue(sales = [], revenueForRecord = () => 0) {
+export function aggregateDailyRevenue(sales = [], revenueForRecord = (/** @type {{date?:string}} */ _sale) => 0) {
   const totals = new Map();
   (sales || []).forEach((sale) => {
     if (!sale?.date) return;

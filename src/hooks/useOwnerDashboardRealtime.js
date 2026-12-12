@@ -141,7 +141,7 @@ export function useOwnerDashboardRealtime(restaurantId, branches = []) {
     const refreshDashboard = () => {
       if (disposed || document.visibilityState === 'hidden') return;
       qc.invalidateQueries({
-        predicate: query => DASHBOARD_KEYS.has(query.queryKey[0]) && query.queryKey[1] === restaurantId,
+        predicate: query => typeof query.queryKey[0] === 'string' && DASHBOARD_KEYS.has(query.queryKey[0]) && query.queryKey[1] === restaurantId,
         refetchType: 'active',
       });
     };

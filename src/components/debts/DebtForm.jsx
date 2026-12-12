@@ -383,7 +383,7 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
             </span>
           ) : (initial.id ? d.update : d.add)}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>{d.cancel}</Button>
+        <Button type="button" variant="outline" onClick={() => onCancel()}>{d.cancel}</Button>
       </div>
 
       {/* WhatsApp info note */}

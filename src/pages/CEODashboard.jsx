@@ -265,7 +265,7 @@ export default function CEODashboard() {
       .filter(d => d.type === 'receivable' && d.status !== 'paid' && d.status !== 'written_off')
       .reduce((s, d) => s + (Number(d.remaining_amount) || 0), 0);
 
-    const payableKpis = computeProcurementKPIs(bInvoices, []);
+    const payableKpis = computeProcurementKPIs(bInvoices);
     const payable = payableKpis.outstandingPayables;
 
     // Treasury (wallet)
