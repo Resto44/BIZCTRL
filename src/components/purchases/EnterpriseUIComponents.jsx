@@ -403,7 +403,7 @@ const PaymentStatusPieView = function PaymentStatusPie({ data, t: _t }) {
 export const PaymentStatusPie = memo(PaymentStatusPieView);
 
 // ── Enterprise Section Header ─────────────────────────────────────────────────
-const SectionHeaderView = function SectionHeader({ title, subtitle, action, icon: Icon }) {
+const SectionHeaderView = function SectionHeader({ title, subtitle = undefined, action = undefined, icon: Icon }) {
   return (
     <div className="flex items-start justify-between gap-3 mb-3">
       <div className="flex items-center gap-2.5 min-w-0">
