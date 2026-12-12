@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+/** @typedef {ReturnType<typeof import('@/lib/productMaster').buildProductMasterPayload> & {_inventoryEnabled:boolean,_inventoryRows:Array<{id?:string,branch_id?:string,branch:string,unit?:string,opening_stock?:number|string,reorder_point?:number|string}>}} ProductSavePayload */
 import { buildProductControlSnapshot, productIdentity } from '@/lib/productControlCenter';
 import useProductPriceRules from '@/hooks/useProductPriceRules';
 import { getProductCatalogCounts, setBranchProductAssortment } from '@/lib/productCatalogRepository';
@@ -223,7 +224,7 @@ function GeneralProductManagement() {
     const {data,error}=await supabase.rpc('erp_set_raw_material_archived',{p_restaurant_id:restaurantId,p_ids:ids,p_archived:archived});
     if(error)throw error;
     if(data!==ids.length)throw Error('Unexpected updated count');
-    queryClient.setQueryData(['products',restaurantId,'raw'],rows=>(rows||[]).map(p=>ids.includes(p.id)?{...p,is_active:!archived,status:archived?'inactive':'active'}:p));
+    queryClient.setQueryData(['products',restaurantId,'raw'],rows=>Array.isArray(rows)?rows.map(p=>ids.includes(p.id)?{...p,is_active:!archived,status:archived?'inactive':'active'}:p):rows);
     await Promise.allSettled([invalidateProductData(),...['purchase_products_filtered','supplier-catalog-products','product-brand-usage','product-brand-choices','restaurant-pos-setup','restaurant-menu-catalog'].map(key=>queryClient.invalidateQueries({queryKey:[key]}))]);
     return data;
   };
@@ -254,7 +255,7 @@ function GeneralProductManagement() {
   };
 
   const createProduct = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (/** @type {ProductSavePayload} */ data) => {
       const { _inventoryRows, _inventoryEnabled, ...productData } = data;
       const product = await base44.entities.Product.create({ ...productData, restaurant_id: restaurantId });
       const inventoryErrors = await syncInventoryRows({ product, rows: _inventoryRows, enabled: _inventoryEnabled });
@@ -278,7 +279,7 @@ function GeneralProductManagement() {
   });
 
   const updateProduct = useMutation({
-    mutationFn: async ({ id, data }) => {
+    mutationFn: async (/** @type {{id:string,data:ProductSavePayload}} */ { id, data }) => {
       const { _inventoryRows, _inventoryEnabled, ...productData } = data;
       const product = await base44.entities.Product.update(id, productData);
       const inventoryErrors = await syncInventoryRows({ product, rows: _inventoryRows, enabled: _inventoryEnabled });

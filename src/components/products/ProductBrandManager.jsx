@@ -21,7 +21,7 @@ export function useBrandMaster(restaurantId) {
 }
 const empty={name_en:'',name_ar:'',name_fa:'',image_url:'',is_active:true};
 const defaultFilters={status:'all',logo:'all',usage:'all',sort:'name'};
-export default function ProductBrandManager({restaurantId,lang='en',onSelected,initialAdd=false}) {
+export default function ProductBrandManager({restaurantId,lang='en',onSelected=undefined,initialAdd=false}) {
  const t=brandCopy(lang),a=analyticsCopy(lang),qc=useQueryClient();
  const master=useBrandMaster(restaurantId);
  const legacy=useQuery({queryKey:['product-brand-choices',restaurantId],queryFn:()=>fetchProductBrandChoices(supabase,restaurantId),enabled:!!restaurantId,staleTime:30000,retry:1});
