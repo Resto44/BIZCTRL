@@ -79,7 +79,7 @@ function Metric({name,value,sub=undefined,icon:Icon,highlight=false,warning=fals
     {sub && <p className="mt-1 text-xs leading-5 text-slate-500">{sub}</p>}
   </Card>;
 }
-function Graph({title,children,empty,caption}) {
+function Graph({title,children,empty,caption = undefined}) {
   return <Card className="min-w-0 p-3 sm:p-4">
     <h3 className="text-sm font-extrabold text-slate-900">{title}</h3>
     {caption&&<p className="mt-1 text-xs leading-5 text-slate-500">{caption}</p>}
