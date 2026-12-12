@@ -9,7 +9,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/api/supabaseClient';
+import '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
 import PageHeader from '@/components/shared/PageHeader';
@@ -23,7 +23,7 @@ import {
 import { readProcurementInvoices, computeProcurementKPIs, getOverdueInfo } from '@/lib/procurementEngine';
 import { Link } from 'react-router-dom';
 
-function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', bgColor = '' }) {
+function KpiCard({ icon: Icon, label, value, sub = undefined, color = 'text-foreground', bgColor = '' }) {
   return (
     <Card className={`p-3 ${bgColor}`}>
       <div className="flex items-center gap-2 mb-1">

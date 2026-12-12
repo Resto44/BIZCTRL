@@ -19,7 +19,7 @@ export function drawCompleteSalesAnalyticsPdf(document,{snapshot:s = undefined,p
   return (...args)=>{
    if(detailViewport){
     if(key==='text')args[2]=yMap(args[2]);
-    else if(['roundedRect','rect','ellipse'].includes(key)){args[1]=yMap(args[1]);args[3]*=.85;}
+    else if(typeof key==='string'&&['roundedRect','rect','ellipse'].includes(key)){args[1]=yMap(args[1]);args[3]*=.85;}
     else if(key==='circle')args[1]=yMap(args[1]);
     else if(key==='line'){args[1]=yMap(args[1]);args[3]=yMap(args[3]);}
     else if(key==='triangle'){args[1]=yMap(args[1]);args[3]=yMap(args[3]);args[5]=yMap(args[5]);}
@@ -139,7 +139,7 @@ export function drawCompleteSalesAnalyticsPdf(document,{snapshot:s = undefined,p
  const qty=p=>num(p.quantity)+' '+unit(p.unit);
  const showCost=v=>v==null?'—':money(v);
 
- band(tr('Sales Analytics · Complete overview','تحلیل فروشات · گزارش جامع','تحليل المبيعات · نظرة شاملة'),1);
+ band();
  financeExecutiveCards();
  chart(tr('Period sales trend','روند فروشات دوره','اتجاه مبيعات الفترة'),7,70,120,48,[{name:current,color:C.blue,values:points(daily,'sales')},...(previous?[{name:before,color:[151,190,240],values:points(prior,'sales')}]:[])]);
  panel(tr('Payment mix','ترکیب پرداخت‌ها','توزيع المدفوعات'),131,70,72,48);
@@ -210,7 +210,7 @@ export function drawCompleteSalesAnalyticsPdf(document,{snapshot:s = undefined,p
  if(growth==null)note(tr('No comparable prior sales','فروش قبلی قابل مقایسه نیست','لا مبيعات سابقة قابلة للمقارنة'),281);
  drawERPReportBrand(document,{lang,title:tr('Complete Sales Analytics','گزارش جامع فروشات','تحليل المبيعات الشامل'),business:businessName,branch:branchLabel,period:range.from+' / '+range.to,iconData,pageLabel:'1 / '+totalPages});
  doc.addPage();
- band(tr('Costs · Profit · Products · Actions','مصارف · نتیجه مالی · کالا · اقدامات','التكاليف · النتائج · الأصناف · الإجراءات'),2);
+ band();
  kpis([[tr('Purchases','خریداری','المشتريات'),money(s.purchases)],[tr('Fixed','مصارف ثابت','الثابتة'),money(s.fixedDeduction),C.purple],[tr('Variable','مصارف متغیر','المتغيرة'),money(s.variableExpenses),C.orange],[tr('Sales − purchases','فروش − خرید','المبيعات − المشتريات'),money(s.grossProfit),C.green],[tr('Operating result*','نتیجه عملیاتی*','النتيجة التشغيلية*'),money(s.netProfit),s.netProfit<0?C.red:C.green],[tr('Operating margin*','حاشیه عملیاتی*','الهامش التشغيلي*'),pct(s.netMargin),s.netMargin<0?C.red:C.blue]],['purchases','fixedDeduction','variableExpenses','grossProfit','netProfit','netMargin']);
  chart(tr('Purchases trend','روند خریداری','اتجاه المشتريات'),7,70,95.5,46,[{name:current,color:C.blue,values:points(daily,'purchases')},...(previous?[{name:before,color:[151,190,240],values:points(prior,'purchases')}]:[])]);
  chart(tr('Fixed / variable expense trends','روند مصارف ثابت / متغیر','اتجاه الثابتة / المتغيرة'),107.5,70,95.5,46,[{name:tr('Fixed','ثابت','ثابتة'),color:C.purple,values:points(daily,'fixed')},{name:tr('Variable','متغیر','متغيرة'),color:C.orange,values:points(daily,'variable')}]);

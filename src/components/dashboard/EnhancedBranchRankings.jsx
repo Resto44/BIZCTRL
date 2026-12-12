@@ -5,7 +5,6 @@ import { useLanguage } from '@/lib/LanguageContext';
 import { formatCurrency, formatPct, getDateRange, formatDate } from '@/lib/helpers';
 import { getBranchPerformanceRankings } from '@/services/analytics/branchAnalytics';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Trophy, TrendingUp, TrendingDown, AlertTriangle } from 'lucide-react';
 
 export default function EnhancedBranchRankings() {
@@ -31,6 +30,10 @@ export default function EnhancedBranchRankings() {
         <div className="w-8 h-8 border-4 border-slate-200 border-t-primary rounded-full animate-spin" />
       </div>
     );
+  }
+
+  if (branchRankings.length === 0) {
+    return <p className="p-4 text-sm text-muted-foreground">{t('no_data')}</p>;
   }
 
   const topBranch = branchRankings[0];
@@ -61,19 +64,19 @@ export default function EnhancedBranchRankings() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <p className="text-xs text-muted-foreground">{t('branch')}</p>
-              <p className="text-sm font-bold">{topBranch.branchLabel}</p>
+              <p className="text-sm font-bold">{topBranch.label}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t('revenue')}</p>
-              <p className="text-sm font-bold text-blue-600">{formatCurrency(topBranch.totalSales, currency)}</p>
+              <p className="text-sm font-bold text-blue-600">{formatCurrency(topBranch.revenue, currency)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t('net_profit')}</p>
               <p className="text-sm font-bold text-emerald-600">{formatCurrency(topBranch.netProfit, currency)}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">{t('score')}</p>
-              <p className="text-sm font-bold text-amber-600">{topBranch.score.toFixed(0)}/100</p>
+              <p className="text-xs text-muted-foreground">{t('transactions')}</p>
+              <p className="text-sm font-bold text-amber-600">{topBranch.transactionCount}</p>
             </div>
           </div>
         </Card>
@@ -90,7 +93,7 @@ export default function EnhancedBranchRankings() {
                 <th className="px-4 py-3 text-right font-semibold">{t('revenue')}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t('profit')}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t('margin')}</th>
-                <th className="px-4 py-3 text-right font-semibold">{t('score')}</th>
+                <th className="px-4 py-3 text-right font-semibold">{t('transactions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -100,7 +103,7 @@ export default function EnhancedBranchRankings() {
                 const rowClass = isTopPerformer ? 'bg-emerald-50 dark:bg-emerald-950' : isBottomPerformer ? 'bg-red-50 dark:bg-red-950' : '';
 
                 return (
-                  <tr key={branch.branchKey} className={`${rowClass} hover:bg-slate-50 dark:hover:bg-slate-800 transition`}>
+                  <tr key={branch.key} className={`${rowClass} hover:bg-slate-50 dark:hover:bg-slate-800 transition`}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-lg">#{idx + 1}</span>
@@ -108,22 +111,20 @@ export default function EnhancedBranchRankings() {
                         {isBottomPerformer && <AlertTriangle className="w-4 h-4 text-red-600" />}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-semibold">{branch.branchLabel}</td>
-                    <td className="px-4 py-3 text-right">{formatCurrency(branch.totalSales, currency)}</td>
+                    <td className="px-4 py-3 font-semibold">{branch.label}</td>
+                    <td className="px-4 py-3 text-right">{formatCurrency(branch.revenue, currency)}</td>
                     <td className="px-4 py-3 text-right">
                       <span className={branch.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}>
                         {formatCurrency(branch.netProfit, currency)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <span className={branch.profit >= 0 ? 'text-emerald-600' : 'text-red-600'}>
-                        {formatPct(branch.profit)}
+                      <span className={branch.profitMargin >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                        {formatPct(branch.profitMargin)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Badge variant={branch.score >= 80 ? 'default' : branch.score >= 60 ? 'secondary' : 'destructive'}>
-                        {branch.score.toFixed(0)}
-                      </Badge>
+                      {branch.transactionCount}
                     </td>
                   </tr>
                 );
@@ -140,15 +141,11 @@ export default function EnhancedBranchRankings() {
           <ul className="space-y-2 text-xs">
             <li className="flex items-start gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-              <span>{t('top_branch')}: {topBranch?.branchLabel} ({formatPct(topBranch?.score)})</span>
+              <span>{t('top_branch')}: {topBranch?.label} ({formatPct(topBranch?.profitMargin)})</span>
             </li>
             <li className="flex items-start gap-2">
               <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-              <span>{t('needs_attention')}: {bottomBranch?.branchLabel} ({formatPct(bottomBranch?.score)})</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="font-semibold flex-shrink-0">{t('avg_score')}:</span>
-              <span>{(branchRankings.reduce((sum, b) => sum + b.score, 0) / branchRankings.length).toFixed(0)}/100</span>
+              <span>{t('needs_attention')}: {bottomBranch?.label} ({formatPct(bottomBranch?.profitMargin)})</span>
             </li>
           </ul>
         </Card>
@@ -158,15 +155,15 @@ export default function EnhancedBranchRankings() {
           <ul className="space-y-2 text-xs">
             <li className="flex justify-between">
               <span>{t('total_revenue')}:</span>
-              <span className="font-bold">{formatCurrency(branchRankings.reduce((sum, b) => sum + b.totalSales, 0), currency)}</span>
+              <span className="font-bold">{formatCurrency(branchRankings.reduce((sum, b) => sum + b.revenue, 0), currency)}</span>
             </li>
             <li className="flex justify-between">
               <span>{t('combined_profit')}:</span>
               <span className="font-bold text-emerald-600">{formatCurrency(branchRankings.reduce((sum, b) => sum + b.netProfit, 0), currency)}</span>
             </li>
             <li className="flex justify-between">
-              <span>{t('total_waste')}:</span>
-              <span className="font-bold text-red-600">{formatCurrency(branchRankings.reduce((sum, b) => sum + b.totalWasteLoss, 0), currency)}</span>
+              <span>{t('purchases')}:</span>
+              <span className="font-bold text-red-600">{formatCurrency(branchRankings.reduce((sum, b) => sum + b.purchaseCost, 0), currency)}</span>
             </li>
           </ul>
         </Card>

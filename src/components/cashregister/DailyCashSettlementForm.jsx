@@ -67,7 +67,7 @@ function NumericKeypad({ value, onChange, onConfirm }) {
 }
 
 // ── Cash Line Item ────────────────────────────────────────────────────────────
-function CashLineItem({ label, value, direction, color, bold }) {
+function CashLineItem({ label, value, direction = undefined, color = undefined, bold = false }) {
   const { currency } = useLanguage();
   const fmt = (n) => `${currency} ${(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return (
@@ -125,7 +125,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
       date: d,
       branch,
       restaurant_id: activeRestaurantId,
-    }, '-created_date', 5),
+    }),
     enabled: !!activeRestaurantId && !!branch && !!user?.email,
     staleTime: 15000,
   });
@@ -140,7 +140,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
       branch,
       restaurant_id: activeRestaurantId,
       is_reversed: false,
-    }, '-posted_at', 200),
+    }),
     enabled: !!activeRestaurantId && !!branch && !!user?.email,
     staleTime: 15000,
   });
@@ -174,8 +174,6 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
         settlementId: s.id,
         cashCounted: Number(cashCounted) || 0,
         notes,
-        manager: user?.email,
-        managerName: user?.full_name || user?.email,
       });
     },
     onSuccess: (data) => {
@@ -196,7 +194,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
 
   // ── Approve Settlement ─────────────────────────────────────────────────────
   const approveMutation = useMutation({
-    mutationFn: () => approveSettlement({ settlementId: settlement.id, approvedBy: user?.email }),
+    mutationFn: () => approveSettlement({ settlementId: settlement.id }),
     onSuccess: () => {
       notif.success('Settlement approved.');
       qc.invalidateQueries();
@@ -210,7 +208,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
 
   // ── Reject Settlement ──────────────────────────────────────────────────────
   const rejectMutation = useMutation({
-    mutationFn: () => rejectSettlement({ settlementId: settlement.id, rejectedBy: user?.email, notes }),
+    mutationFn: () => rejectSettlement({ settlementId: settlement.id, notes }),
     onSuccess: () => {
       notif.success('Settlement rejected.');
       qc.invalidateQueries();

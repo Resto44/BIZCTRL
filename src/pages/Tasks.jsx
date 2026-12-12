@@ -18,7 +18,7 @@ import { format } from 'date-fns';
 const STATUS_COLORS = { pending: 'bg-yellow-100 text-yellow-800', in_progress: 'bg-blue-100 text-blue-800', done: 'bg-green-100 text-green-800' };
 const PRIORITY_COLORS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-orange-100 text-orange-700', high: 'bg-red-100 text-red-700' };
 
-function TaskForm({ initial, onSubmit, onCancel }) {
+function TaskForm({ initial = undefined, onSubmit, onCancel }) {
   const { t, branches } = useLanguage();
   const [form, setForm] = useState({
     title: initial?.title || '',
@@ -87,7 +87,7 @@ export default function Tasks() {
   });
 
   const createMut = useMutation({ mutationFn: d => base44.entities.Task.create(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); setShowForm(false); } });
-  const updateMut = useMutation({ mutationFn: ({ id, data }) => base44.entities.Task.update(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); setEditing(null); } });
+  const updateMut = useMutation({ mutationFn: (/** @type {{id:string,data:Partial<{title:string,description:string,branch:string,assigned_to:string,due_date:string,status:string,priority:string}>}} */ { id, data }) => base44.entities.Task.update(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); setEditing(null); } });
   const deleteMut = useMutation({ mutationFn: id => base44.entities.Task.delete(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); setDeleting(null); } });
 
   const filtered = filterStatus === 'all' ? tasks : tasks.filter(t => t.status === filterStatus);

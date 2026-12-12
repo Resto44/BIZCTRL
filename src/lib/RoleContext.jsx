@@ -51,7 +51,7 @@ export const NON_OWNER_ROLES = new Set([
   ROLES.CUSTOMER,
 ]);
 
-const RoleContext = createContext();
+const RoleContext = createContext(undefined);
 
 // ─── Permission matrix ───────────────────────────────────────────────────────
 function buildCan(role) {

@@ -135,6 +135,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const createMut = useMutation({
+    /** @param {Record<string,unknown>} data */
     mutationFn: (data) => {
       if (!activeRestaurantId) throw new Error('Select a business first');
       if (isBranchScoped && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId || '')) {
@@ -154,6 +155,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const updateMut = useMutation({
+    /** @param {{id:string,data: Record<string,unknown>}} change */
     mutationFn: ({ id, data }) => base44.entities[mod.entity].update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [mod.queryKey] });
@@ -163,6 +165,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: (id) => base44.entities[mod.entity].delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [mod.queryKey] });
@@ -172,6 +175,7 @@ export function useCategoryModule(moduleKey) {
   });
 
   const reorderMut = useMutation({
+    /** @param {string[]} orderedIds */
     mutationFn: async (orderedIds) => {
       await Promise.all(
         orderedIds.map((id, idx) => base44.entities[mod.entity].update(id, { sort_order: idx }))
@@ -258,7 +262,7 @@ function ColorPicker({ value, onChange }) {
 }
 
 // ── Category Form ─────────────────────────────────────────────────────────────
-function CategoryForm({ initial, parentOptions, onSubmit, onCancel, mod, isLoading }) {
+function CategoryForm({ initial = undefined, parentOptions, onSubmit, onCancel, mod, isLoading }) {
   const [form, setForm] = useState({
     name: initial?.name || '',
     name_ar: initial?.name_ar || '',
@@ -372,7 +376,7 @@ function CategoryForm({ initial, parentOptions, onSubmit, onCancel, mod, isLoadi
               src={form.image_url}
               alt="preview"
               className="w-9 h-9 rounded-md object-cover border border-border"
-              onError={e => { e.target.style.display = 'none'; }}
+              onError={e => { e.currentTarget.style.display = 'none'; }}
             />
           )}
         </div>
@@ -464,7 +468,7 @@ function CategoryTreeNode({
             src={node.image_url}
             alt=""
             className="w-6 h-6 rounded object-cover shrink-0"
-            onError={e => { e.target.style.display = 'none'; }}
+            onError={e => { e.currentTarget.style.display = 'none'; }}
           />
         )}
 
@@ -557,7 +561,7 @@ function CategoryFlatRow({ node, onEdit, onDelete, dragState, onDragStart, onDra
       <CategoryIcon icon={node.icon || mod.defaultIcon} color={node.color || mod.color} className="w-4 h-4 shrink-0" />
       {node.image_url && (
         <img src={node.image_url} alt="" className="w-6 h-6 rounded object-cover shrink-0"
-          onError={e => { e.target.style.display = 'none'; }} />
+          onError={e => { e.currentTarget.style.display = 'none'; }} />
       )}
       <span className="min-w-0 flex-1 break-words text-sm font-medium">{node.name}</span>
       {node.name_ar && (

@@ -87,6 +87,7 @@ export default function BonusDeductionTab() {
 
 
   const createBonus = useMutation({
+    /** @param {Omit<typeof emptyBonus, 'amount'> & {amount: number}} d */
     mutationFn: (d) => {
       return base44.entities.EmployeeBonus.create(d);
     },
@@ -105,10 +106,12 @@ export default function BonusDeductionTab() {
     },
   });
   const deleteBonus = useMutation({
+    /** @param {string} id */
     mutationFn: id => base44.entities.EmployeeBonus.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['payroll-bonus-records'] }); qc.invalidateQueries({ queryKey: ['payroll-bonuses'] }); },
   });
   const createAdvance = useMutation({
+    /** @param {Omit<typeof emptyAdvance, 'amount'> & {amount: number}} d */
     mutationFn: async (d) => {
       const adv = await base44.entities.SalaryAdvance.create(d);
       try { await notif.salaryAdvance({ branch: d.branch, employeeName: d.employee_name, amount: d.amount, action: 'create' }); } catch (error) { console.warn('Advance saved but notification failed', error); }
@@ -118,6 +121,7 @@ export default function BonusDeductionTab() {
     onError: (error) => { toast.error(error?.message || translateLiteral('Unable to save advance')); console.error('INSERT FAILED', error); },
   });
   const deleteAdvance = useMutation({
+    /** @param {{id: string, branch: string, amount: number, employee_name: string}} advance */
     mutationFn: async (advance) => {
       await base44.entities.SalaryAdvance.delete(advance.id);
       try { await notif.salaryAdvance({ branch: advance.branch, employeeName: advance.employee_name, amount: advance.amount, action: 'delete' }); } catch (error) { console.warn('Advance deleted but notification failed', error); }

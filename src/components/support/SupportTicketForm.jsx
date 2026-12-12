@@ -43,7 +43,7 @@ const LABELS = {
   },
 };
 
-export default function SupportTicketForm({ lang = 'en', onClose }) {
+export default function SupportTicketForm({ lang = 'en', onClose = undefined }) {
   const lbl = LABELS[lang] || LABELS.en;
   const { user } = useAuth();
 
@@ -55,7 +55,7 @@ export default function SupportTicketForm({ lang = 'en', onClose }) {
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const fileRef = useRef();
+  const fileRef = useRef(/** @type {HTMLInputElement|null} */ (null));
   const mediaRef = useRef(null);
   const chunksRef = useRef([]);
 

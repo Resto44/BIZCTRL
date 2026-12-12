@@ -274,7 +274,9 @@ export default function KitchenDisplayERP(){
     const next=new Set(orders.filter(o=>o.kitchen_status==='queued').map(o=>o.id));
     if(seenRef.current&&soundRef.current&&[...next].some(id=>!seenRef.current.has(id))){
       try{
-        const AudioCtor=window.AudioContext||window.webkitAudioContext;
+        /** @type {Window & typeof globalThis & {webkitAudioContext?: typeof AudioContext}} */
+        const audioWindow=window;
+        const AudioCtor=audioWindow.AudioContext||audioWindow.webkitAudioContext;
         if(AudioCtor){
           const ctx=new AudioCtor(),osc=ctx.createOscillator(),gain=ctx.createGain();
           osc.frequency.value=880;gain.gain.value=.045;

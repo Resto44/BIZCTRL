@@ -21,7 +21,7 @@ import {
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#06b6d4', '#84cc16'];
 
-function KPICard({ label, value, prev, currency }) {
+function KPICard({ label, value, prev = undefined, currency }) {
   const change = prev > 0 ? ((value - prev) / prev) * 100 : null;
   return (
     <Card className="p-3">
@@ -37,7 +37,7 @@ function KPICard({ label, value, prev, currency }) {
   );
 }
 
-function CustomTooltip({ active, payload, label, currency }) {
+function CustomTooltip({ active = false, payload = [], label = undefined, currency }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-card border border-border rounded-lg p-2.5 shadow-lg text-xs space-y-1">

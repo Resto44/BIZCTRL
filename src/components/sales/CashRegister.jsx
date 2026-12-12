@@ -121,7 +121,7 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-function ReconcRow({ label, value, currency, valueColor }) {
+function ReconcRow({ label, value, currency, valueColor = undefined }) {
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-xs text-muted-foreground">{label}</span>
@@ -242,7 +242,7 @@ export default function CashRegister({ date, branch }) {
     const filtered = (!branch || branch === 'all')
       ? sales
       : sales.filter(s => s.branch === branch);
-    return filtered.sort((a, b) => new Date(a.created_date || 0) - new Date(b.created_date || 0));
+    return filtered.sort((a, b) => new Date(a.created_date || 0).getTime() - new Date(b.created_date || 0).getTime());
   }, [sales, branch]);
 
   // Daily totals — cash sales revenue (NOT closing-opening diff)

@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-export default function LanguageSwitcher({ compact = false, className }) {
+export default function LanguageSwitcher({ compact = false, className = undefined }) {
   const { lang, setLang, languages, t } = useLanguage();
   const activeLanguage = languages.find((item) => item.code === lang) || languages[0];
 

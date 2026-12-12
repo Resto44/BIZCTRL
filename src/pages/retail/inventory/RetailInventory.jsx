@@ -21,6 +21,7 @@ import InventoryDocumentDetail from '@/components/retail-inventory/InventoryDocu
 import RetailInventoryAnalytics from '@/components/retail-inventory/RetailInventoryAnalytics';
 import { InventorySettingsDialog, InventoryStockDetail } from '@/components/retail-inventory/InventoryStockDetail';
 const ProductBulkImportDialog = lazy(() => import('@/components/products/ProductBulkImportDialog'));
+/** @type {Array<[string, import('lucide-react').LucideIcon]>} */
 const QUICK = [['receipt', ArrowDownToLine], ['transfer', ArrowLeftRight], ['count', ClipboardCheck], ['scan', ScanLine], ['barcode', Barcode]];
 
 function QuickActions({ edit, purchase, onAction }) {

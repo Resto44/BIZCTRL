@@ -13,7 +13,7 @@ function Sparkline({ points, label }) {
   const values = points.map(point => point.value);
   const low = Math.min(...values), range = Math.max(...values) - low || 1;
   const xy = points.map((point, i) => `${8 + i * 184 / (points.length - 1)},${44 - (point.value - low) * 34 / range}`);
-  return <svg viewBox="0 0 200 52" className="h-12 w-full" role="img" aria-label={label} dir="ltr"><title>{points.map(p => `${p.date}${p.session ? ` #${p.session}` : ''}: ${p.value}`).join('; ')}</title><path d={`M ${xy.join(' L ')} L 192,50 L 8,50 Z`} fill="#dbeafe" /><polyline points={xy.join(' ')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" /><circle cx="192" cy={xy.at(-1).split(',')[1]} r="3" fill="#2563eb" /></svg>;
+  return <svg viewBox="0 0 200 52" className="h-12 w-full" role="img" aria-label={label} style={{direction:'ltr'}}><title>{points.map(p => `${p.date}${p.session ? ` #${p.session}` : ''}: ${p.value}`).join('; ')}</title><path d={`M ${xy.join(' L ')} L 192,50 L 8,50 Z`} fill="#dbeafe" /><polyline points={xy.join(' ')} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" /><circle cx="192" cy={xy.at(-1).split(',')[1]} r="3" fill="#2563eb" /></svg>;
 }
 
 export default function ClosingHistoryAnalytics({ sale, trend, currency = 'SAR', lang = 'en', expanded = false }) {
@@ -88,7 +88,7 @@ export default function ClosingHistoryAnalytics({ sale, trend, currency = 'SAR',
       {chartReady && <details data-testid="closing-profit-waterfall" className="rounded-lg border bg-white px-2 py-1">
         <summary className="min-h-9 cursor-pointer py-2 text-xs font-semibold text-blue-700">{text.chartTitle}</summary>
         <div className="border-t pt-2">
-          <svg viewBox="0 0 320 110" className="h-24 w-full" role="img" aria-label={text.more} dir="ltr">
+          <svg viewBox="0 0 320 110" className="h-24 w-full" role="img" aria-label={text.more} style={{direction:'ltr'}}>
             <title>{bars.map(b => `${b.label}: ${signed(b.value)}`).join('; ')}</title>
             <line x1="0" y1={y(0)} x2="320" y2={y(0)} stroke="#94a3b8" />
             {bars.map((bar,i) => <g key={bar.label}>

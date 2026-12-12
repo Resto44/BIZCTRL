@@ -55,7 +55,7 @@ export default function RestaurantProductWorkspace({rawMaterials}) {
   queryFn:()=>restaurantRpc('pos_catalog',{p_restaurant_id:tenant,p_branch_id:branch,p_search:''})});
  const menu=(q.data?.menu||[]).filter(m=>(showInactive||m.active)&&[m.name,m.name_ar,m.name_fa,m.category].join(' ').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
  const onRemoved=ids=>{
-  qc.setQueryData(['restaurant-menu-catalog',tenant,branch],current=>current?{...current,menu:(current.menu||[]).map(m=>ids.includes(m.id)?{...m,active:false}:m)}:current);
+  qc.setQueryData(['restaurant-menu-catalog',tenant,branch],current=>current&&typeof current==='object'&&'menu' in current&&Array.isArray(current.menu)?{...current,menu:current.menu.map(m=>ids.includes(m.id)?{...m,active:false}:m)}:current);
   setShowInactive(false);setSelected([]);setDeleting(null);setRemovedNotice(del.saved+': '+ids.length);
   void refresh().catch(()=>{});
  };

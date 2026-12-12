@@ -4,20 +4,22 @@ import { Card, CardContent } from '@/components/ui/card';
 // Renders a QR code for a single employee using qrcode.js CDN
 export default function EmployeeQRCard({ employee }) {
   const canvasRef = useRef(null);
+  /** @type {Window & {QRCode?: {new(element:HTMLElement, options:{text:string,width:number,height:number,correctLevel:number}):object,CorrectLevel:{M:number}}}} */
+  const qrWindow = window;
 
   useEffect(() => {
     if (!employee?.qr_code) return;
     const renderQR = () => {
-      if (!window.QRCode || !canvasRef.current) return;
+      if (!qrWindow.QRCode || !canvasRef.current) return;
       canvasRef.current.innerHTML = '';
-      new window.QRCode(canvasRef.current, {
+      new qrWindow.QRCode(canvasRef.current, {
         text: employee.qr_code,
         width: 160,
         height: 160,
-        correctLevel: window.QRCode.CorrectLevel.M,
+        correctLevel: qrWindow.QRCode.CorrectLevel.M,
       });
     };
-    if (window.QRCode) { renderQR(); return; }
+    if (qrWindow.QRCode) { renderQR(); return; }
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';
     s.onload = renderQR;

@@ -15,7 +15,7 @@ import { buildPayrollRow, monthRange, currentMonth } from '@/lib/payrollEngine';
 import { summarizePayrollWorkspace, filterPayrollWorkspace, payrollBranchScope } from '@/lib/payrollWorkspaceSummary';
 import PayrollBatchPayment from './PayrollBatchPayment';
 import PayrollRefund from './PayrollRefund';
-import { Download, CheckCircle2, AlertTriangle, Users, TrendingDown, Gift } from 'lucide-react';
+import { Download, CheckCircle2, AlertTriangle  } from 'lucide-react';
 
 const STATUS_COLORS = {
   draft: 'bg-secondary text-secondary-foreground',
@@ -130,12 +130,12 @@ export default function PayrollReport() {
   }, [employees, filterBranch, month, attendanceAll, bonusesAll, advancesAll, rulesAll, payrollRuns, from, to, activeRestaurant?.id, tenantBranches]);
 
   const updateRun = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.PayrollRun.update(id, data),
+    mutationFn: (/** @type {{id:string,data:{status?:string}}} */ { id, data }) => base44.entities.PayrollRun.update(id, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll_runs'] }),
   });
 
   const createRun = useMutation({
-    mutationFn: d => base44.entities.PayrollRun.create(d),
+    mutationFn: (/** @type {{restaurant_id:string, employee_id:string, employee_name:string, month:string, base_salary:number, bonuses:number, deductions:number, advances:number, final_salary:number, status:string}} */ d) => base44.entities.PayrollRun.create(d),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll_runs', activeRestaurant?.id, month] }),
   });
 

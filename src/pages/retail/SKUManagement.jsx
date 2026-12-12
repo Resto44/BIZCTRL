@@ -85,6 +85,7 @@ export default function SKUManagement() {
 
   // ── Update SKU ──────────────────────────────────────────────────────────────
   const updateSKUMutation = useMutation({
+    /** @param {{id: string, sku: string}} change */
     mutationFn: async ({ id, sku }) => {
       // Check uniqueness
       if (sku) {

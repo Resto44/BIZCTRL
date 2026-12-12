@@ -133,7 +133,7 @@ function ProductContext({ form, erp, onEdit }) {
   );
 }
 
-export default function ProductMasterForm({ initial, onSubmit, onCancel, manageBrands = false }) {
+export default function ProductMasterForm({ initial = undefined, onSubmit, onCancel, manageBrands = false }) {
   const { activeRestaurant, branches } = useTenant();
   const queryClient = useQueryClient();
   const retailInventory = isSupermarketProductPortal(activeRestaurant);

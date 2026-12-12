@@ -75,6 +75,7 @@ export default function AttendanceTab() {
   });
 
   const createMut = useMutation({
+    /** @param {{employee_id: string, date: string, restaurant_id: string}} data */
     mutationFn: async data => {
       const { data: existing, error } = await supabase.from('attendance').select('id')
         .eq('restaurant_id', data.restaurant_id).eq('employee_id', data.employee_id).eq('date', data.date).limit(3);
@@ -93,6 +94,7 @@ export default function AttendanceTab() {
     onError: error => toast.error(error?.message || translateLiteral('Unable to save attendance')),
   });
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: id => base44.entities.Attendance.delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['attendance'] });

@@ -93,7 +93,7 @@ function CustomerLoyaltyCard({ customer, onAdjustPoints }) {
 // ── Main Loyalty Program V2 ────────────────────────────────────────────────
 export default function LoyaltyProgramV2() {
   const { user } = useAuth?.() || {};
-  const { restaurant } = useTenant?.() || {};
+  const { activeRestaurant: restaurant } = useTenant();
   const qc = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [adjustTarget, setAdjustTarget] = useState(null);
@@ -113,12 +113,15 @@ export default function LoyaltyProgramV2() {
   });
 
   const adjustMutation = useMutation({
-    mutationFn: async ({ customer, type, amount }) => {
+    mutationFn: async (/** @type {{customer:{id:string,restaurant_id?:string,loyalty_points?:number},type:string,amount:number}} */ { customer, type, amount }) => {
+      if (!restaurant?.id || customer.restaurant_id !== restaurant.id || !Number.isSafeInteger(amount) || amount <= 0 || !['add','redeem'].includes(type)) throw new Error('Select a valid customer and amount.');
+      if (type === 'redeem' && amount > Number(customer.loyalty_points || 0)) throw new Error('Insufficient loyalty points.');
       const newPoints = type === 'add'
         ? (customer.loyalty_points || 0) + amount
         : Math.max(0, (customer.loyalty_points || 0) - amount);
       await base44.entities.Customer.update(customer.id, { loyalty_points: newPoints });
       await base44.entities.LoyaltyTransaction.create({
+        restaurant_id: restaurant.id,
         customer_id: customer.id,
         type: type === 'add' ? 'bonus' : 'redeemed',
         points: type === 'add' ? amount : -amount,

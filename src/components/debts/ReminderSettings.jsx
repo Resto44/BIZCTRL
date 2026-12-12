@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Bell, MessageCircle, Loader2, CheckCircle, Phone } from 'lucide-react';
-import { format, parseISO, differenceInDays } from 'date-fns';
+import { parseISO, differenceInDays } from 'date-fns';
 import { useAuth } from '@/lib/AuthContext';
 import { collectionActionPayload } from '@/lib/debtCollection';
 import { useDebtI18n } from '@/lib/debtI18n';

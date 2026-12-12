@@ -33,7 +33,7 @@ export default function useProductPriceRules() {
   }, [query.dataUpdatedAt, restaurantId]);
 
   const mutation = useMutation({
-    mutationFn: async (rules) => {
+    mutationFn: async (/** @type {ReturnType<typeof parseProductPriceRules>} */ rules) => {
       if (!restaurantId) throw new Error('Select an organization before saving price rules.');
       const payload = {
         key: PRODUCT_PRICE_RULES_KEY,

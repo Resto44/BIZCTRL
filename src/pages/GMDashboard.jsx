@@ -12,7 +12,7 @@ import { TrendingUp, Building2, Users, DollarSign,
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { calculateERPAccounting, tagExpensesWithCategories } from '@/lib/helpers';
 
-function StatCard({ title, value, sub, icon: Icon, color = 'text-slate-400', trend }) {
+function StatCard({ title, value, sub = null, icon: Icon, color = 'text-slate-400', trend = null }) {
   return (
     <Card className="bg-white/5 border-white/10">
       <CardContent className="p-4">
@@ -45,7 +45,7 @@ export default function GMDashboard() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('branches')
-        .select('id, name, is_active, restaurant_id')
+        .select('id, name, is_active, restaurant_id, branch_key')
         .eq('is_active', true)
         .order('name');
       if (error) throw error;
@@ -209,7 +209,7 @@ export default function GMDashboard() {
               ) : (
                 <div className="space-y-2">
                   {branches.map(branch => {
-                    const branchSales = todaySales.find(s => s.branch_key === branch.branch_key || s.branch_key === branch.id);
+                    const branchSales = todaySales.find(s => s.branch_id === branch.id || (!s.branch_id && branch.branch_key && s.branch_key === branch.branch_key));
                     return (
                       <div key={branch.id} className="flex items-center justify-between p-3 bg-white/5 rounded-xl">
                         <div className="flex items-center gap-2">

@@ -20,7 +20,7 @@ function savedChoice() {
 }
 
 function privacyOptOut() {
-  return window.navigator?.globalPrivacyControl === true ||
+  return ('globalPrivacyControl' in window.navigator && window.navigator.globalPrivacyControl === true) ||
     window.navigator?.doNotTrack === '1';
 }
 

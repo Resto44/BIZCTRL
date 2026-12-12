@@ -234,7 +234,9 @@ export default function Expenses() {
   const { activeRestaurantId } = useTenant();
   // Never fall back to a different tenant when the active scope is unavailable.
   const resolvedRestaurantId = activeRestaurant?.id || activeRestaurantId || null;
+  /** @typedef {{branch_key: string, branch_id?: string, category_id?: string, amount: number}} ExpenseInput */
   const createMut = useMutation({
+    /** @param {ExpenseInput} d */
     mutationFn: async (d) => {
       if (!scopeReady || !resolvedRestaurantId) throw Error('Restaurant scope unavailable');
       const payload = {
@@ -271,6 +273,7 @@ export default function Expenses() {
   });
   const updateMut = useMutation({
     onError: error => toast.error(error?.message || 'Expense could not be saved'),
+    /** @param {{id: string, data: ExpenseInput}} change */
     mutationFn: async ({ id, data }) => {
       if (!scopeReady || !resolvedRestaurantId) throw Error('Restaurant scope unavailable');
       const exp = await base44.entities.Expense.update(id, {...data, category_id:data.category_id||null, expense_category_id:data.category_id||null});
@@ -290,6 +293,7 @@ export default function Expenses() {
     }
   });
   const deleteMut = useMutation({
+    /** @param {ExpenseInput & {id: string}} expense */
     mutationFn: async (expense) => {
       await deleteExpenseRecord(supabase, expense?.id);
       try {

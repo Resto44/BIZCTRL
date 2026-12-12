@@ -59,7 +59,7 @@ export default function Suppliers() {
 
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (/** @type {typeof emptyForm} */ data) => {
       if(productIds.length&&!canAssign)throw Error('Product assignment is not authorized');
       if(canAssign&&productIds.length){
         const {data:result,error}=await supabase.rpc('erp_save_supplier_catalog',{p_restaurant_id:activeRestaurantId,p_supplier_id:editing?.id||null,p_contact:data,p_product_ids:productIds});

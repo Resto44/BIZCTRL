@@ -57,8 +57,11 @@ export default function Employees({ embedded = false }) {
     queryKey: ['employee-center-directory', activeRestaurant?.id, branchScope, mayViewPayroll],
     queryFn: async () => {
       const publicFields = 'id,restaurant_id,branch_id,full_name,employee_id,branch,position,phone,email,joining_date,hire_date,notes,is_active';
-      const selectedFields = mayViewPayroll ? `${publicFields},base_salary,salary` : publicFields;
-      let query = supabase.from('employees').select(selectedFields)
+      const employeeTable = supabase.from('employees');
+      const selection = mayViewPayroll
+        ? employeeTable.select(`${publicFields},base_salary,salary`)
+        : employeeTable.select(publicFields);
+      let query = selection
         .eq('restaurant_id', activeRestaurant.id).order('full_name').limit(1000);
       if (role === 'manager') {
         const managerBranchRecord = branches.find(b => b.key === branchScope || b.branch_key === branchScope || b.id === branchScope);
@@ -67,13 +70,14 @@ export default function Employees({ embedded = false }) {
       }
       const { data, error } = await query;
       if (error) throw error;
-      return data || [];
+      return (data || []).map(row => ({ ...row, base_salary: mayViewPayroll && 'base_salary' in row ? Number(row.base_salary) || 0 : undefined }));
     },
     enabled: Boolean(activeRestaurant?.id) && (role !== 'manager' || Boolean(branchScope)),
   });
   const selectedEmployee = employees.find(e => e.id === profileEmployeeId);
 
   const saveMut = useMutation({
+    /** @param {Omit<typeof emptyForm, 'base_salary'> & {base_salary?: number|string}} d */
     mutationFn: async d => {
       if (!mayEdit || !activeRestaurant?.id) throw new Error('Employee edit permission required.');
       const matchedBranch = branches.find(b => b.key === d.branch || b.branch_key === d.branch);
@@ -109,6 +113,7 @@ export default function Employees({ embedded = false }) {
 
   const deleteMut = useMutation({
     // Archive rather than deleting payroll/attendance foreign keys or historical records.
+    /** @param {string} id */
     mutationFn: async id => {
       if (!mayEdit || !activeRestaurant?.id) throw new Error('Employee edit permission required.');
       const { data, error } = await supabase.from('employees')
@@ -128,6 +133,7 @@ export default function Employees({ embedded = false }) {
   });
 
   const announceMut = useMutation({
+    /** @param {typeof annForm} data */
     mutationFn: async data => {
       if (!mayEdit || !activeRestaurant?.id) throw new Error('Employee management permission required.');
       const branch = branches.find(b => b.key === data.branch_key || b.branch_key === data.branch_key);
@@ -174,6 +180,7 @@ export default function Employees({ embedded = false }) {
   });
 
   const deleteAnnMut = useMutation({
+    /** @param {string} id */
     mutationFn: async id => {
       if (!mayEdit || !activeRestaurant?.id) throw new Error('Employee management permission required.');
       const { error } = await supabase.from('announcements').update({ is_active: false })
@@ -274,7 +281,7 @@ export default function Employees({ embedded = false }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-sm truncate">{e.full_name || e.name}</p>
+                          <p className="font-medium text-sm truncate">{e.full_name || '—'}</p>
                           {e.is_active === false && <Badge variant="secondary" className="text-xs">Inactive</Badge>}
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">

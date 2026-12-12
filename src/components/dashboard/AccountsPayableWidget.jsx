@@ -30,7 +30,7 @@ export default function AccountsPayableWidget() {
   const overdueCount = useMemo(() => allUnpaid.filter(i => i.due_date && i.due_date < today).length, [allUnpaid, today]);
   const dueSoonCount = useMemo(() => allUnpaid.filter(i => {
     if (!i.due_date) return false;
-    const diff = (new Date(i.due_date) - new Date()) / 86400000;
+    const diff = (new Date(i.due_date).getTime() - new Date().getTime()) / 86400000;
     return diff >= 0 && diff <= 7;
   }).length, [allUnpaid]);
 
@@ -73,8 +73,8 @@ export default function AccountsPayableWidget() {
         <div className="mt-3 space-y-1">
           {[
             { label: lang === 'ar' ? 'الجاري' : lang === 'fa' ? 'جاری' : 'Current', filter: (i) => !i.due_date || i.due_date >= today },
-            { label: lang === 'ar' ? '1-30 يوم' : lang === 'fa' ? '1-30 روز' : '1-30 days', filter: (i) => { if (!i.due_date) return false; const d = (new Date(today) - new Date(i.due_date)) / 86400000; return d >= 1 && d <= 30; } },
-            { label: lang === 'ar' ? '+30 يوم' : lang === 'fa' ? '+30 روز' : '30+ days', filter: (i) => i.due_date && (new Date(today) - new Date(i.due_date)) / 86400000 > 30 },
+            { label: lang === 'ar' ? '1-30 يوم' : lang === 'fa' ? '1-30 روز' : '1-30 days', filter: (i) => { if (!i.due_date) return false; const d = (new Date(today).getTime() - new Date(i.due_date).getTime()) / 86400000; return d >= 1 && d <= 30; } },
+            { label: lang === 'ar' ? '+30 يوم' : lang === 'fa' ? '+30 روز' : '30+ days', filter: (i) => i.due_date && (new Date(today).getTime() - new Date(i.due_date).getTime()) / 86400000 > 30 },
           ].map(bucket => {
             const bucketInvoices = allUnpaid.filter(bucket.filter);
             const bucketTotal = bucketInvoices.reduce((s, i) => s + (i.amount - (i.paid_amount || 0)), 0);

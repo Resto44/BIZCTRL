@@ -169,6 +169,7 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
   };
 
   const assortmentMutation = useMutation({
+    /** @param {{productIds:string[], active:boolean}} selection */
     mutationFn: ({ productIds, active }) => setBranchProductAssortment({ restaurantId, branchId, productIds, active }),
     onSuccess: async (changed, variables) => {
       setSelected(new Set());
@@ -241,11 +242,11 @@ const EnterpriseProductCatalogView = function EnterpriseProductCatalog({
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
-          {[
+          {(/** @type {Array<[string,string,import('lucide-react').LucideIcon]>} */ ([
             ['all', 'All master', Database],
             ['in_branch', 'In branch', Store],
             ['not_in_branch', 'Available', Plus],
-          ].map(([value, label, Icon]) => <button key={value} type="button" disabled={!selectedBranch && value !== 'all'} aria-pressed={scope === value} onClick={() => setScope(value)} className={cn('flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold transition sm:text-sm', scope === value ? 'border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-600/15' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300', !selectedBranch && value !== 'all' && 'cursor-not-allowed opacity-45')}><Icon className="h-4 w-4" />{label}</button>)}
+          ])).map(([value, label, Icon]) => <button key={value} type="button" disabled={!selectedBranch && value !== 'all'} aria-pressed={scope === value} onClick={() => setScope(value)} className={cn('flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold transition sm:text-sm', scope === value ? 'border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-600/15' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300', !selectedBranch && value !== 'all' && 'cursor-not-allowed opacity-45')}><Icon className="h-4 w-4" />{label}</button>)}
         </div>
         {!selectedBranch ? <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Select a branch in the header to view its assortment and add products.</p> : null}
       </section>

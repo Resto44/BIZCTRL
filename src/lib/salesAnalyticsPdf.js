@@ -16,6 +16,7 @@ export async function generateSalesAnalyticsPDF({
  if(!snapshot || !range?.from || !range?.to || !branchLabel)
    throw new Error('A verified report, period and selected branch are required');
  const language=['ar','fa','en'].includes(lang)?lang:'en';
+ /** @type {jsPDF & {__erpPdfTypographyVersion?:string}} */
  const doc=new jsPDF({unit:'mm',format:'a4',putOnlyUsedFonts:true});
  prepareLocalizedPdf(doc,{lang:language,dir:language==='en'?'ltr':'rtl'});
  // Stamp the actual PDF export, independently from the app's browser fonts.

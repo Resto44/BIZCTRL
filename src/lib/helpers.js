@@ -22,10 +22,10 @@ export function getDateRange(type) {
 
 export function getPreviousDateRange(type, customFrom, customTo) {
   const current = getDateRange(type);
-  const diffMs = current.to - current.from;
+  const diffMs = Number(current.to) - Number(current.from);
   return {
-    from: new Date(current.from - diffMs - 86400000),
-    to: new Date(current.from - 86400000),
+    from: new Date(Number(current.from) - diffMs - 86400000),
+    to: new Date(Number(current.from) - 86400000),
   };
 }
 

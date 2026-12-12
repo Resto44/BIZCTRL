@@ -86,7 +86,7 @@ export default function PurchaseOrderForm({ order, supplier = null, onClose, onS
     enabled:Boolean(activeRestaurantId&&canAssign),
   });
   const assignment = useMutation({
-    mutationFn: async ({productId, supplierId, restaurantId, productType}) => {
+    mutationFn: async (/** @type {{productId:string, supplierId:string, restaurantId:string, productType:string}} */ {productId, supplierId, restaurantId, productType}) => {
       if (!canAssign || supplierId !== form.supplier_id || restaurantId !== activeRestaurantId ||
           !unassigned.some(p => p.id === productId)) throw new Error('Product or supplier is no longer available.');
       let query = supabase.from('products').update({supplier_id:supplierId})
@@ -115,7 +115,7 @@ export default function PurchaseOrderForm({ order, supplier = null, onClose, onS
 
 
   const saveMutation = useMutation({
-    mutationFn: (data) => order ? base44.entities.PurchaseOrder.update(order.id, data) : base44.entities.PurchaseOrder.create(data),
+    mutationFn: (/** @type {{restaurant_id:string, branch:string, supplier_id:string|null, supplier_name:string, branch_id:string, expected_date:string|null, hide_prices_from_supplier:boolean, status:string, items:string, total_amount:number, order_number:string, notes:string}} */ data) => order ? base44.entities.PurchaseOrder.update(order.id, data) : base44.entities.PurchaseOrder.create(data),
     onSuccess: onSaved,
   });
 

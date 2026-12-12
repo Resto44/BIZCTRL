@@ -108,7 +108,7 @@ export default function SupplierStatement({ supplier }) {
 
       invoices.forEach((invoice, index) => {
         if (y > 260) { doc.addPage(); y = 20; drawTableHeader(); }
-        doc.setFillColor(...(index % 2 === 0 ? [255, 255, 255] : [248, 250, 252])); doc.rect(pageLeft, y - 1, tableWidth, 8, 'F');
+        if (index % 2 === 0) doc.setFillColor(255, 255, 255); else doc.setFillColor(248, 250, 252); doc.rect(pageLeft, y - 1, tableWidth, 8, 'F');
         const remaining = (invoice.amount || 0) - (invoice.paid_amount || 0);
         const row = [(invoice.invoice_number || '—').slice(0, 10), invoice.date || '—', invoice.due_date || '—', number(invoice.amount), number(invoice.paid_amount), number(remaining), translateLabel(invoice.status, invoice.status || '—')];
         const overdue = invoice.isOverdue;
@@ -136,7 +136,7 @@ export default function SupplierStatement({ supplier }) {
         historyHeader();
         history.forEach((row,index)=>{
           if(y>260){doc.addPage();y=20;historyHeader();}
-          doc.setFillColor(...(index%2?[248,250,252]:[255,255,255]));doc.rect(pageLeft,y-1,180,8,'F');
+          if (index % 2) doc.setFillColor(248,250,252); else doc.setFillColor(255,255,255);doc.rect(pageLeft,y-1,180,8,'F');
           const values=[row.date,row.type==='invoice'?historyCopy.invoice:historyCopy.payment,historyRef(row),number(row.debit),number(row.credit),number(row.balance)];
           let x=rtl?pageRight:pageLeft;
           values.forEach((value,i)=>{const w=historyWidths[i];if(rtl)x-=w;draw(value,rtl?x+w-2:x+2,y+5,{size:7.5,align:rtl?'right':'left',maxWidth:w-3,...(i>=3?{rtl:false}:{})});if(!rtl)x+=w;});y+=8;

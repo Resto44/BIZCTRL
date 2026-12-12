@@ -169,7 +169,7 @@ export function buildInventoryOverview(inventory = [], products = [], branches =
 function latestHistoryByProduct(history = []) {
   const latest = new Map();
   [...(history || [])]
-    .sort((left, right) => new Date(right.recorded_at || 0) - new Date(left.recorded_at || 0))
+    .sort((left, right) => new Date(right.recorded_at || 0).getTime() - new Date(left.recorded_at || 0).getTime())
     .forEach((row) => {
       const key = productKey(row);
       if (!latest.has(key)) latest.set(key, row);
@@ -235,7 +235,7 @@ export function buildPriceControlReport(products = [], history = [], targetMargi
 export function buildSupplierPriceComparisons(history = []) {
   const latestByProductSupplier = new Map();
   [...(history || [])]
-    .sort((left, right) => new Date(right.recorded_at || 0) - new Date(left.recorded_at || 0))
+    .sort((left, right) => new Date(right.recorded_at || 0).getTime() - new Date(left.recorded_at || 0).getTime())
     .forEach((row) => {
       if (!row?.supplier_name || reportNumber(row?.new_price) <= 0) return;
       const key = `${productKey(row)}::${String(row.supplier_name).toLowerCase()}`;
@@ -273,7 +273,7 @@ export function buildSupplierPriceComparisons(history = []) {
 export function buildBranchPriceInconsistencies(history = []) {
   const latestByProductBranch = new Map();
   [...(history || [])]
-    .sort((left, right) => new Date(right.recorded_at || 0) - new Date(left.recorded_at || 0))
+    .sort((left, right) => new Date(right.recorded_at || 0).getTime() - new Date(left.recorded_at || 0).getTime())
     .forEach((row) => {
       if (!row?.branch || reportNumber(row?.new_price) <= 0) return;
       const key = `${productKey(row)}::${String(row.branch).toLowerCase()}`;
@@ -310,7 +310,7 @@ export function groupExpensesByCategory(expenses = [], categories = []) {
     .sort((left, right) => right.amount - left.amount);
 }
 
-export function aggregateDailyRevenue(sales = [], revenueForRecord = () => 0) {
+export function aggregateDailyRevenue(sales = [], revenueForRecord = (/** @type {{date?:string}} */ _sale) => 0) {
   const totals = new Map();
   (sales || []).forEach((sale) => {
     if (!sale?.date) return;

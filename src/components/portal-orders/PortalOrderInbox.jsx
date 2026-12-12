@@ -18,7 +18,7 @@ export default function PortalOrderInbox({restaurantId,branchId,lang='en',dark=f
  const q=useQuery({queryKey:['portal-order-inbox',restaurantId,branchId],
   queryFn:()=>rpc('erp_portal_order_inbox',{p_restaurant_id:restaurantId,p_branch_id:branchId}),
   enabled:Boolean(restaurantId&&branchId),refetchInterval:7000,refetchOnWindowFocus:true,retry:1});
- const action=useMutation({mutationFn:({id,command})=>rpc('erp_portal_order_action',{p_order_id:id,p_action:command}),
+ const action=useMutation({mutationFn:(/** @type {{id:string, command:string}} */ {id,command})=>rpc('erp_portal_order_action',{p_order_id:id,p_action:command}),
   onSuccess:()=>{setMessage('');qc.invalidateQueries({queryKey:['portal-order-inbox',restaurantId,branchId]});
    qc.invalidateQueries({queryKey:['portal-order-context']});},
   onError:e=>{setMessage(e?.message||t.unavailable);void q.refetch();}});

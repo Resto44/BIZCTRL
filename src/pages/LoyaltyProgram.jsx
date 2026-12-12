@@ -142,7 +142,7 @@ export default function LoyaltyProgram() {
       } else {
         await base44.entities.Promotion.create({ ...form, ...ownerFilter });
       }
-      qc.invalidateQueries(['promotions_admin']);
+      qc.invalidateQueries({queryKey:['promotions_admin']});
       toast.success('Promo saved ✓');
     } catch (e) {
       toast.error('Failed to save promo');
@@ -152,7 +152,7 @@ export default function LoyaltyProgram() {
   const deletePromo = async (id) => {
     try {
       await base44.entities.Promotion.delete(id);
-      qc.invalidateQueries(['promotions_admin']);
+      qc.invalidateQueries({queryKey:['promotions_admin']});
       toast.success('Deleted');
     } catch (e) {
       toast.error('Failed to delete');
@@ -162,7 +162,7 @@ export default function LoyaltyProgram() {
   const togglePromo = async (promo) => {
     try {
       await base44.entities.Promotion.update(promo.id, { is_active: !promo.is_active });
-      qc.invalidateQueries(['promotions_admin']);
+      qc.invalidateQueries({queryKey:['promotions_admin']});
     } catch (e) {
       toast.error('Failed to update');
     }
@@ -175,7 +175,7 @@ export default function LoyaltyProgram() {
     const newTier = newPoints >= 5000 ? 'Platinum' : newPoints >= 1500 ? 'Gold' : newPoints >= 500 ? 'Silver' : 'Bronze';
     try {
       await base44.entities.Customer.update(customerId, { loyalty_points: newPoints, loyalty_tier: newTier });
-      qc.invalidateQueries(['loyalty_customers']);
+      qc.invalidateQueries({queryKey:['loyalty_customers']});
       toast.success(`Points updated: ${delta > 0 ? '+' : ''}${delta}`);
     } catch (e) {
       toast.error('Failed to update points');

@@ -277,7 +277,7 @@ export default function OwnerPersonalFinance() {
   const unmatched = !ledgerError && !ledgerLoading && integrityRows.filter(r => r.status !== 'matched').length;
 
   const saveMut = useMutation({
-    mutationFn: async (record) => {
+    mutationFn: async (/** @type {{id:string,amount:number,restaurant_id:string,org_id:string,type:string,description:string|null,notes:string|null,source:string|null,recorded_by:string,proof_url:string|null,record_type:string,date:string}} */ record) => {
       try {
         return await base44.entities.OwnerPersonalFinance.create(record);
       } catch (error) {

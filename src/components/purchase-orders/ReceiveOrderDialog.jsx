@@ -111,8 +111,8 @@ function LegacyReceiveOrder({ order, open, onClose }) {
     const timeout = setTimeout(() => controller.abort(), 20000);
     setLoadingProgress(true);
     setError('');
-    supabase.rpc('erp_purchase_order_receipt_progress', { p_order_id: order.id })
-      .abortSignal(controller.signal).then(({ data, error: rpcError }) => {
+    Promise.resolve(supabase.rpc('erp_purchase_order_receipt_progress', { p_order_id: order.id })
+      .abortSignal(controller.signal)).then(({ data, error: rpcError }) => {
         if (!active) return;
         if (rpcError) throw rpcError;
         setProgress(data);

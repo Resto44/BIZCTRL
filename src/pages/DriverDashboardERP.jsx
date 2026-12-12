@@ -10,9 +10,9 @@ import {Input} from '@/components/ui/input';
 import {Card,CardContent} from '@/components/ui/card';
 import {toast} from 'sonner';
 import {
-  Truck,Wallet, CreditCard,TrendingUp,CalendarDays,RefreshCw,
-  ShieldCheck,ClipboardList,ReceiptText,BarChart3,LogOut,CheckCircle2,
-  AlertTriangle,Clock,PackageCheck
+  Truck,Wallet, CreditCard,TrendingUp,RefreshCw,
+  ShieldCheck,ClipboardList,ReceiptText,BarChart3,LogOut,
+  AlertTriangle,
 } from 'lucide-react';
 
 // A driver's declaration must NEVER become a second Sales Closing or cash count.

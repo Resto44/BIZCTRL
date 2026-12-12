@@ -513,6 +513,7 @@ export default function Sales() {
     const activeBranchKey = activeBranch?.key || activeBranch?.branch_key || null;
     const payloadBranchId = data?.branch_id ? String(data.branch_id) : null;
     if (isAllBranches || !selectedBranchId || !activeBranchKey || payloadBranchId !== String(selectedBranchId) || data?.branch !== activeBranchKey) {
+      /** @type {Error & {code?:string,userMessage?:string}} */
       const error = new Error('The Closing branch changed or is unavailable. Reload the active branch context before saving.');
       error.code = 'SALES_CLOSING_BRANCH_CONTEXT_MISMATCH';
       error.userMessage = error.message;
@@ -526,6 +527,7 @@ export default function Sales() {
       cashier_id: salesClosingCashierId(editing),
       cashier_name: editing.cashier_name,
     })) {
+      /** @type {Error & {code?:string,userMessage?:string}} */
       const error = new Error('The selected draft belongs to a different branch. Reload the active branch context before saving.');
       error.code = 'SALES_CLOSING_BRANCH_CONTEXT_MISMATCH';
       error.userMessage = error.message;

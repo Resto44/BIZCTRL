@@ -132,7 +132,7 @@ export default function BalanceSheet() {
 
     // Payable (outstanding supplier invoices)
     const branchInvoices = branchFilter(supplierInvoices);
-    const kpis = computeProcurementKPIs(branchInvoices, []);
+    const kpis = computeProcurementKPIs(branchInvoices);
     const totalPayable = kpis.outstandingPayables;
 
     // Equity

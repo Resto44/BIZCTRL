@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { supabase } from '@/api/supabaseClient';
-import { toast } from 'sonner';
+import 'sonner';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
 import { treasuryBranchDisplayName } from '@/lib/treasuryBranchDisplay';
@@ -64,8 +64,10 @@ export default function PurchaseOrders() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase_orders'] }),
   });
 
+  /** @type {(input: {id: string, status: string}) => Promise<unknown>} */
+  const updateOrderStatus = async ({ id, status }) => base44.entities.PurchaseOrder.update(id, { status });
   const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.PurchaseOrder.update(id, { status }),
+    mutationFn: updateOrderStatus,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase_orders'] }),
   });
 

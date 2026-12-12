@@ -44,7 +44,7 @@ function bucketKey(date,step){
   return date;
 }
 function lastWeeks(range){
-  const days=Math.round((asDate(range.to)-asDate(range.from))/86400000)+1;
+  const days=Math.round((asDate(range.to).getTime() - asDate(range.from).getTime())/86400000)+1;
   return days>93?'month':days>31?'week':'day';
 }
 
@@ -54,7 +54,7 @@ function lastWeeks(range){
  * buildSalesReportSnapshot, preventing another card-income ledger.
  */
 export function buildPdfNetworkBranchInsights({
-  sales=[],branches=[],range,revenueSources=[],snapshot=null,previousSnapshot=null,
+  sales=[],branches=[],range=undefined,revenueSources=[],snapshot=null,previousSnapshot=null,
 }={}) {
   if(!range?.from||!range?.to||!range?.previousFrom||!range?.previousTo||
      ![range.from,range.to,range.previousFrom,range.previousTo].every(validDate) ||

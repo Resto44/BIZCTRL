@@ -15,8 +15,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Wifi, Plus, Edit2, Trash2, CheckCircle, XCircle, Building2, ArrowLeftRight, BarChart3, LayoutDashboard,
-  TrendingUp, TrendingDown, DollarSign, AlertTriangle, RefreshCw, Search, Save,
-  Smartphone, Network, FileCheck
+  AlertTriangle, RefreshCw, Search, Save,
+  Smartphone, FileCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -96,7 +96,7 @@ const EMPTY_ACCOUNT = {
   account_number: '', iban: '', currency: 'SAR', status: 'active', notes: '',
 };
 
-function NetworkAccountForm({ initial, onSubmit, onCancel }) {
+function NetworkAccountForm({ initial = undefined, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     ...EMPTY_ACCOUNT, ...initial,
     branch_id: initial?.branch_id || initial?.branch || initial?.branch_key || '',
@@ -220,6 +220,7 @@ function NetworkAccountsTab({ accounts, branches, currency, onRefresh }) {
   const [filterBranch, setFilterBranch] = useState('all');
 
   const createMut = useMutation({
+    /** @param {typeof EMPTY_ACCOUNT} data */
     mutationFn: (data) => base44.entities.NetworkAccount.create({
       ...networkAccountSavePayload(data, branches),
       restaurant_id: activeRestaurant?.id || '',
@@ -232,6 +233,7 @@ function NetworkAccountsTab({ accounts, branches, currency, onRefresh }) {
   const updateMut = useMutation({
     // Status-only toggles leave branch metadata unchanged. A full edit must
     // select exactly one authorized canonical branch UUID.
+    /** @param {{id: string, data: Partial<typeof EMPTY_ACCOUNT> & {is_active?: boolean}}} change */
     mutationFn: ({ id, data }) => base44.entities.NetworkAccount.update(
       id, Object.prototype.hasOwnProperty.call(data, 'branch_id')
         ? networkAccountSavePayload(data, branches) : data,
@@ -241,6 +243,7 @@ function NetworkAccountsTab({ accounts, branches, currency, onRefresh }) {
   });
 
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: (id) => base44.entities.NetworkAccount.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['network_accounts'] }); qc.invalidateQueries({ queryKey: ['pos_devices_form'] }); setDeleting(null); },
   });
@@ -431,16 +434,19 @@ function PosDevicesTab({ accounts, branches, currency }) {
   });
 
   const createMut = useMutation({
+    /** @param {typeof EMPTY_POS} data */
     mutationFn: (data) => base44.entities.NetworkPosDevice.create({ ...data, restaurant_id: activeRestaurant?.id || '' }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['network_pos_devices'] }); setShowForm(false); },
   });
 
   const updateMut = useMutation({
+    /** @param {{id: string, data: Partial<typeof EMPTY_POS>}} change */
     mutationFn: ({ id, data }) => base44.entities.NetworkPosDevice.update(id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['network_pos_devices'] }); setEditing(null); },
   });
 
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: (id) => base44.entities.NetworkPosDevice.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['network_pos_devices'] }); setDeleting(null); },
   });
@@ -648,6 +654,7 @@ function TransfersTab({ accounts, currency }) {
   });
 
   const createMut = useMutation({
+    /** @param {Omit<typeof EMPTY_TRANSFER,'amount'> & {amount: number|string}} data */
     mutationFn: (data) => base44.entities.NetworkTransfer.create({ ...data, restaurant_id: activeRestaurant?.id || '' }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['network_transfers'] }); setShowForm(false); },
   });
@@ -813,6 +820,7 @@ function ReconciliationTab({ accounts, branches, currency }) {
   });
 
   const createMut = useMutation({
+    /** @param {typeof EMPTY_RECON} data */
     mutationFn: (data) => {
       const variance = Number(data.actual_amount || 0) - Number(data.expected_amount || 0);
       const status = Math.abs(variance) < 0.01 ? 'matched' : 'variance';

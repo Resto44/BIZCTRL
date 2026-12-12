@@ -25,7 +25,7 @@ const CURRENCIES = {
   AFN: { label: 'Afghan Afghani', symbol: '؋' },
 };
 
-function InlineSelect({ value, onValueChange, children, className }) {
+function InlineSelect({ value, onValueChange, children, className = undefined }) {
   return (
     <Select value={String(value)} onValueChange={onValueChange}>
       <SelectTrigger className={cn('h-10 min-w-32 rounded-xl border-slate-200 bg-white text-sm font-bold shadow-none dark:border-slate-700 dark:bg-slate-900', className)}><SelectValue /></SelectTrigger>

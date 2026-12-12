@@ -18,12 +18,12 @@ export default function Alerts() {
 
   const alertScope = useMemo(() => {
     const branch = managerBranch || ownerFilter?.branch || null;
-    if (isManager) return branch ? { branch } : null;
+    if (isManager) return branch && activeRestaurant?.id ? { branch, restaurantId: activeRestaurant.id } : null;
     if (activeRestaurant?.id) return { restaurantId: activeRestaurant.id };
     return ownerFilter?.created_by ? { createdBy: ownerFilter.created_by } : null;
   }, [activeRestaurant?.id, isManager, managerBranch, ownerFilter?.branch, ownerFilter?.created_by]);
   const tenantFilter = alertScope?.branch
-    ? { branch: alertScope.branch }
+    ? { branch: alertScope.branch, restaurant_id: alertScope.restaurantId }
     : alertScope?.restaurantId
       ? { restaurant_id: alertScope.restaurantId }
       : alertScope?.createdBy
@@ -44,15 +44,16 @@ export default function Alerts() {
       if (!alertScope) return [];
       let query = supabase
         .from('supplier_invoices')
-        .select('id, date, branch, total_amount, status')
+        .select('id, date, branch, total_amount, status, lines:purchases!purchases_supplier_invoice_id_fkey(product_id,product_name,used_price)')
         .in('status', ['approved', 'partial', 'paid'])
         .order('date', { ascending: false })
         .limit(1000);
       if (alertScope.branch) query = query.eq('branch', alertScope.branch);
-      else if (alertScope.restaurantId) query = query.eq('restaurant_id', alertScope.restaurantId);
+      if (alertScope.restaurantId) query = query.eq('restaurant_id', alertScope.restaurantId);
       else if (alertScope.createdBy) query = query.eq('created_by', alertScope.createdBy);
       const { data, error } = await query;
-      return error ? [] : (data || []);
+      if (error) throw error;
+      return data || [];
     },
     enabled: tenantEnabled,
     staleTime: 120000
@@ -146,11 +147,14 @@ export default function Alerts() {
 
     // Price increase alerts per product
     const productPrices = {};
-    safePurchases.forEach(p => {
-      if (!p || !p.product_id || !p.used_price || !p.date) return;
-      if (!productPrices[p.product_id]) productPrices[p.product_id] = [];
-      productPrices[p.product_id].push({ date: p.date, price: p.used_price, name: p.product_name });
-    });
+    for (const invoice of safePurchases) {
+      for (const line of invoice.lines || []) {
+        const price = Number(line.used_price);
+        if (!line.product_id || !Number.isFinite(price) || price <= 0 || !invoice.date) continue;
+        const prices = productPrices[line.product_id] ||= [];
+        prices.push({ date: invoice.date, price, name: line.product_name });
+      }
+    }
     Object.entries(productPrices).forEach(([pid, entries]) => {
       if (entries.length < 2) return;
       const sorted = entries.sort((a, b) => a.date.localeCompare(b.date));

@@ -49,8 +49,8 @@ const GlassKPICardView = function GlassKPICard({
   label,
   value,
   sublabel,
-  trend,
-  trendLabel,
+  trend = undefined,
+  trendLabel = undefined,
   accentColor = 'blue',
   urgent = false,
   isTextValue = false,
@@ -207,7 +207,7 @@ const ExecutiveKPIGridView = function ExecutiveKPIGrid({ kpis, currency, t }) {
 export const ExecutiveKPIGrid = memo(ExecutiveKPIGridView);
 
 // ── Custom Recharts Tooltip ───────────────────────────────────────────────────
-const CustomTooltipView = function CustomTooltip({ active, payload, label, currency }) {
+const CustomTooltipView = function CustomTooltip({ active = false, payload = [], label = '', currency }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-background/95 backdrop-blur-sm border border-border rounded-xl shadow-xl p-3 text-xs min-w-[120px]">
@@ -403,7 +403,7 @@ const PaymentStatusPieView = function PaymentStatusPie({ data, t: _t }) {
 export const PaymentStatusPie = memo(PaymentStatusPieView);
 
 // ── Enterprise Section Header ─────────────────────────────────────────────────
-const SectionHeaderView = function SectionHeader({ title, subtitle, action, icon: Icon }) {
+const SectionHeaderView = function SectionHeader({ title, subtitle = undefined, action = undefined, icon: Icon }) {
   return (
     <div className="flex items-start justify-between gap-3 mb-3">
       <div className="flex items-center gap-2.5 min-w-0">

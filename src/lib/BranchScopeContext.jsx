@@ -13,7 +13,7 @@ const BranchScopeContext = createContext({
   isAllBranches: true,
   branchFilter: null,
   branchKeyFilter: null,
-  setSelectedBranchId: () => {},
+  setSelectedBranchId: /** @type {(nextValue: string | null) => void} */ (() => {}),
 });
 
 const storageKey = (userId, restaurantId) => `bizctrl.selected-branch.${userId || 'anonymous'}.${restaurantId || 'none'}`;

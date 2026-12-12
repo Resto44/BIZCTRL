@@ -102,7 +102,7 @@ export default function SalesClosingCustomization() {
   };
 
   const savePaymentMethod = useMutation({
-    mutationFn: async (method) => {
+    mutationFn: async (/** @type {{id?:string,code:string,name_en:string,name_ar?:string|null,sort_order?:number,is_active?:boolean,is_system?:boolean}} */ method) => {
       if (!restaurantId) throw new Error('Select an active restaurant before saving a payment method.');
       if (!validPaymentCode(method.code)) throw new Error('Correct the payment code before saving. Use English letters, numbers and underscores.');
       const payload = { ...method, restaurant_id: restaurantId };
@@ -114,7 +114,7 @@ export default function SalesClosingCustomization() {
   });
 
   const deletePaymentMethod = useMutation({
-    mutationFn: async (method) => { const { error: mutationError } = await supabase.from('payment_methods').delete().eq('id', method.id); if (mutationError) throw mutationError; },
+    mutationFn: async (/** @type {{id:string}} */ method) => { const { error: mutationError } = await supabase.from('payment_methods').delete().eq('id', method.id); if (mutationError) throw mutationError; },
     onSuccess: async () => { await reload(); toast.success('Payment method deleted.'); },
     onError: (mutationError) => toast.error(mutationError.message || 'Unable to delete payment method.'),
   });

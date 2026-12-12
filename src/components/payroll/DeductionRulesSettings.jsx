@@ -47,7 +47,7 @@ export default function DeductionRulesSettings() {
   });
 
   const createMut = useMutation({
-    mutationFn: d => editingId ? base44.entities.DeductionRule.update(editingId, d) : base44.entities.DeductionRule.create(d),
+    mutationFn: (/** @type {{rule_name:string, applies_to:string, deduction_type:string, amount:number, restaurant_id:string, late_threshold:number}} */ d) => editingId ? base44.entities.DeductionRule.update(editingId, d) : base44.entities.DeductionRule.create(d),
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['payroll-deduction-rules'] });
       qc.invalidateQueries({ queryKey: ['payroll-rules'] });

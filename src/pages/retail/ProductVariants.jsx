@@ -102,6 +102,7 @@ export default function ProductVariants() {
 
   // ── Create variant ──────────────────────────────────────────────────────────
   const createVariantMutation = useMutation({
+    /** @param {typeof variantForm} data */
     mutationFn: async (data) => {
       const { error } = await supabase.from('product_variants').insert({
         product_id: selectedParent.id,
@@ -111,7 +112,7 @@ export default function ProductVariants() {
         barcode: data.barcode || null,
         price: parseFloat(data.price) || selectedParent.default_price || 0,
         cost: parseFloat(data.cost) || selectedParent.default_cost || 0,
-        stock: parseInt(data.stock) || 0,
+        stock: parseInt(String(data.stock), 10) || 0,
         is_active: true,
       });
       if (error) throw error;
@@ -127,6 +128,7 @@ export default function ProductVariants() {
 
   // ── Delete variant ──────────────────────────────────────────────────────────
   const deleteVariantMutation = useMutation({
+    /** @param {string} id */
     mutationFn: async (id) => {
       const { error } = await supabase.from('product_variants').delete().eq('id', id);
       if (error) throw error;
@@ -322,7 +324,7 @@ export default function ProductVariants() {
               </div>
               <div>
                 <Label>Stock</Label>
-                <Input type="number" value={variantForm.stock} onChange={e => setVariantForm(f => ({ ...f, stock: e.target.value }))} className="mt-1" />
+                <Input type="number" value={variantForm.stock} onChange={e => setVariantForm(f => ({ ...f, stock: Number(e.target.value) }))} className="mt-1" />
               </div>
             </div>
             <div className="flex gap-2">

@@ -32,7 +32,7 @@ const pct=value=>value==null?'—':(value>0?'+':'')+val(value)+'%';
 /** Compact section inside existing page 3. NEVER adds a page.
  * Coordinates are A4 millimetres (207..276), above brand footer at 284.
  */
-export function drawPdfDriverSalesSection(doc,{insights,lang='en',currency='SAR'}={}){
+export function drawPdfDriverSalesSection(doc,{insights=undefined,lang='en',currency='SAR'}={}){
  const t=copy[lang]||copy.en;
  const rtl=lang==='fa'||lang==='ar';
  const T=(value,x,y,w=40,size=8,color=C.ink,bold=false,align=rtl?'right':'left')=>

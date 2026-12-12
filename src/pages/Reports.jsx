@@ -86,7 +86,7 @@ function Section({ title, icon: Icon, children, defaultOpen = true }) {
 }
 
 // ─── KPI Card ─────────────────────────────────────────────────────────────────
-function KPICard({ label, value, sub, trend, icon: Icon, color = 'blue' }) {
+function KPICard({ label, value, sub = undefined, trend = undefined, icon: Icon = undefined, color = 'blue' }) {
   const colorMap = {
     blue:   'bg-blue-50 border-blue-100 dark:bg-blue-950/40 dark:border-blue-900/70',
     green:  'bg-emerald-50 border-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-900/70',

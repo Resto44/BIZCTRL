@@ -41,7 +41,7 @@ export async function downloadPDF({
   subtitle,
   headers,
   rows,
-  totalsRow,
+  totalsRow = undefined,
   lang = 'en',
   dir = 'ltr',
 }) {
