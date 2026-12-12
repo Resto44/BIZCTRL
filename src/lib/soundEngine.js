@@ -12,7 +12,9 @@ let pendingQueue = []; // sounds queued before unlock
 function getCtx() {
   if (!audioCtx) {
     try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      /** @type {Window & {webkitAudioContext?: typeof AudioContext}} */
+      const audioWindow = window;
+      audioCtx = new (audioWindow.AudioContext || audioWindow.webkitAudioContext)();
     } catch (e) {
       return null;
     }
