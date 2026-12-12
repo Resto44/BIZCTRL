@@ -121,7 +121,7 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-function ReconcRow({ label, value, currency, valueColor }) {
+function ReconcRow({ label, value, currency, valueColor = undefined }) {
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-xs text-muted-foreground">{label}</span>

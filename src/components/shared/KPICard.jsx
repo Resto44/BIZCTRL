@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { Card } from '@/components/ui/card';
 
-const KPICardView = function KPICard({ label, value, sublabel, icon: Icon, color = 'text-primary' }) {
+const KPICardView = function KPICard({ label, value, sublabel = undefined, icon: Icon, color = 'text-primary' }) {
   return (
     <Card className="min-w-0 p-3 flex flex-col items-start gap-2 lg:flex-row lg:gap-3 bg-card border-border/50 shadow-sm">
       {Icon && (

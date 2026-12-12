@@ -152,7 +152,7 @@ function MetricCard({ label, value, subtitle = null, tone = 'neutral', icon: Ico
   );
 }
 
-function StatementRow({ label, value, currency, emphasis = false, negative = false, percent = undefined }) {
+function StatementRow({ label, value, currency = undefined, emphasis = false, negative = false, percent = undefined }) {
   const className = emphasis
     ? 'border-t border-border pt-2 mt-2 font-semibold'
     : 'text-muted-foreground';

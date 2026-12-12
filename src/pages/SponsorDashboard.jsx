@@ -14,7 +14,7 @@ import {
 import { toast } from 'sonner';
 import { format, subDays } from 'date-fns';
 
-function StatCard({ label, value, sub, icon: Icon, color = 'text-white', bg = 'bg-slate-800' }) {
+function StatCard({ label, value, sub = undefined, icon: Icon, color = 'text-white', bg = 'bg-slate-800' }) {
   return (
     <div className={`${bg} rounded-2xl p-4 border border-slate-700`}>
       <div className="flex items-center justify-between mb-2">

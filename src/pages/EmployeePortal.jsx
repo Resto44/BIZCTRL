@@ -24,7 +24,7 @@ const STATUS_CONFIG = {
   vacation:  { color: 'text-purple-600', icon: Calendar,      label: 'Vacation' },
 };
 
-function StatCard({ label, value, sub, colorClass = 'bg-slate-50' }) {
+function StatCard({ label, value, sub = undefined, colorClass = 'bg-slate-50' }) {
   return (
     <div className={`${colorClass} rounded-2xl p-4 text-center`}>
       <p className="text-2xl font-black">{value}</p>
