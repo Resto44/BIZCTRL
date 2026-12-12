@@ -174,7 +174,6 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
         settlementId: s.id,
         cashCounted: Number(cashCounted) || 0,
         notes,
-        manager: user?.email,
         managerName: user?.full_name || user?.email,
       });
     },
@@ -196,7 +195,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
 
   // ── Approve Settlement ─────────────────────────────────────────────────────
   const approveMutation = useMutation({
-    mutationFn: () => approveSettlement({ settlementId: settlement.id, approvedBy: user?.email }),
+    mutationFn: () => approveSettlement({ settlementId: settlement.id }),
     onSuccess: () => {
       notif.success('Settlement approved.');
       qc.invalidateQueries();
@@ -210,7 +209,7 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
 
   // ── Reject Settlement ──────────────────────────────────────────────────────
   const rejectMutation = useMutation({
-    mutationFn: () => rejectSettlement({ settlementId: settlement.id, rejectedBy: user?.email, notes }),
+    mutationFn: () => rejectSettlement({ settlementId: settlement.id, notes }),
     onSuccess: () => {
       notif.success('Settlement rejected.');
       qc.invalidateQueries();
