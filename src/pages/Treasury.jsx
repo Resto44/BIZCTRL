@@ -247,7 +247,7 @@ export default function Treasury() {
     [scopedAccounts,overviewTransactions,accounts]);
 
   const accountSaveMut = useMutation({
-    mutationFn: async (payload) => {
+    mutationFn: async (/** @type {{restaurant_id: string, account_name: string, account_type: string, branch_id: string|null, branch_key: string|null, currency: string, opening_balance: number, is_active: boolean, notes: string|null}} */ payload) => {
       if (editingAccount?.id) return base44.entities.TreasuryAccount.update(editingAccount.id, payload);
       return base44.entities.TreasuryAccount.create(payload);
     },
@@ -260,7 +260,7 @@ export default function Treasury() {
     onError: (error) => toast.error(error?.message || local('Unable to save Treasury account.')),
   });
   const accountStatusMut = useMutation({
-    mutationFn: ({ id, is_active }) => base44.entities.TreasuryAccount.update(id, { is_active }),
+    mutationFn: (/** @type {{id: string, is_active: boolean}} */ { id, is_active }) => base44.entities.TreasuryAccount.update(id, { is_active }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['treasury_accounts'] }),
     onError: (error) => toast.error(error?.message || local('Unable to update Treasury account status.')),
   });
@@ -277,7 +277,7 @@ export default function Treasury() {
   });
 
   const saveMut = useMutation({
-    mutationFn: async (payload) => {
+    mutationFn: async (/** @type {ReturnType<typeof buildTreasuryEntry> & {id: string}} */ payload) => {
       try {return await base44.entities.WalletTransaction.create(payload);}
       catch(error){
         if(error?.code==='23505' && payload.id){
