@@ -43,7 +43,7 @@ const finite = v => v!=null && v!=='' && Number.isFinite(Number(v)) ? Number(v):
 const formatNumber = (v,lang,decimals=1) => finite(v)==null?'—':
   new Intl.NumberFormat(lang==='fa'?'fa-IR':lang==='ar'?'ar-SA':'en-US',
     {maximumFractionDigits:decimals}).format(v);
-function Mini({icon:Icon,label,value,subtitle}) {
+function Mini({icon:Icon,label,value,subtitle = undefined}) {
   return <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white/95 p-3 dark:border-slate-700 dark:bg-slate-900/90">
     <span className="flex items-start gap-1.5 text-[11px] font-semibold leading-4 text-muted-foreground"><Icon className="h-4 w-4 shrink-0 text-indigo-500"/>{label}</span>
     <strong className="mt-2 block break-words text-lg font-black tabular-nums text-slate-950 dark:text-white">{value}</strong>
