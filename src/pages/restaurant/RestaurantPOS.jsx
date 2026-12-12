@@ -167,7 +167,7 @@ function Kitchen({orders,c,lang,refresh,canKitchen}) {
 
 export default function RestaurantPOS() {
  const {activeRestaurant,branches=[]}=useTenant();const {user}=useAuth();const {lang}=useLanguage();const {can,role}=useRole();const c=restaurantCopy(lang);const [params,setParams]=useSearchParams();const location=useLocation();
- const page=['sell','kitchen','display','control'].includes(params.get('page'))?params.get('page'):'sell';const [branchChoice,setBranchChoice]=useState(()=>params.get('branch')||'');const [date,setDate]=useState(restaurantBusinessDate);const [productsOpen,setProductsOpen]=useState(/** @type {false|'add'|'manage'} */ (false));const [setup,setSetup]=useState(false);const [deviceSetup,setDeviceSetup]=useState(false);const [error,setError]=useState('');
+ const page=['sell','kitchen','display','control'].includes(params.get('page'))?params.get('page'):'sell';const [branchChoice,setBranchChoice]=useState(()=>params.get('branch')||'');const [date,setDate]=useState(restaurantBusinessDate);const [productsOpen,setProductsOpen]=useState(false);const [setup,setSetup]=useState(false);const [deviceSetup,setDeviceSetup]=useState(/** @type {false|'add'|'manage'} */ (false));const [error,setError]=useState('');
  const active=location.pathname==='/restaurant/pos';const tenant=activeRestaurant?.id;const portal=isRestaurantPOSPortal(activeRestaurant);const branch=branches.some(b=>b.id===branchChoice)?branchChoice:branches[0]?.id||null;
  const requestedBranch=params.get('branch')||'';
  useEffect(()=>{setBranchChoice(requestedBranch);},[requestedBranch,tenant]);
