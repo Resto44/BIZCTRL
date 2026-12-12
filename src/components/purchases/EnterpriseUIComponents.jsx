@@ -49,8 +49,8 @@ const GlassKPICardView = function GlassKPICard({
   label,
   value,
   sublabel,
-  trend,
-  trendLabel,
+  trend = undefined,
+  trendLabel = undefined,
   accentColor = 'blue',
   urgent = false,
   isTextValue = false,
@@ -207,7 +207,7 @@ const ExecutiveKPIGridView = function ExecutiveKPIGrid({ kpis, currency, t }) {
 export const ExecutiveKPIGrid = memo(ExecutiveKPIGridView);
 
 // ── Custom Recharts Tooltip ───────────────────────────────────────────────────
-const CustomTooltipView = function CustomTooltip({ active, payload, label, currency }) {
+const CustomTooltipView = function CustomTooltip({ active = false, payload = [], label = '', currency }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-background/95 backdrop-blur-sm border border-border rounded-xl shadow-xl p-3 text-xs min-w-[120px]">

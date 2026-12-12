@@ -174,7 +174,6 @@ export default function DailyCashSettlementForm({ branch, date, onSettlementChan
         settlementId: s.id,
         cashCounted: Number(cashCounted) || 0,
         notes,
-        managerName: user?.full_name || user?.email,
       });
     },
     onSuccess: (data) => {

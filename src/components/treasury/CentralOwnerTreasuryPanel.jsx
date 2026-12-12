@@ -103,7 +103,7 @@ export default function CentralOwnerTreasuryPanel({restaurantId,accounts=[],bran
    selectedAmount<=Number(balances[sourceId]??0)&&
    Number.isFinite(selectedAmount)&&Math.abs(selectedAmount*100-Math.round(selectedAmount*100))<.000001&&
    !fundingCurrencyMismatch&&receiptConfirmed&&(!needsSettled||settlementConfirmed)&&!loading&&!error);
- const {mutateAsync,isPending}=useMutation({mutationFn:async payload=>{
+ const {mutateAsync,isPending}=useMutation({mutationFn:async (/** @type {{p_restaurant_id:string,p_branch_id:string,p_source_account_id:string,p_destination_account_id:string,p_amount:number,p_payment_method:string,p_request_id:string,p_note:string,p_network_settlement_confirmed:boolean,p_branch_receipt_confirmed:boolean}} */ payload)=>{
    const {data,error:rpcError}=await supabase.rpc('erp_owner_fund_branch',payload);
    if(rpcError)throw rpcError;
    if(!['posted','already_posted'].includes(data?.status))throw new Error('Server did not confirm both sides of the funding transfer');
