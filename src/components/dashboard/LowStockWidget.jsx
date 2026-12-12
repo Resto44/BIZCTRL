@@ -31,7 +31,7 @@ export default function LowStockWidget() {
   const { data: suppliers = [] } = useQuery({ queryKey: ['suppliers', ownerFilter], queryFn: () => base44.entities.Supplier.filter(ownerFilter, 'name', 50), enabled: !!ownerFilter.created_by });
 
   const createOrderMutation = useMutation({
-    mutationFn: (data) => base44.entities.PurchaseOrder.create(data),
+    mutationFn: (/** @type {{branch:string,date:string,items:string,total_amount:number,status:string,notes:string,order_number:string,supplier_id:string,supplier_name:string}} */ data) => base44.entities.PurchaseOrder.create(data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase_orders'] }),
   });
 

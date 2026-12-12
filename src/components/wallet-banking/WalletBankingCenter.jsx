@@ -131,7 +131,7 @@ export default function WalletBankingCenter({person=null,owner=false,lang='en',o
    });if(error)throw error;
   },onSuccess:async()=>{setAmount('');setNote('');setRequestId(crypto.randomUUID());setPanel('home');setMessage(t.success);await invalidate();},
    onError:e=>setMessage(e?.message||t.error)});
- const review=useMutation({mutationFn:async approved=>{
+ const review=useMutation({mutationFn:async (/** @type {boolean} */ approved)=>{
    const {error}=await supabase.rpc('erp_bank_wallet_review',{
     p_request_id:reviewId,p_approve:approved,p_treasury_account:approved&&owner?treasuryId:null,
     p_review_note:reviewNote.trim()

@@ -32,7 +32,7 @@ export default function OwnerWalletDashboard({tenant,lang='en',currency='SAR',on
   if(error)throw error;if(result!==form.id)throw Error('WALLET_UNCONFIRMED');return result;
  },onSuccess:async()=>{setEditing(false);setConfirming(false);setForm(initialForm());setFailure('');setMessage(t.success);await Promise.all([
  client.invalidateQueries({queryKey:['erp-owner-wallet',tenant]}),client.invalidateQueries({queryKey:['erp-owner-wallet-timeline',tenant]}),client.invalidateQueries({queryKey:['erp-bank-wallet']}),client.invalidateQueries({queryKey:['erp-bank-wallet-treasury']}),client.invalidateQueries({queryKey:['erp-wallet-trend']}),client.invalidateQueries({queryKey:['wallet_transactions']})]);},onError:e=>{setFailure(e.message?.includes('INSUFFICIENT')?t.insufficient:t.failure);}});
- const reviewMutation=useMutation({mutationFn:async approve=>{
+ const reviewMutation=useMutation({mutationFn:async (/** @type {boolean} */ approve)=>{
   const {error}=await supabase.rpc('erp_bank_wallet_review',{p_request_id:review,p_approve:approve,p_treasury_account:approve?reviewAccount:null,p_review_note:reviewNote.trim()});if(error)throw error;
  },onSuccess:async()=>{setReview(null);setReviewNote('');setReviewAccount('');setMessage(t.reviewed);await Promise.all([client.invalidateQueries({queryKey:['erp-owner-wallet',tenant]}),client.invalidateQueries({queryKey:['erp-owner-wallet-timeline',tenant]}),client.invalidateQueries({queryKey:['erp-bank-wallet']}),client.invalidateQueries({queryKey:['erp-bank-wallet-treasury']}),client.invalidateQueries({queryKey:['erp-wallet-trend']})]);},onError:()=>setReviewError(t.failure)});
  const change=(key,value)=>{setForm(f=>({...f,[key]:value,id:crypto.randomUUID()}));setConfirming(false);setFailure('');};

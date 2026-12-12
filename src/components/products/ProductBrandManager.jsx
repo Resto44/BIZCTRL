@@ -34,8 +34,8 @@ export default function ProductBrandManager({restaurantId,lang='en',onSelected,i
  const filtered=useMemo(()=>filterBrandCatalog(rows,{...filters,usage:usageData?filters.usage:'all',query,lang,counts:usageData?.byBrand??null}),[rows,filters,query,lang,usageData]);
  const changeFilter=(key,value)=>{setFilters(old=>({...old,[key]:value}));setLimit(40);};
  const openForm=row=>{setForm(row);setPreview(null);setConfirm(null);setError('');setMessage('');};
- const mutation=useMutation({mutationFn:payload=>saveBrandMaster(supabase,restaurantId,payload),onSuccess:async(saved,submitted)=>{
-   qc.setQueryData(['product-brand-master',restaurantId],old=>[...(old||[]).filter(r=>r.id!==saved.id),saved]);
+ const mutation=useMutation({mutationFn:(/** @type {{id?:string,brand?:string,name_en:string,name_ar:string,name_fa:string,image_url?:string,is_active:boolean,statusOnly?:boolean}} */ payload)=>saveBrandMaster(supabase,restaurantId,payload),onSuccess:async(saved,submitted)=>{
+   qc.setQueryData(['product-brand-master',restaurantId],(/** @type {Awaited<ReturnType<typeof fetchBrandMaster>>|undefined} */ old)=>[...(old||[]).filter(r=>r.id!==saved.id),saved]);
    await qc.invalidateQueries({queryKey:['product-brand-master',restaurantId]});
    setForm(null);setConfirm(null);setError('');setMessage(t.saved);
    if(onSelected&&saved.is_active&&!submitted.statusOnly)onSelected(saved.brand);

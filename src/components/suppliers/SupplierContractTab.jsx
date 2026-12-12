@@ -30,7 +30,7 @@ export default function SupplierContractTab({ supplier, readOnly = false }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const saveMut = useMutation({
-    mutationFn: (data) => base44.entities.Supplier.update(supplier.id, data),
+    mutationFn: (/** @type {typeof form} */ data) => base44.entities.Supplier.update(supplier.id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['suppliers'] }); qc.invalidateQueries({queryKey:['supplier-ledger']}); setEditing(false); },
   });
 

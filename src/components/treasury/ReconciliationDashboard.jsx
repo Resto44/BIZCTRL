@@ -47,7 +47,7 @@ export default function ReconciliationDashboard({ transactions, sales, branches,
   });
 
   const adjMut = useMutation({
-    mutationFn: d => base44.entities.SponsorTransaction.create(d),
+    mutationFn: (/** @type {{type:string,date:string,amount:number,branch:string,fee_reason:string,description:string,recorded_by?:string,status:string}} */ d) => base44.entities.SponsorTransaction.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sponsor_transactions_recon'] }); setAdjDialog(null); setSaving(false); },
   });
 
