@@ -619,6 +619,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
           amount: entry.amount ?? entry.today_credit ?? '',
           payment_amount: '',
           payment_method: 'cash',
+          items: Array.isArray(entry.items) ? entry.items : [],
           notes: entry.notes || '',
         }));
       } catch { /* ignore malformed historical entry payloads */ }
@@ -1608,6 +1609,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     });
     const limitExceededEntry = !creditPosted && customerCreditSales.find((entry) => (Number(entry.amount) || 0) > (Number(entry.available_credit) || 0));
     const pendingPaymentEntry = customerCreditSales.find((entry) => (Number(entry.payment_amount) || 0) > 0);
+    /** @type {Record<string, string>} */
     const nextErrors = {};
     const invalidDriverSourceEntry = customSourceSummaries
       .filter(({ source }) => source.allows_driver_entries === true)
@@ -1994,7 +1996,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
 
           <ClosingStepNavigation step={closingStep} onChange={goToClosingStep} disabled={isSubmitting} lang={lang} />
           <h2 id="closing-step-heading" tabIndex={-1} className="px-1 text-xl font-black text-slate-950 outline-none" data-i18n-skip="true">{closingStep === 1 ? (lang === 'fa' ? 'چقدر پول در صندوق است؟' : lang === 'ar' ? 'كم النقد الموجود في الصندوق؟' : closingTr('How much cash is in the drawer?')) : stepCopy.steps[closingStep]}</h2>
-          {closingStep === 2 && <ClosingControlOverview lang={lang} currency={currency} totalSales={totalSales} expectedCash={expectedCash} actualCash={actualCount} difference={cashDifference} ledgerOverdrawn={ledgerOverdrawn} showNavigation={false} />}
+          {closingStep === 2 && <ClosingControlOverview lang={lang} currency={currency} totalSales={totalSales} expectedCash={expectedCash} actualCash={actualCount} difference={cashDifference} ledgerOverdrawn={ledgerOverdrawn} onSales={undefined} onCash={undefined} onReview={undefined} showNavigation={false} />}
 
           <div hidden={closingStep !== 2 && (!showBlockers || attentionCount === 0)}>
           <section id="closing-readiness-anchor" data-testid="closing-readiness-summary" className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 ${allValid ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50/75'}`}>
@@ -2152,47 +2154,22 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               cashIn={reconciliation.cashIn}
               cashOut={reconciliation.cashOut}
               expectedCash={expectedCash}
-              closingCash={closingCash}
-              fundingPreview={Boolean(activeFundingPlan)}
-              openingVerified={cashContextReady && !ledgerOverdrawn}
-              openingStatus={cashLedgerContext.opening_status}
-              openingSource={cashLedgerContext.opening_source}
-              openingShiftDate={cashLedgerContext.opening_shift_date}
-              openingShift={cashLedgerContext.opening_shift}
-              openingReviewRequired={openingReviewRequired}
               ledgerOverdrawn={ledgerOverdrawn}
-              cashFundingRequired={reconciliation.cashFundingRequired}
-              movements={asRecordArray(cashLedgerContext.movements).filter(movement => !isClosingSettlementMovement(movement, ledgerClosingId))}
               actualCashValue={actualCashCount}
-              actualCash={actualCount}
               difference={cashDifference}
-              shortage={reconciliation.shortage}
-              overage={reconciliation.overage}
               cashNotes={cashNotes}
               onActualCashChange={handleActualCashChange}
               onCashNotesChange={setCashNotes}
-              managerApproved={managerApproved}
-              onApprove={() => setManagerApproved(true)}
               actualCashError={inlineErrors.actualCash || inlineErrors.reconciliation}
               ledgerLoading={cashLedgerLoading}
               ledgerUnavailable={cashLedgerUnavailable}
               onRetryLedger={() => refetchCashLedger()}
-              branchWalletApplied={branchWalletApplied}
-              ownerSettlementRequired={ownerSettlementRequired}
-              ownerSettlementRemaining={ownerSettlementRemaining}
-              ownerSettlementResolved={ownerSettlementResolved}
-              ownerSettlementStatusLabel={ownerSettlementStatusLabel}
-              settlementStatus={reconciliation.settlementStatus}
-              canRecordOwnerPayment={Boolean(currentClosingId && onRecordOwnerPayment)}
-              onRecordOwnerPayment={recordOwnerPayment}
-              isRecordingOwnerPayment={isRecordingOwnerPayment}
               disabled={isSubmitting}
               fundingContent={cashContextReady ? <ClosingFundingPanel
                 key={`${activeRestaurant?.id}:${selectedBranchId}:${form.date}:${form.shift}:${effectiveCashierId}`}
-                restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch} date={form.date} shift={form.shift} cashierId={effectiveCashierId}
+                restaurantId={activeRestaurant?.id} branchId={selectedBranchId} branchKey={form.branch}
                 expectedCash={cashContextReady ? rawReconciliation.expectedCash : null} actualCash={actualCount} role={role} lang={lang} currency={currency} restaurantCurrency={activeRestaurant?.currency} disabled={isSubmitting}
                 value={activeFundingPlan} onChange={value => setFundingPlan(value ? {scope: fundingScope, value} : null)}
-                onPosted={async () => { setManagerApproved(false); await refetchCashLedger(); }}
               /> : null}
             />
 
