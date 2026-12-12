@@ -11,7 +11,7 @@ export function forecastWindow(days = 30, today = riyadhISODate()) {
 }
 
 /** Purchases are inbound stock, never demand. Do not invent usage or unit conversions. */
-export function buildInventoryForecast({ inventory = [], consumption = [], branches = [], days = 30, today } = {}) {
+export function buildInventoryForecast({ inventory = [], consumption = [], branches = [], days = 30, today = undefined } = {}) {
   const range = forecastWindow(days, today);
   const aliases = new Map();
   for (const b of branches) for (const key of [b.id, b.branch_key, b.key, b.name]) {
