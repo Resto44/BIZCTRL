@@ -281,7 +281,7 @@ export default function Employees({ embedded = false }) {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-sm truncate">{e.full_name || e.name}</p>
+                          <p className="font-medium text-sm truncate">{e.full_name || '—'}</p>
                           {e.is_active === false && <Badge variant="secondary" className="text-xs">Inactive</Badge>}
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -289,8 +289,8 @@ export default function Employees({ embedded = false }) {
                           <Badge variant="outline" className="text-xs flex items-center gap-0.5">
                             <Building2 className="w-2.5 h-2.5" /> {e.branch}
                           </Badge>
-                          {mayViewPayroll && e.base_salary > 0 && (
-                            <span className="text-xs font-semibold text-primary">{formatCurrency(e.base_salary, currency)}/mo</span>
+                          {mayViewPayroll && 'base_salary' in e && Number(e.base_salary) > 0 && (
+                            <span className="text-xs font-semibold text-primary">{formatCurrency(Number('base_salary' in e ? e.base_salary : 0), currency)}/mo</span>
                           )}
                         </div>
                         <div className="flex gap-3 mt-0.5">
