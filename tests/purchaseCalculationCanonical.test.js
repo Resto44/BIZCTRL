@@ -107,6 +107,15 @@ describe('canonical purchase calculation flow', () => {
     expect(distributeAdditionalCosts(items, [])).toEqual(items.map(normalizePurchaseLine));
   });
 
+  it('posts purchase approvals atomically from the enterprise command center', async () => {
+    const page = await source('../src/pages/EnterprisePurchaseCommandCenter.jsx');
+    expect(page).toContain('approveInvoice(inv.id, undefined)');
+    expect(page).not.toContain(".update({ approval_status: 'approved', status: 'approved' })");
+    expect(page).toContain("'inventory', 'debt_records'");
+    const engine = await source('../src/lib/procurementEngine.js');
+    expect(engine).toContain("return savePurchaseInvoiceAtomic({},invoiceId,'approve')");
+  });
+
   it('uses the canonical grand total for payment state', () => {
     const { grandTotal } = calcInvoiceTotals([line({ quantity: 2, unit_cost: 125 })], [{ type: 'delivery', amount: 50 }]);
 
