@@ -54,7 +54,7 @@ export default function DriverDailyReportsReview({restaurantId,branchId,from,to,
   refetchInterval:20000,refetchOnWindowFocus:true
  });
  const change=useMutation({
-  mutationFn:async({id,action})=>{
+  mutationFn:async(/** @type {{id: string, action: string}} */ {id,action})=>{
    const {error}=await supabase.rpc('erp_driver_review_daily_report',{
     p_report_id:id,p_action:action,p_notes:notes
    });
