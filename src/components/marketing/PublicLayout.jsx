@@ -195,7 +195,7 @@ export function PublicLayout({ children }) {
   );
 }
 
-export function PublicHero({ eyebrow, title, description, children }) {
+export function PublicHero({ eyebrow, title, description, children = undefined }) {
   return (
     <section className="relative isolate overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pb-24 sm:pt-24">
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -224,6 +224,6 @@ export function SectionHeading({ eyebrow, title, description, align = 'center' }
   );
 }
 
-export function ContentSection({ children, className = '', id }) {
+export function ContentSection({ children, className = '', id = undefined }) {
   return <section id={id} className={`scroll-mt-20 mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 ${className}`}>{children}</section>;
 }

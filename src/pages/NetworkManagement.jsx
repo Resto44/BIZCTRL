@@ -96,7 +96,7 @@ const EMPTY_ACCOUNT = {
   account_number: '', iban: '', currency: 'SAR', status: 'active', notes: '',
 };
 
-function NetworkAccountForm({ initial, onSubmit, onCancel }) {
+function NetworkAccountForm({ initial = undefined, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     ...EMPTY_ACCOUNT, ...initial,
     branch_id: initial?.branch_id || initial?.branch || initial?.branch_key || '',

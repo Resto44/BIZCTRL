@@ -8,7 +8,7 @@ import { formatDate } from '@/lib/helpers';
 import { addDays } from 'date-fns';
 
 // Generates reorder suggestions from forecast rows
-export default function ForecastReorderPanel({ forecast, onCreateOrder }) {
+export default function ForecastReorderPanel({ forecast, onCreateOrder = undefined }) {
   const { t, currency } = useLanguage();
 
   const reorderItems = useMemo(() =>
