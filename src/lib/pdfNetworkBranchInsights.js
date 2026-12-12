@@ -54,7 +54,7 @@ function lastWeeks(range){
  * buildSalesReportSnapshot, preventing another card-income ledger.
  */
 export function buildPdfNetworkBranchInsights({
-  sales=[],branches=[],range,revenueSources=[],snapshot=null,previousSnapshot=null,
+  sales=[],branches=[],range=undefined,revenueSources=[],snapshot=null,previousSnapshot=null,
 }={}) {
   if(!range?.from||!range?.to||!range?.previousFrom||!range?.previousTo||
      ![range.from,range.to,range.previousFrom,range.previousTo].every(validDate) ||
