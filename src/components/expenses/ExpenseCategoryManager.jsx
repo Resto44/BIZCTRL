@@ -165,7 +165,7 @@ export function useExpenseCategories() {
   });
 }
 
-export default function ExpenseCategoryManager({ onClose }) {
+export default function ExpenseCategoryManager({ onClose = undefined }) {
   const { lang } = useLanguage();
   const qc = useQueryClient();
   const { selectedBranchId } = useBranchScope();

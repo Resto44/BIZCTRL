@@ -177,7 +177,7 @@ function ShortageCard({ shortage, onAction }) {
   );
 }
 
-export default function CashShortageManager({ branch, dateFrom, dateTo }) {
+export default function CashShortageManager({ branch, dateFrom = undefined, dateTo = undefined }) {
   const { activeRestaurantId } = useTenant();
   const { user } = useAuth();
   const { currency } = useLanguage();

@@ -135,7 +135,7 @@ export default function PlatformOwnerLogin() {
       return;
     }
 
-    const unverifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'unverified');
+    const unverifiedFactor = (factors?.all || []).find((factor) => factor.factor_type === 'totp' && factor.status === 'unverified');
     if (unverifiedFactor) {
       setMfaFactor(unverifiedFactor);
       setMfaStage('discard');
