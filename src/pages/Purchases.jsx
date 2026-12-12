@@ -166,14 +166,14 @@ export default function Purchases() {
     const [payments,logs,images,restaurantLogo]=await Promise.all([
       supabase.from('supplier_payments').select('payment_method,date,amount')
         .eq('restaurant_id',activeRestaurant.id).eq('invoice_id',inv.id).limit(100)
-        .then(result=>result.error?[]:result.data||[]).catch(()=>[]),
+        .then(result=>result.error?[]:result.data||[],()=>[]),
       supabase.from('audit_logs').select('action,user_name,created_date')
         .eq('restaurant_id',activeRestaurant.id).eq('entity_type','supplier_invoices')
         .eq('entity_id',inv.id).order('created_date',{ascending:true}).limit(30)
-        .then(result=>result.error?[]:result.data||[]).catch(()=>[]),
+        .then(result=>result.error?[]:result.data||[],()=>[]),
       ids.length ? supabase.from('products').select('id,image_url')
         .eq('restaurant_id',activeRestaurant.id).in('id',ids).limit(40)
-        .then(result=>result.error?[]:result.data||[]).catch(()=>[]):Promise.resolve([]),
+        .then(result=>result.error?[]:result.data||[],()=>[]):Promise.resolve([]),
       imageDataForPDF(businessBrand?.logo_url||activeRestaurant.logo_url),
     ]);
     const imageByProductId={};
@@ -237,7 +237,7 @@ export default function Purchases() {
 
   // ── Delete mutation ────────────────────────────────────────────────────
   const deleteMut = useMutation({
-    mutationFn: async (inv) => deletePurchaseInvoiceWithRollback(inv.id),
+    mutationFn: async (/** @type {{id: string}} */ inv) => deletePurchaseInvoiceWithRollback(inv.id),
     onSuccess: () => {
       invalidatePurchaseQueries();
       setDeleting(null);
@@ -245,7 +245,7 @@ export default function Purchases() {
   });
 
   const bulkDeleteMut = useMutation({
-    mutationFn: async (ids) => {
+    mutationFn: async (/** @type {string[]} */ ids) => {
       for (const id of ids) {
         await deletePurchaseInvoiceWithRollback(id);
       }
