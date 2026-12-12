@@ -36,4 +36,6 @@ set local role authenticated;
 end loop;
 reset role;
 if (select sum(amount) from public.wallet_transactions where restaurant_id=r) is distinct from 200 or (select sum(amount) from public.customer_collections where restaurant_id=r) is distinct from 200 then raise exception 'Treasury or customer collection mismatch'; end if;
+if (select coalesce(sum(amount),0) from public.cash_movements where restaurant_id=r and movement_type='customer_debt_collection' and not is_reversed) is distinct from 200 then raise exception 'Cash movement reconciliation failed'; end if;
+if (select coalesce(sum(customer_debt_collection),0) from public.daily_cash_settlements where restaurant_id=r) is distinct from 200 then raise exception 'Drawer settlement mismatch'; end if;
 end $$; select 50 as reconciled_customers,50 as replays,200 as collections; rollback;
