@@ -1,3 +1,5 @@
+import { debtAmounts } from '@/lib/debt/debtAmounts';
+import { useLanguage } from '@/lib/LanguageContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -22,6 +24,7 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
   const { branches, activeRestaurantId, ownerFilter } = useTenant();
   const { user } = useAuth();
   const d = useDebtI18n();
+  const { lang } = useLanguage();
 
   const partyTypes = [
     { value: 'customer', label: d.party_customer },
@@ -90,21 +93,24 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
     enabled: form.party_type === 'driver' && !!activeRestaurantId,
   });
 
+  const amounts = debtAmounts(form.total_amount, form.paid_amount);
+  const amountError = {
+    fa: 'مبلغ کل باید مثبت باشد و پرداخت از مبلغ کل بیشتر نباشد.',
+    ar: 'يجب أن يكون الإجمالي موجبًا وألا يتجاوز المدفوع الإجمالي.',
+    en: 'Enter a positive total and a payment between zero and the total.',
+  }[lang] || 'Invalid payment amount';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!amounts || saving) return;
     setSaving(true);
     setSaveResult(null);
-    const total = parseFloat(form.total_amount) || 0;
-    const paid = parseFloat(form.paid_amount) || 0;
     const data = {
       ...form,
       restaurant_id: activeRestaurantId,
-      total_amount: total,
-      paid_amount: paid,
-      remaining_amount: total - paid,
+      ...amounts,
       interest_rate: parseFloat(form.interest_rate) || 0,
       installment_amount: parseFloat(form.installment_amount) || 0,
-      status: paid >= total ? 'paid' : paid > 0 ? 'partial' : 'open',
     };
     try {
       const finalData = { ...data };
@@ -124,8 +130,8 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
           customerId: form.customer_id,
           branchId,
           branch: form.branch,
-          totalAmount: total,
-          paidAmount: paid,
+          totalAmount: amounts.total_amount,
+          paidAmount: amounts.paid_amount,
           date: form.date,
           dueDate: form.due_date,
           invoiceNumber: form.invoice_number,
@@ -198,8 +204,7 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
   };
 
   const handlePreviewInvoice = () => {
-    const total = parseFloat(form.total_amount) || 0;
-    const paid = parseFloat(form.paid_amount) || 0;
+    if (!amounts) return;
     const invoiceData = {
       invoice_number: autoInvoiceNum || 'DBT-PREVIEW',
       party_name: form.party_name || 'Customer',
@@ -207,11 +212,8 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
       invoice_date: form.date,
       due_date: form.due_date,
       branch: form.branch,
-      total_amount: total,
-      paid_amount: paid,
-      remaining_amount: total - paid,
+      ...amounts,
       description: form.description,
-      status: paid >= total ? 'paid' : paid > 0 ? 'partial' : 'open',
     };
     const html = generateInvoicePDF(invoiceData);
     openPDFInNewTab(html);
@@ -335,11 +337,12 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label>{d.total_amount}</Label>
-          <Input required type="number" min="0" step="0.01" value={form.total_amount} onChange={e => set('total_amount', e.target.value)} placeholder="0.00" />
+          <Input required type="number" min="0.01" step="0.01" value={form.total_amount} onChange={e => set('total_amount', e.target.value)} placeholder="0.00" />
         </div>
         <div className="space-y-1">
           <Label>{d.paid_so_far}</Label>
-          <Input type="number" min="0" step="0.01" value={form.paid_amount || ''} onChange={e => set('paid_amount', e.target.value)} placeholder="0.00" />
+          {form.total_amount !== '' && !amounts && <p role="alert" className="text-sm text-red-600">{amountError}</p>}
+          <Input type="number" min="0" max={form.total_amount || undefined} step="0.01" value={form.paid_amount || ''} onChange={e => set('paid_amount', e.target.value)} placeholder="0.00" />
         </div>
       </div>
 
@@ -369,13 +372,13 @@ export default function DebtForm({ initial = {}, onSave, onCancel }) {
 
       {/* Preview Invoice Button */}
       {!initial.id && form.party_name && form.total_amount && (
-        <Button type="button" variant="outline" size="sm" className="w-full text-blue-600 border-blue-200" onClick={handlePreviewInvoice}>
+        <Button type="button" variant="outline" size="sm" className="w-full text-blue-600 border-blue-200" disabled={!amounts} onClick={handlePreviewInvoice}>
           <FileText className="w-4 h-4 mr-2" /> Preview Invoice
         </Button>
       )}
 
       <div className="flex gap-2 pt-2">
-        <Button type="submit" disabled={saving} className="flex-1">
+        <Button type="submit" disabled={saving || !amounts} className="flex-1">
           {saving ? (
             <span className="flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
