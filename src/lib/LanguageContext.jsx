@@ -14,7 +14,7 @@ import {
   translateDataLabel,
 } from './localization';
 
-const LanguageContext = createContext();
+const LanguageContext = createContext(undefined);
 const safeGet = (key, fallback) => {
   try {
     return localStorage.getItem(key) || fallback;
@@ -115,7 +115,7 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('rc_dark', darkMode);
+      localStorage.setItem('rc_dark', String(darkMode));
     } catch {
       // Theme remains available for the current session if storage is unavailable.
     }

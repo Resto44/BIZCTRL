@@ -10,7 +10,7 @@ const asRecordArray = (value) => Array.isArray(value) ? value.filter(Boolean) : 
 const TenantContext = createContext({
   restaurants: [], loadingRestaurants: false, activeRestaurant: null, activeRestaurantId: null,
   setActiveRestaurant: (_id) => {}, branches: [], allBranches: [], createRestaurant: async (_data) => {},
-  updateRestaurant: async (_id, _data) => {}, updateRestaurantBranches: async (_branches) => {}, refetchRestaurants: () => {},
+  updateRestaurant: async (_id, _data) => /** @type {{id:string,name:string}|null} */ (null), updateRestaurantBranches: async (_branches) => {}, refetchRestaurants: () => {},
   orgId: '', orgFilter: {}, restaurantFilter: null, ownerFilter: null, restaurantLoadError: null,
   isEmployee: false, isCustomer: false, isSponsor: false,
   managerBranch: null, managerBranchObject: null, isManager: false, isBranchScoped: false,

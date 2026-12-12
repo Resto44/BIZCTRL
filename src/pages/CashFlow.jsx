@@ -89,7 +89,7 @@ export default function CashFlow() {
       return <div key={event.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm">
        <div className="min-w-0">
         <p className="font-semibold">{m[event.type]||event.type}</p>
-        <p className="mt-1 break-words text-xs text-muted-foreground">{event.date} · {branchLabel} · {event.shift||'—'}{event.session_no?` · #${event.session_no}`:''}</p>
+        <p className="mt-1 break-words text-xs text-muted-foreground">{event.date} · {branchLabel} · {event.shift||'—'}{'session_no' in event&&event.session_no?` · #${event.session_no}`:''}</p>
         <p className="mt-1 break-all text-[11px] text-muted-foreground">{m.eventStatus}: {m[statusKey]||event.status}{event.closing_id?` · ${m.eventRef}: ${String(event.closing_id).slice(0,8)}`:''}</p>
        </div>
        <strong dir="ltr" className={`shrink-0 tabular-nums ${event.type==='cash_shortage'?'text-amber-700':'text-slate-900'}`}>{fmt(event.amount)}</strong>
