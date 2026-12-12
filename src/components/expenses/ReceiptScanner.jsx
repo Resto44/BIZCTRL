@@ -25,7 +25,8 @@ export default function ReceiptScanner({ onExtracted, onClose }) {
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
-  const fileRef = useRef();
+  /** @type {import('react').MutableRefObject<HTMLInputElement | null>} */
+  const fileRef = useRef(null);
 
   const handleFile = async (file) => {
     if (!file) return;
