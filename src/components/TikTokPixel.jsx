@@ -13,6 +13,12 @@ const pixel = createTikTokPixel({
 function savedChoice() {
   try {
     const value = window.localStorage.getItem(TIKTOK_MARKETING_CONSENT_KEY);
+    // A previous TikTok-only grant cannot stand in for a Google Ads choice.
+    // Keep refusals in force and offer a choice only if one is missing.
+    if (adsAvailable && value === 'granted') {
+      const adsChoice = window.localStorage.getItem(ADS_CHOICE);
+      return ['granted', 'denied'].includes(adsChoice) ? adsChoice : null;
+    }
     return ['granted', 'denied'].includes(value) ? value : null;
   } catch {
     return null;

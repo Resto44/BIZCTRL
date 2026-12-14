@@ -112,3 +112,30 @@ it('keeps Ads available on consented Tag Assistant URLs without sending debug pa
   window.location = new URL('https://mybizctrl.site/erp-register?owner=1&_dbg=1');
   expect(ads.syncGoogleAds()).toBe(false);
 });
+
+it('routes one consented landing to Ads with a shared GA loader, excluding private paths and registration', () => {
+  const loader = document.createElement('script');
+  loader.id = 'bizctrl-google-analytics';
+  document.head.appendChild(loader);
+  const events = () => window.dataLayer.filter(args => args[0] === 'event');
+  try {
+    window.location = new URL('https://mybizctrl.site/?gclid=abc&utm_term=private#industries');
+    localStorage.setItem(legacy, 'granted');
+    ads.syncGoogleAds();
+    expect(events()).toHaveLength(0);
+    localStorage.setItem(key, 'granted');
+    ads.syncGoogleAds();
+    ads.syncGoogleAds();
+    expect(document.getElementById('bizctrl-google-ads')).toBeNull();
+    expect(events()).toHaveLength(1);
+    expect(events()[0][1]).toBe('page_view');
+    expect(events()[0][2]).toMatchObject({send_to:'AW-18601213116', page_location:'https://mybizctrl.site/?gclid=abc', page_referrer:''});
+    window.location = new URL('https://mybizctrl.site/erp-register?owner=1');
+    ads.syncGoogleAds();
+    window.location = new URL('https://mybizctrl.site/reports');
+    expect(ads.syncGoogleAds()).toBe(false);
+    window.location = new URL('https://mybizctrl.site/?token=secret');
+    expect(ads.syncGoogleAds()).toBe(false);
+    expect(events()).toHaveLength(1);
+  } finally { loader.remove(); }
+});
