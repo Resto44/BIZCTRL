@@ -1,3 +1,5 @@
+import { portalAllowsPath } from '@/lib/portalNavigation';
+import { useTenant } from '@/lib/TenantContext';
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import RouteLoadingFallback from '@/components/RouteLoadingFallback';
 import { X } from 'lucide-react';
@@ -102,14 +104,16 @@ export default function OwnerWorkspaceTabs() {
   const [mruPaths, setMruPaths] = useState([DEFAULT_TAB_PATH]);
 
   const activePath = canonicalPath(location.pathname);
+  const { activeRestaurant } = useTenant();
+  const canCache = portalAllowsPath(ERP_NAV_GROUPS, activeRestaurant, activePath);
   const ownerWorkspace = role === ROLES.OWNER;
 
-  if (ownerWorkspace && outlet && !cacheRef.current.has(activePath)) {
+  if (ownerWorkspace && canCache && outlet && !cacheRef.current.has(activePath)) {
     cacheRef.current.set(activePath, outlet);
   }
 
   useEffect(() => {
-    if (!ownerWorkspace) return;
+    if (!ownerWorkspace || !canCache) return;
 
     setTabs((currentTabs) => {
       const nextTabs = currentTabs.some((tab) => tab.path === activePath)
@@ -123,7 +127,7 @@ export default function OwnerWorkspaceTabs() {
       mruPathsRef.current = nextPaths;
       return nextPaths;
     });
-  }, [activePath, ownerWorkspace]);
+  }, [activePath, ownerWorkspace, canCache]);
 
   useLayoutEffect(() => {
     if (!ownerWorkspace) return undefined;
@@ -149,7 +153,7 @@ export default function OwnerWorkspaceTabs() {
 
     const remainingTabs = tabsRef.current.filter((tab) => tab.path !== path);
     const remainingPaths = new Set(remainingTabs.map((tab) => tab.path));
-    const nextMruPaths = mruPathsRef.current.filter((candidate) => candidate !== path && remainingPaths.has(candidate));
+    const nextMruPaths = mruPathsRef.current.filter((candidate) => candidate !== path && remainingPaths.has(candidate) && portalAllowsPath(ERP_NAV_GROUPS, activeRestaurant, candidate));
     const nextPath = nextMruPaths.at(-1) || DEFAULT_TAB_PATH;
 
     tabsRef.current = remainingTabs;
@@ -160,7 +164,7 @@ export default function OwnerWorkspaceTabs() {
     setMruPaths(nextMruPaths);
 
     if (path === activePath) navigate(nextPath, { replace: true });
-  }, [activePath, navigate]);
+  }, [activePath, navigate, activeRestaurant]);
 
   const mountedTabs = useMemo(() => tabs.map((tab) => ({
     ...tab,
@@ -171,9 +175,11 @@ export default function OwnerWorkspaceTabs() {
 
   return (
     <div className="w-full min-w-0 max-w-full">
-      <OwnerTabStrip tabs={tabs} activePath={activePath} onActivate={activateTab} onClose={closeTab} />
+      {/* Let the route guard redirect without caching a denied workspace. */}
+      {!canCache && <Suspense fallback={<RouteLoadingFallback />}>{outlet}</Suspense>}
+      <OwnerTabStrip tabs={tabs.filter(tab => portalAllowsPath(ERP_NAV_GROUPS, activeRestaurant, tab.path))} activePath={activePath} onActivate={activateTab} onClose={closeTab} />
       <div className="w-full min-w-0 max-w-full">
-        {mountedTabs.map((tab) => (
+        {mountedTabs.filter(tab => portalAllowsPath(ERP_NAV_GROUPS, activeRestaurant, tab.path)).map((tab) => (
           <section
             key={tab.path}
             hidden={tab.path !== activePath}

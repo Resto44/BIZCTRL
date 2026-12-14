@@ -1,3 +1,4 @@
+import { portalAllowsPath } from '@/lib/portalNavigation';
 import BrandLogo from '@/components/BrandLogo';
 /**
  * ERPSidebar — Enterprise ERP sidebar navigation.
@@ -711,7 +712,10 @@ export default function ERPSidebar({ collapsed, onToggle, mobile = false, onNavi
   const location = useLocation();
   const { can, role } = useRole();
   const { activeRestaurant } = useTenant();
-  const { favorites, recentPages } = useERPNavigation();
+  const navigation = useERPNavigation();
+  const allowed = item => portalAllowsPath(ERP_NAV_GROUPS, activeRestaurant, item.path);
+  const favorites = navigation.favorites.filter(allowed);
+  const recentPages = navigation.recentPages.filter(allowed);
   const { translateLiteral } = useLanguage();
   const { configuration } = useWorkspaceCustomization();
   const navigationGroups = useMemo(
