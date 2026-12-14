@@ -3,6 +3,9 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/lib/googleAds', async importOriginal => ({
+  ...await importOriginal(), adsAvailable: true, syncGoogleAds: vi.fn(),
+}));
 vi.mock('react-router-dom', () => ({ useLocation: () => ({ pathname: '/', search: '', hash: '' }) }));
 vi.mock('@/lib/tiktokPixel', () => ({
   TIKTOK_MARKETING_CONSENT_KEY: 'bizctrl.marketing-consent.v1',
@@ -50,4 +53,15 @@ describe('Remembered marketing choices', () => {
     });
     expect(banner()).toHaveLength(0);
   });
+});
+
+it('offers Ads consent to legacy visitors without assuming a grant', async () => {
+  const ads = await import('@/lib/googleAds');
+  localStorage.setItem(key, 'granted');
+  mount();
+  expect(banner()).toHaveLength(1);
+  expect(localStorage.getItem(ads.ADS_CHOICE)).toBeNull();
+  choose('No, thanks');
+  expect(localStorage.getItem(ads.ADS_CHOICE)).toBe('denied');
+  expect(banner()).toHaveLength(0);
 });

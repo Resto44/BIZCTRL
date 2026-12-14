@@ -5,6 +5,7 @@ export const ADS_CHOICE = 'bizctrl.google-ads-consent.v1';
 export const adsAvailable = import.meta.env.PROD && window.location.hostname === 'mybizctrl.site';
 let active = false;
 let configured = false;
+let lastLanding = '';
 
 function command(..._args) {
   /** @type {Window & {dataLayer?: IArguments[]}} */
@@ -26,7 +27,7 @@ export function syncGoogleAds() {
     [...query.keys()].every(key => ['owner', 'plan', 'returnTo'].includes(key));
   let allowed = false;
   try {
-    allowed = (landing || owner) && ['', '#pricing', '#features'].includes(location.hash) &&
+    allowed = (landing || owner) && ['', '#pricing', '#features', '#portal-access', '#industries', '#tutorials'].includes(location.hash) &&
       localStorage.getItem(ADS_CHOICE) === 'granted' &&
       localStorage.getItem('bizctrl.marketing-consent.v1') === 'granted' &&
       !('globalPrivacyControl' in navigator && navigator.globalPrivacyControl) && navigator.doNotTrack !== '1';
@@ -40,7 +41,19 @@ export function syncGoogleAds() {
     command('consent', 'update', { ad_storage: allowed ? 'granted' : 'denied',
       ad_user_data: allowed ? 'granted' : 'denied', ad_personalization: 'denied' });
   }
+  if (!allowed || !landing) lastLanding = '';
   if (!allowed) return false;
+  const page = new URL(location.pathname, location.origin);
+  if (landing) {
+    for (const key of ['gclid', 'gbraid', 'wbraid']) {
+      const value = query.get(key);
+      if (value && /^[A-Za-z0-9_-]{1,512}$/.test(value)) page.searchParams.set(key, value);
+    }
+    for (const key of ['gad_source', 'gad_campaignid']) {
+      const value = query.get(key);
+      if (value && /^\d{1,20}$/.test(value)) page.searchParams.set(key, value);
+    }
+  }
   if (!configured) {
     if (!document.getElementById('bizctrl-google-analytics')) {
       command('js', new Date());
@@ -51,20 +64,16 @@ export function syncGoogleAds() {
       script.src = 'https://www.googletagmanager.com/gtag/js?id=' + tag;
       document.head.appendChild(script);
     }
-    const page = new URL(location.pathname, location.origin);
-    if (landing) {
-      for (const key of ['gclid', 'gbraid', 'wbraid']) {
-        const value = query.get(key);
-        if (value && /^[A-Za-z0-9_-]{1,512}$/.test(value)) page.searchParams.set(key, value);
-      }
-      for (const key of ['gad_source', 'gad_campaignid']) {
-        const value = query.get(key);
-        if (value && /^\d{1,20}$/.test(value)) page.searchParams.set(key, value);
-      }
-    }
     command('config', tag, { send_page_view: false, allow_ad_personalization_signals: false,
       allow_enhanced_conversions: false, page_location: page.href, page_referrer: '' });
     configured = true;
+  }
+  // GA4 routes its page_view only to G-*. Send one sanitized Ads visit per
+  // landing, never a conversion, and never copy the registration query.
+  if (landing && lastLanding !== page.href) {
+    command('event', 'page_view', { send_to: tag, page_location: page.href,
+      page_title: 'BizCTRL', page_referrer: '', allow_ad_personalization_signals: false });
+    lastLanding = page.href;
   }
   return true;
 }
