@@ -99,7 +99,7 @@ function StatusPill({ status }) {
   return <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold', styles[status] || styles.inactive)}>{label}</span>;
 }
 
-function MetricCard({ icon: Icon, label, value, helper, tone = 'blue' }) {
+function MetricCard({ icon: Icon, label, value, helper = undefined, tone = 'blue' }) {
   const tones = {
     blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300',
     green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
@@ -123,7 +123,7 @@ function MetricCard({ icon: Icon, label, value, helper, tone = 'blue' }) {
   );
 }
 
-function EmptyPanel({ icon: Icon = Package, title, description, action }) {
+function EmptyPanel({ icon: Icon = Package, title, description, action = undefined }) {
   return (
     <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-6 text-center dark:border-slate-700 dark:bg-slate-900/40">
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300">
@@ -301,12 +301,12 @@ const InventoryPageView = function InventoryPage({ snapshot, transactions, branc
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
+        {/** @type {Array<[string, import('lucide-react').LucideIcon, string|null]>} */ ([
           ['Stock', Warehouse, null],
           ['Transfers', ArrowLeftRight, '/inventory-transfers'],
           ['Batches', Boxes, '/retail/batches'],
           ['Serial Numbers', Barcode, '/retail/serials'],
-        ].map(([label, Icon, route]) => (
+        ]).map(([label, Icon, route]) => (
           <button key={label} type="button" onClick={() => route && onNavigate(route)} className={cn('flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-bold sm:text-sm', route ? 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300' : 'border-blue-600 bg-blue-600 text-white shadow-md shadow-blue-600/15')}>
             <Icon className="h-4 w-4" aria-hidden="true" />{label}
           </button>
@@ -410,6 +410,7 @@ const PricingPageView = function PricingPage({ snapshot, suppliers, transactions
   const [subTab, setSubTab] = useState('rules');
   const supplierContracts = suppliers.filter((supplier) => supplier.contract_end_date || supplier.contract_expiry || supplier.expiry_date);
   const pricingRows = snapshot.productRows.filter((row) => row.price > 0).sort((a, b) => a.margin - b.margin);
+  /** @type {Array<[string, string, import('lucide-react').LucideIcon]>} */
   const subTabs = [
     ['rules', 'Price Rules', Tag],
     ['suppliers', 'Suppliers', Truck],

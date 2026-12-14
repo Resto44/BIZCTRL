@@ -88,7 +88,7 @@ Return ONLY the JSON object, no other text.`;
 
         const result = await base44.integrations.Core.InvokeLLM({
           prompt,
-          image_url: fileUrl,
+          file_urls: [fileUrl],
           response_json_schema: {
             type: 'object',
             properties: {

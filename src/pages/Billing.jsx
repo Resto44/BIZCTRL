@@ -244,6 +244,7 @@ export default function Billing() {
   };
 
   const openPaddlePortal = () => runAction('paddle-portal', async () => {
+    if (!('openCustomerPortal' in provider) || typeof provider.openCustomerPortal !== 'function') throw new Error(copy.actionFailed);
     const url = await provider.openCustomerPortal();
     window.location.assign(url);
   });

@@ -2,7 +2,7 @@ import React from 'react';
 import { Inbox } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 
-export default function EmptyState({ message }) {
+export default function EmptyState({ message = undefined }) {
   const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">

@@ -37,7 +37,7 @@ export default function InventoryTransactionForm({ product, onSuccess, onCancel 
   const set = (f, v) => setForm(p => ({ ...p, [f]: v }));
 
   const createMut = useMutation({
-    mutationFn: (data) => base44.entities.InventoryTransaction.create(data),
+    mutationFn: (/** @type {{product_id:string, restaurant_id:string, branch_id:string|null, transaction_type:string, quantity:number, unit_cost:number, notes:string|null}} */ data) => base44.entities.InventoryTransaction.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['inventory_transactions', product.id] });

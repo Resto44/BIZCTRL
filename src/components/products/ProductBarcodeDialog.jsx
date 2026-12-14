@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import BarcodeGenerator from './BarcodeGenerator';
 import { bulkLabelPrintHtml, LABEL_SIZES } from '@/lib/barcodeLabels';
 
-export default function ProductBarcodeDialog({ restaurantId, initialProduct, onClose, onChanged }) {
+export default function ProductBarcodeDialog({ restaurantId, initialProduct = undefined, onClose, onChanged }) {
   const { lang } = useLanguage();
   const queryClient = useQueryClient();
   const text = barcodeText(lang);

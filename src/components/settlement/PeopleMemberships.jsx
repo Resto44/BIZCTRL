@@ -7,7 +7,7 @@ import PersonPermissions from './PersonPermissions';
 import PartnerInvitationLink from './PartnerInvitationLink';
 import {newPersonPermissions} from '@/lib/peopleAccounts';
 import {walletMembershipErrorKey} from '@/lib/walletEnrollmentIntent';
-export default function PeopleMemberships({tenant,userId,t,branches=[],joinToken='',onJoined=()=>{},hideLinkControls=false,personalJoin=false,signedInEmail='',onSwitchAccount=()=>{}}){
+export default function PeopleMemberships({tenant=undefined,userId=undefined,t,branches=[],joinToken='',onJoined=()=>{},hideLinkControls=false,personalJoin=false,signedInEmail='',onSwitchAccount=()=>{}}){
  const owner=!!tenant,qc=useQueryClient(),lock=useRef(false);const [busy,setBusy]=useState(false),[error,setError]=useState(''),[link,setLink]=useState(''),[name,setName]=useState(''),[review,setReview]=useState({});
  const query=useQuery({queryKey:['people-memberships',tenant||userId],enabled:!!tenant||!!userId,queryFn:async()=>{const {data,error}=await supabase.rpc('erp_people_join_requests',{p_restaurant_id:tenant||null});if(error)throw error;return data||[];},refetchInterval:15000});
  const run=async (fn,{membership=false}={})=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();await Promise.all(['people-memberships','business-partners','partner-portal-accounts'].map(k=>qc.invalidateQueries({queryKey:[k]})));}catch(e){setError(membership?(t[walletMembershipErrorKey(e)]||t.failed):t.failed);}finally{lock.current=false;setBusy(false);}};

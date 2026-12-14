@@ -34,12 +34,12 @@ export const supplierPortalRecordDate=(value)=>{
 };
 export const validSupplierPeriod=({from,to})=>/^\d{4}-\d{2}-\d{2}$/.test(from)&&
  /^\d{4}-\d{2}-\d{2}$/.test(to)&&from<=to&&
- Math.round((toUTC(to)-toUTC(from))/86400000)<=730;
+ Math.round((toUTC(to).getTime() - toUTC(from).getTime())/86400000)<=730;
 export const supplierTrendBucket=(date,from,to)=>{
- const span=(toUTC(to)-toUTC(from))/86400000;
+ const span=(toUTC(to).getTime() - toUTC(from).getTime())/86400000;
  if(span>=95)return {key:date.slice(0,7),granularity:'monthly'};
  if(span>=31){
-  const diff=Math.round((toUTC(date)-toUTC(from))/86400000);
+  const diff=Math.round((toUTC(date).getTime() - toUTC(from).getTime())/86400000);
   const start=shiftDays(from,Math.floor(diff/7)*7);
   return {key:start,granularity:'weekly'};
  }

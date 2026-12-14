@@ -80,7 +80,7 @@ function LayersIcon(props) {
 }
 
 // ─── Reusable KPI card ────────────────────────────────────────────────────────
-function KPICard({ label, value, sub, icon: Icon, colorClass = 'text-primary', bgClass = 'bg-primary/10', trend, loading }) {
+function KPICard({ label, value, sub = undefined, icon: Icon, colorClass = 'text-primary', bgClass = 'bg-primary/10', trend = undefined, loading }) {
   if (loading) return <Skeleton className="h-24 rounded-xl" />;
   return (
     <Card className="kpi-card-hover border-border/60">
@@ -110,7 +110,7 @@ function KPICard({ label, value, sub, icon: Icon, colorClass = 'text-primary', b
 }
 
 // ─── Section header ───────────────────────────────────────────────────────────
-function SectionHeader({ title, icon: Icon, action }) {
+function SectionHeader({ title, icon: Icon, action = undefined }) {
   return (
     <div className="flex items-center justify-between mb-3">
       <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
         ...(p.data || []).map(r => ({ type: 'purchase', amount: r.total_amount, label: 'Purchase',    time: r.created_date })),
         ...(e.data || []).map(r => ({ type: 'expense',  amount: r.amount,       label: r.description || 'Expense', time: r.created_date })),
       ];
-      return items.sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 10);
+      return items.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()).slice(0, 10);
     },
     enabled: !!branchId,
   });

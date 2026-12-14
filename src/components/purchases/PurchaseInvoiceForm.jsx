@@ -460,7 +460,7 @@ function PurchaseInvoiceItemRow({
   );
 }
 
-function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open, onToggle, trailing, children, keepMounted = false }) {
+function InvoiceAccordion({ title, subtitle, icon: Icon, verified = false, open, onToggle, trailing = null, children, keepMounted = false }) {
   return (
     <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5" aria-expanded={open}>
@@ -536,7 +536,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
   const submissionRef = useRef({ invoice: null, completedPayments: new Set() });
   const [catalogSupplier, setCatalogSupplier] = useState('');
   const [multiSupplierMode, setMultiSupplierMode] = useState(false);
-  const batchRef = useRef({ mode: null, completed: new Map() });
+  const batchRef = useRef({ mode: null, completed: new Map(), blocked: false, fingerprint: null });
   // activeRestaurantId already destructured above as restaurantId
 
   // ── Auto-numbering ─────────────────────────────────────────────────────
@@ -614,7 +614,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
   const payments = payFullAmount
     ? [{ ...paymentRows[0], amount: outstandingBalance.toFixed(2) }]
     : paymentRows;
-  const paymentTotal = payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const paymentTotal = payments.reduce((s, p) => s + (parseFloat(String(p.amount)) || 0), 0);
   const remaining = outstandingBalance - paymentTotal;
   const productCount = items.filter(item => item.product_id || String(item.product_name || '').trim()).length;
   const displaySubtotal = Math.max(0, totals.subtotal - totals.taxAmount);
@@ -1026,7 +1026,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
         }
       }
 
-      const validPayments = isDraft ? [] : payments.filter(p => parseFloat(p.amount) > 0);
+      const validPayments = isDraft ? [] : payments.filter(p => parseFloat(String(p.amount)) > 0);
       const savedInvoice = await resumePurchaseSubmission({
         state: submissionRef.current,
         saveInvoice: () => isEdit
@@ -1085,7 +1085,7 @@ export default function PurchaseInvoiceForm({ invoice = null, supplier = null, o
         </Button>
       </header>
 
-      <div inert={submissionRef.current.invoice || (multiSupplierMode && batchRef.current.completed.size) ? '' : undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
+      <div ref={node => { if (node) node.inert = Boolean(submissionRef.current.invoice || (multiSupplierMode && batchRef.current.completed.size)); }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
         <div className="mx-auto max-w-3xl space-y-3.5 pb-4">
           <Card className="grid grid-cols-2 gap-y-2 sm:grid-cols-4 border-slate-200 bg-white px-1 py-4 shadow-sm">
             <div className="min-w-0 px-2 text-center sm:px-4"><p className="text-[11px] text-slate-500 sm:text-sm">Items</p><p className="mt-1 truncate text-lg font-black text-slate-950 sm:text-xl">{productCount}</p></div>

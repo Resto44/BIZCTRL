@@ -11,13 +11,13 @@ const NotificationContext = createContext({
   unreadCount: 0,
   popups: [],
   dismissPopup: () => {},
-  markRead: () => {},
+  markRead: (/** @type {string} */ _id) => {},
   markAllRead: () => {},
-  deleteNotification: () => {},
+  deleteNotification: (/** @type {string} */ _id) => {},
   soundMuted: false,
-  setSoundMuted: () => {},
+  setSoundMuted: (/** @type {boolean} */ _value) => {},
   soundVolume: 0.5,
-  setSoundVolume: () => {},
+  setSoundVolume: (/** @type {number} */ _value) => {},
   loadNotifications: () => {},
 });
 

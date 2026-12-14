@@ -3,7 +3,7 @@
  * Provides generateOperationalAlerts and ALERT_SEVERITY used by OperationalAlerts.
  */
 
-import { base44 } from '@/api/base44Client';
+import { readAllPortalRows } from '@/lib/portalReliability';
 import { supabase } from '@/api/supabaseClient';
 import { formatDate, getDateRange } from '@/lib/helpers';
 
@@ -13,36 +13,31 @@ export const ALERT_SEVERITY = {
   CRITICAL: 'critical',
 };
 
-export async function generateOperationalAlerts(ownerFilter, branches = []) {
+export async function generateOperationalAlerts(restaurantId, branchId = null) {
+  if (!restaurantId) throw new Error('Restaurant scope unavailable');
+  const rows = (table, refine = q => q) => readAllPortalRows(() => {
+    const query = supabase.from(table).select('*').eq('restaurant_id', restaurantId);
+    return refine(branchId ? query.eq('branch_id', branchId) : query).order('id');
+  });
   const alerts = [];
   try {
     const dr = getDateRange('month');
     const fromStr = formatDate(dr.from);
     const toStr = formatDate(dr.to);
 
-    const [sales, expenses, inventory] = await Promise.all([
-      base44.entities.DailySales.filter(ownerFilter || {}, '-date', 500),
-      base44.entities.Expense.filter(ownerFilter || {}, '-date', 500),
-      base44.entities.Inventory.list('-date', 500),
+    const period = q => q.gte('date', fromStr).lte('date', toStr);
+    const [sales, expenses, inventory, purchases] = await Promise.all([
+      rows('daily_sales', q => period(q).in('closing_state', ['finalized', 'locked'])),
+      rows('expenses', period),
+      rows('inventory'),
+      rows('supplier_invoices', q => period(q).in('approval_status', ['approved', 'auto_approved'])),
     ]);
 
-    let purchases = [];
-    if (ownerFilter?.created_by) {
-      const { data } = await supabase
-        .from('supplier_invoices')
-        .select('total_amount, date')
-        .eq('created_by', ownerFilter.created_by)
-        .in('approval_status', ['approved', 'auto_approved'])
-        .gte('date', fromStr)
-        .lte('date', toStr);
-      purchases = data || [];
-    }
-
     const filteredSales = sales.filter(s => s.date >= fromStr && s.date <= toStr);
-    const revenue = filteredSales.reduce((s, x) => s + (x.cash || 0) + (x.network || 0) + (x.credit || 0), 0);
-    const creditSales = filteredSales.reduce((s, x) => s + (x.credit || 0), 0);
-    const purchaseCost = purchases.reduce((s, x) => s + (x.total_amount || 0), 0);
-    const expenseCost = expenses.filter(e => e.date >= fromStr && e.date <= toStr).reduce((s, x) => s + (x.amount || 0), 0);
+    const revenue = filteredSales.reduce((s, x) => s + Number(x.total || 0), 0);
+    const creditSales = filteredSales.reduce((s, x) => s + Number(x.credit || 0), 0);
+    const purchaseCost = purchases.reduce((s, x) => s + Number(x.total_amount || 0), 0);
+    const expenseCost = expenses.filter(e => e.date >= fromStr && e.date <= toStr).reduce((s, x) => s + Number(x.amount || 0), 0);
     const netProfit = revenue - purchaseCost - expenseCost;
 
     // Credit ratio alert
@@ -62,8 +57,8 @@ export async function generateOperationalAlerts(ownerFilter, branches = []) {
       alerts.push({
         id: 'negative_profit',
         severity: ALERT_SEVERITY.CRITICAL,
-        title: 'Negative Profit',
-        message: `Net profit is negative this month`,
+        title: 'Sales below purchases and expenses',
+        message: 'Recorded sales are below purchases and expenses this month; this is not a net-profit calculation.',
         value: netProfit,
         threshold: 0,
       });
@@ -74,7 +69,7 @@ export async function generateOperationalAlerts(ownerFilter, branches = []) {
       alerts.push({
         id: 'high_food_cost',
         severity: ALERT_SEVERITY.WARNING,
-        title: 'High Food Cost',
+        title: 'High Purchase-to-Sales Ratio',
         message: `Purchase cost is ${((purchaseCost / revenue) * 100).toFixed(1)}% of revenue`,
         value: purchaseCost,
         threshold: revenue * 0.4,
@@ -82,7 +77,7 @@ export async function generateOperationalAlerts(ownerFilter, branches = []) {
     }
 
     // Low stock alerts
-    const lowStockItems = inventory.filter(i => (i.current_stock || 0) <= (i.low_stock_threshold || 0));
+    const lowStockItems = inventory.filter(i => i.low_stock_threshold != null && Number(i.quantity || 0) <= Number(i.low_stock_threshold));
     if (lowStockItems.length > 0) {
       alerts.push({
         id: 'low_stock',
@@ -95,7 +90,7 @@ export async function generateOperationalAlerts(ownerFilter, branches = []) {
       });
     }
   } catch (e) {
-    // silently return empty on error
+    throw e;
   }
   return alerts;
 }

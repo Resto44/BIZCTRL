@@ -6,7 +6,7 @@ import {Card,CardContent} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {toast} from 'sonner';
-import {RefreshCw,ShieldCheck,AlertTriangle,Truck,CheckCircle2} from 'lucide-react';
+import {RefreshCw,AlertTriangle,Truck,CheckCircle2} from 'lucide-react';
 
 // The manager reviews declared cash/card figures against canonical finalized
 // Sales Closings. "Matched" is permitted only by an atomic server-side RPC.
@@ -54,7 +54,7 @@ export default function DriverDailyReportsReview({restaurantId,branchId,from,to,
   refetchInterval:20000,refetchOnWindowFocus:true
  });
  const change=useMutation({
-  mutationFn:async({id,action})=>{
+  mutationFn:async(/** @type {{id: string, action: string}} */ {id,action})=>{
    const {error}=await supabase.rpc('erp_driver_review_daily_report',{
     p_report_id:id,p_action:action,p_notes:notes
    });

@@ -746,10 +746,10 @@ export default function ERPSidebar({ collapsed, onToggle, mobile = false, onNavi
           : 'hidden lg:flex flex-col h-screen sticky top-0 bg-sidebar border-r border-sidebar-border transition-all duration-200 ease-in-out overflow-hidden',
         !mobile && (collapsed ? 'w-[var(--erp-sidebar-collapsed)]' : 'w-[var(--erp-sidebar-width)]')
       )}
-      style={{
+      style={/** @type {React.CSSProperties & {'--erp-sidebar-width':string,'--erp-sidebar-collapsed':string}} */ ({
         '--erp-sidebar-width': '260px',
         '--erp-sidebar-collapsed': '64px',
-      }}
+      })}
     >
       {/* ── Logo / Brand ── */}
       <div className={cn(

@@ -30,7 +30,7 @@ import React, {
 } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '@/api/supabaseClient';
+import { toast } from 'sonner';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
 import { treasuryBranchDisplayName } from '@/lib/treasuryBranchDisplay';
@@ -75,7 +75,7 @@ import PurchaseInvoiceForm from '@/components/purchases/PurchaseInvoiceForm';
 // ── Procurement engine ────────────────────────────────────────────────────────
 import {
   readProcurementInvoices, computeProcurementKPIs,
-  deletePurchaseInvoiceWithRollback,
+  deletePurchaseInvoiceWithRollback, approveInvoice,
   getOverdueInfo,
 } from '@/lib/procurementEngine';
 
@@ -163,7 +163,7 @@ export default function EnterprisePurchaseCommandCenter() {
 
   // ── Delete mutation ─────────────────────────────────────────────────────────
   const deleteMut = useMutation({
-    mutationFn: async (inv) => deletePurchaseInvoiceWithRollback(inv.id),
+    mutationFn: async (/** @type {{id: string}} */ inv) => deletePurchaseInvoiceWithRollback(inv.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['supplier_invoices'] });
       qc.invalidateQueries({ queryKey: ['supplier_invoices_dash'] });
@@ -179,16 +179,13 @@ export default function EnterprisePurchaseCommandCenter() {
 
   // ── Approve mutation ────────────────────────────────────────────────────────
   const approveMut = useMutation({
-    mutationFn: async (inv) => {
-      const { error } = await supabase
-        .from('supplier_invoices')
-        .update({ approval_status: 'approved', status: 'approved' })
-        .eq('id', inv.id);
-      if (error) throw error;
-    },
+    mutationFn: async (/** @type {{id: string}} */ inv) => approveInvoice(inv.id, undefined),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['supplier_invoices'] });
+      for (const key of ['supplier_invoices', 'supplier_invoices_dash', 'supplier_payments', 'inventory', 'debt_records', 'purchases', 'dashboard_metrics', 'reports', 'procurement_kpis']) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
     },
+    onError: (error) => toast.error(error?.message || 'Purchase approval failed.'),
   });
 
   // ── Derived data (memoized) ─────────────────────────────────────────────────

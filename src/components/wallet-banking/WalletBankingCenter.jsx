@@ -76,7 +76,7 @@ const L={
  }
 };
 const num=(v,lang)=>new Intl.NumberFormat(lang==='ar'?'ar-SA':lang==='fa'?'fa-AF':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v)||0);
-export default function WalletBankingCenter({person=null,owner=false,lang='en',onBeneficiaries,headerControl=null,onOwnerTransfer,initialCurrency='SAR',initialRequestId=null}){
+export default function WalletBankingCenter({person=null,owner=false,lang='en',onBeneficiaries=undefined,headerControl=null,onOwnerTransfer=undefined,initialCurrency='SAR',initialRequestId=null}){
  const t=L[lang]||L.en,extra=walletCopy[lang]||walletCopy.en,client=useQueryClient();
  const nt=notificationCopy[lang]||notificationCopy.en;
  const [notificationsOpen,setNotificationsOpen]=useState(false),[seen,setSeen]=useState(()=>new Set()),[focusedTransaction,setFocusedTransaction]=useState(null);
@@ -131,7 +131,7 @@ export default function WalletBankingCenter({person=null,owner=false,lang='en',o
    });if(error)throw error;
   },onSuccess:async()=>{setAmount('');setNote('');setRequestId(crypto.randomUUID());setPanel('home');setMessage(t.success);await invalidate();},
    onError:e=>setMessage(e?.message||t.error)});
- const review=useMutation({mutationFn:async approved=>{
+ const review=useMutation({mutationFn:async (/** @type {boolean} */ approved)=>{
    const {error}=await supabase.rpc('erp_bank_wallet_review',{
     p_request_id:reviewId,p_approve:approved,p_treasury_account:approved&&owner?treasuryId:null,
     p_review_note:reviewNote.trim()

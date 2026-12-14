@@ -70,14 +70,14 @@ export default function AIWasteAnalysis() {
     const weeks = {};
     filteredWaste.forEach(w => {
       const d = new Date(w.date);
-      const weekNum = Math.floor((new Date(today) - d) / (7 * 86400000));
+      const weekNum = Math.floor((new Date(today).getTime() - Number(d)) / (7 * 86400000));
       const wk = `W-${weekNum}`;
       if (!weeks[wk]) weeks[wk] = { week: wk, waste: 0, sales: 0, order: weekNum };
       weeks[wk].waste += w.total_loss || 0;
     });
     filteredSales.forEach(s => {
       const d = new Date(s.date);
-      const weekNum = Math.floor((new Date(today) - d) / (7 * 86400000));
+      const weekNum = Math.floor((new Date(today).getTime() - Number(d)) / (7 * 86400000));
       const wk = `W-${weekNum}`;
       if (!weeks[wk]) weeks[wk] = { week: wk, waste: 0, sales: 0, order: weekNum };
       weeks[wk].sales += (s.cash || 0) + (s.network || 0) + (s.credit || 0);

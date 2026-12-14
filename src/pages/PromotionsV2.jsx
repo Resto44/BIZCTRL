@@ -150,7 +150,7 @@ function PromoForm({ promo, onSave, onClose }) {
 
 export default function PromotionsV2() {
   const { user } = useAuth?.() || {};
-  const { restaurant } = useTenant?.() || {};
+  const { activeRestaurant: restaurant } = useTenant();
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingPromo, setEditingPromo] = useState(null);
@@ -163,7 +163,8 @@ export default function PromotionsV2() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (/** @type {{code:string,type:string,value:number,min_order_amount:number,max_discount:number|null,start_date:string,end_date:string,usage_limit:number|null,is_active:boolean}} */ data) => {
+      if (!restaurant?.id) throw new Error('Select an active business.');
       const payload = { ...data, restaurant_id: restaurant?.id, created_by: user?.email };
       if (editingPromo?.id) return base44.entities.Promotion.update(editingPromo.id, payload);
       return base44.entities.Promotion.create(payload);
@@ -183,7 +184,7 @@ export default function PromotionsV2() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, is_active }) => base44.entities.Promotion.update(id, { is_active }),
+    mutationFn: (/** @type {{id:string,is_active:boolean}} */ { id, is_active }) => base44.entities.Promotion.update(id, { is_active }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['promotions'] }),
   });
 

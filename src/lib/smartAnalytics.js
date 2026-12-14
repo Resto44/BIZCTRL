@@ -57,7 +57,7 @@ function computeScore(cur, prev, waste, creditPct) {
 export function predictLowStock(inventory, purchases, daysToPredict = 14) {
   const predictions = [];
   const now = new Date();
-  const cutoff = new Date(now - 30 * 86400000);
+  const cutoff = new Date(Number(now) - 30 * 86400000);
 
   inventory.forEach(inv => {
     const recentPurchases = purchases.filter(p =>

@@ -25,7 +25,7 @@ export default function EmployeeLiveLocation({ sessionId, startWithConsent = fal
  const remember=useCallback(value=>{try{if(value)sessionStorage.setItem(key,'yes');else sessionStorage.removeItem(key);}catch{/* Sharing still works without storage. */}},[key]);
  const start=useCallback(()=>{
   stopRef.current?.();remember(true);
-  stopRef.current=startShiftLocationSharing({sessionId,rpc:(...args)=>supabase.rpc(...args),geolocation:navigator.geolocation,resumeOnVisible:true,onState:next=>{
+  stopRef.current=startShiftLocationSharing({sessionId,rpc:(name,params)=>supabase.rpc(name,params),geolocation:navigator.geolocation,resumeOnVisible:true,onState:next=>{
    setState(next);if(['permission-denied','session-error'].includes(next))remember(false);
   }});
  },[sessionId,remember]);

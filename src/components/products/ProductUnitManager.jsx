@@ -29,7 +29,7 @@ export default function ProductUnitManager() {
   )), [activeRestaurant?.id, allUnits]);
 
   const createUnit = useMutation({
-    mutationFn: (payload) => base44.entities.ProductUnit.create({
+    mutationFn: (/** @type {{name:string, abbreviation:string|null, type:string}} */ payload) => base44.entities.ProductUnit.create({
       ...payload,
       restaurant_id: activeRestaurant?.id,
       is_system: false,

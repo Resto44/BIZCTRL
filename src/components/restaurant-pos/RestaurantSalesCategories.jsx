@@ -15,7 +15,7 @@ export function salesCategoryCopy(lang='en') {
   en:{image:'Category image URL',imageHint:'Optional direct image link starting with https://.',invalidImage:'Enter a valid HTTPS image URL.',removeImage:'Remove image',hint:'Food sales categories for POS only. Raw-material purchase categories are separate.',add:'Add sales category',name:'Category name',arabic:'Arabic name',persian:'Persian name',active:'Active',inactive:'Inactive',order:'Display order',save:'Save sales category',edit:'Edit',cancel:'Cancel',empty:'No sales categories. Add your first category.',loading:'Loading…',duplicate:'This category name already exists in this branch.'}
  })[lang]||salesCategoryCopy('en');
 }
-export default function RestaurantSalesCategories({tenant,branch,lang='en',close,refresh,onSaved}) {
+export default function RestaurantSalesCategories({tenant,branch,lang='en',close,refresh,onSaved=undefined}) {
  const c=salesCategoryCopy(lang),t=touchCopy(lang),qc=useQueryClient();
  const [form,setForm]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const queryKey=['restaurant-sales-categories',tenant,branch];

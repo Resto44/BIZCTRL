@@ -112,9 +112,9 @@ export default function PaymentMixCharts({ salesData, purchasesData, expensesDat
       {/* KPI row */}
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label: t('total_sales') || 'Sales', value: displayMetrics.totalSales ?? displayMetrics.sales, color: 'text-indigo-600' },
-          { label: t('total_purchase_cost') || 'Cost', value: displayMetrics.totalCost ?? displayMetrics.cost, color: 'text-red-500' },
-          { label: t('profit') || 'Profit', value: displayMetrics.grossProfit ?? displayMetrics.profit, color: 'text-emerald-600' },
+          { label: t('total_sales') || 'Sales', value: 'totalSales' in displayMetrics ? displayMetrics.totalSales : displayMetrics.sales, color: 'text-indigo-600' },
+          { label: t('total_purchase_cost') || 'Cost', value: 'totalCost' in displayMetrics ? displayMetrics.totalCost : displayMetrics.cost, color: 'text-red-500' },
+          { label: t('profit') || 'Profit', value: 'grossProfit' in displayMetrics ? displayMetrics.grossProfit : displayMetrics.profit, color: 'text-emerald-600' },
         ].map(({ label, value, color }) => (
           <Card key={label} className="p-3 text-center">
             <p className="text-xs text-muted-foreground truncate">{label}</p>

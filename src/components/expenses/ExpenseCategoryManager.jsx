@@ -22,7 +22,8 @@ const localized = (lang, fa, ar, en) => lang === 'fa' ? fa : lang === 'ar' ? ar 
 export const expenseCategoryLabel = expenseCategoryPath;
 const COLOR_OPTIONS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 
-export function CategoryForm({ initial, onSubmit, onCancel, lang, branchId, branches = [], isBranchScoped = false, isSaving = false }) {
+/** @typedef {{name: string, name_ar?:string|null, name_fa?:string|null, expense_group_code?:string, is_fixed?:boolean|null, color?:string, is_active:boolean, branch_scope:string, monthly_amount?:number|string, allocation_days?:number|string}} ExpenseCategoryInput */
+export function CategoryForm({ initial = undefined, onSubmit, onCancel, lang, branchId, branches = [], isBranchScoped = false, isSaving = false }) {
   const [scope, setScope] = useState(() => initial ? (initial.branch_id || 'all') : initialExpenseCategoryScope(branchId, branches, isBranchScoped));
   const [form, setForm] = useState({
     name: initial?.name || '',
@@ -164,7 +165,7 @@ export function useExpenseCategories() {
   });
 }
 
-export default function ExpenseCategoryManager({ onClose }) {
+export default function ExpenseCategoryManager({ onClose = undefined }) {
   const { lang } = useLanguage();
   const qc = useQueryClient();
   const { selectedBranchId } = useBranchScope();
@@ -180,6 +181,7 @@ export default function ExpenseCategoryManager({ onClose }) {
   const categories = allCategories.filter(c=>!newCategoryBranchId || !c.branch_id || c.branch_id===newCategoryBranchId);
 
   const createMut = useMutation({
+    /** @param {ExpenseCategoryInput} d */
     mutationFn: async (d) => {
       if (!activeRestaurantId || (isBranchScoped && !newCategoryBranchId)) throw new Error(copy('شعبه معتبر انتخاب نشده است.', 'لم يتم تحديد فرع صالح.', 'A valid tenant and branch are required.'));
       const targetBranchId = resolveExpenseCategoryBranch(d.branch_scope, branches, {isBranchScoped, managerBranchId:newCategoryBranchId});
@@ -208,6 +210,7 @@ export default function ExpenseCategoryManager({ onClose }) {
     }
   });
   const updateMut = useMutation({
+    /** @param {{id:string, data:ExpenseCategoryInput}} change */
     mutationFn: ({ id, data }) => {
       return base44.entities.ExpenseCategory.update(id, {
         name: data.name,
@@ -230,6 +233,7 @@ export default function ExpenseCategoryManager({ onClose }) {
     }
   });
   const deleteMut = useMutation({
+    /** @param {string} id */
     mutationFn: id => base44.entities.ExpenseCategory.delete(id),
     onError: error => toast.error(error.message),
     onSuccess: () => { 

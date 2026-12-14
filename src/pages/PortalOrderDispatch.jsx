@@ -7,7 +7,7 @@ import {useRole} from '@/lib/RoleContext';
 import {supabase} from '@/api/supabaseClient';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
-import {Card,CardContent} from '@/components/ui/card';
+import '@/components/ui/card';
 import PortalOrderInbox from '@/components/portal-orders/PortalOrderInbox';
 import {portalOrderCategories, selectedPortalCategory, filterPortalOrderProducts, PORTAL_ORDER_ALL} from '@/lib/portalOrderCategories';
 

@@ -275,7 +275,7 @@ export default function DriverManagement() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'drivers', filter: `restaurant_id=eq.${activeRestaurant.id}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_sales_entries', filter: `restaurant_id=eq.${activeRestaurant.id}` }, refresh)
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => { void supabase.removeChannel(channel); };
   }, [activeRestaurant?.id, effectiveBranchId, invalidateDriverData]);
 
   const saveMutation = useMutation({
@@ -312,7 +312,7 @@ export default function DriverManagement() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: (driver) => {
+    mutationFn: (/** @type {{id:string,is_active?:boolean}} */ driver) => {
       const nextActive = driver.is_active === false;
       return base44.entities.Driver.update(driver.id, {
         is_active: nextActive,

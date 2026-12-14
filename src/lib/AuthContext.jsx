@@ -5,7 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { disableDevicePush } from '@/lib/ownerPush';
 import { queryClientInstance } from '@/lib/query-client';
 
-const AuthContext = createContext();
+const AuthContext = createContext(undefined);
 
 // Simple timeout wrapper
 const withTimeout = (promise, ms) => {

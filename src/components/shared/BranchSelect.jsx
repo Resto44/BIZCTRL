@@ -5,7 +5,7 @@ import { useTenant } from '@/lib/TenantContext';
 
 const asRecordArray = (value) => Array.isArray(value) ? value.filter(Boolean) : [];
 
-export default function BranchSelect({ value, onChange, includeAll = false }) {
+export default function BranchSelect({ value, onChange, includeAll = false, disabled = false }) {
   const { t } = useLanguage();
   const { branches: tenantBranches, isManager } = useTenant();
   const branches = asRecordArray(tenantBranches);
@@ -32,7 +32,7 @@ export default function BranchSelect({ value, onChange, includeAll = false }) {
   }
 
   return (
-    <Select value={value} onValueChange={canChange ? onChange : undefined}>
+    <Select value={value} disabled={disabled} onValueChange={canChange && !disabled ? onChange : undefined}>
       <SelectTrigger className="w-full">
         <SelectValue placeholder={t('branch')} />
       </SelectTrigger>

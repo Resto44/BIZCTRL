@@ -165,7 +165,7 @@ export default function SupplierPortal() {
             <div className="space-y-2">
               {[...purchaseOrders.slice(0, 3).map(po => ({ ...po, _type: 'po' })),
                 ...invoices.slice(0, 3).map(inv => ({ ...inv, _type: 'invoice' }))]
-                .sort((a, b) => new Date(b.created_at || b.date) - new Date(a.created_at || a.date))
+                .sort((a, b) => new Date(b.created_at || b.date).getTime() - new Date(a.created_at || a.date).getTime())
                 .slice(0, 6)
                 .map(item => (
                   <Card key={`${item._type}-${item.id}`} className="p-3 bg-white/5 border-white/10">

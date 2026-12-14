@@ -9,8 +9,7 @@ export async function createCustomerReceivable({ customerId, branchId, branch, t
   const total = Number(totalAmount);
   const paid = Number(paidAmount || 0);
   if (!customerId || !branchId || !branch || !Number.isFinite(total) || total <= 0 || !Number.isFinite(paid) || paid < 0 || paid > total) {
-    const error = new Error('Select an active customer, branch, and valid credit sale amount.');
-    error.code = 'CUSTOMER_RECEIVABLE_INVALID';
+    const error = Object.assign(new Error('Select an active customer, branch, and valid credit sale amount.'), {code:'CUSTOMER_RECEIVABLE_INVALID'});
     throw error;
   }
 
@@ -37,8 +36,7 @@ export async function createCustomerReceivable({ customerId, branchId, branch, t
 export async function recordCustomerReceivablePayment({ restaurantId, branchId, branch, customerId, amount, date, paymentMethod, notes, requestId = newReceivableRequestId() }) {
   const numericAmount = Number(amount);
   if (!restaurantId || !branchId || !branch || !customerId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-    const error = new Error('Select an active branch customer and enter a valid debt payment amount.');
-    error.code = 'CUSTOMER_DEBT_PAYMENT_INVALID';
+    const error = Object.assign(new Error('Select an active branch customer and enter a valid debt payment amount.'), {code:'CUSTOMER_DEBT_PAYMENT_INVALID'});
     throw error;
   }
 
@@ -63,8 +61,7 @@ export async function recordCustomerReceivablePayment({ restaurantId, branchId, 
 export async function recordCustomerDebtPayment({ debtId, amount, date, paymentMethod, notes, requestId = newReceivableRequestId() }) {
   const numericAmount = Number(amount);
   if (!debtId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-    const error = new Error('Select an open customer debt and enter a valid payment amount.');
-    error.code = 'CUSTOMER_DEBT_PAYMENT_INVALID';
+    const error = Object.assign(new Error('Select an open customer debt and enter a valid payment amount.'), {code:'CUSTOMER_DEBT_PAYMENT_INVALID'});
     throw error;
   }
 

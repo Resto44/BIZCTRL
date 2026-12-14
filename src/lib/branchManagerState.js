@@ -4,7 +4,7 @@
  * never evidence of role assignment.
  */
 export function branchManagerState({
-  branch, dbBranches = [], memberships = [], loading = false, error = false,
+  branch = undefined, dbBranches = [], memberships = [], loading = false, error = false,
 } = {}) {
   if(error)return {kind:'error',members:[]};
   if(loading)return {kind:'loading',members:[]};

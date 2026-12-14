@@ -74,7 +74,14 @@
         }
       ],
       "destination": "https://mybizctrl.site/",
-      "statusCode": 301
+      "statusCode": 301,
+      "missing": [
+        {
+          "type": "header",
+          "key": "host",
+          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
+        }
+      ]
     },
     {
       "source": "/:path*",
@@ -86,7 +93,14 @@
         }
       ],
       "destination": "https://mybizctrl.site/:path*",
-      "statusCode": 301
+      "statusCode": 301,
+      "missing": [
+        {
+          "type": "header",
+          "key": "host",
+          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
+        }
+      ]
     }
   ],
   "rewrites": [

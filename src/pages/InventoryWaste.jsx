@@ -62,6 +62,7 @@ export default function InventoryWaste() {
   });
 
   const createMutation = useMutation({
+    /** @param {ReturnType<typeof buildWastePayload>} data */
     mutationFn: (data) => base44.entities.InventoryWaste.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory_waste'] });
@@ -81,6 +82,7 @@ export default function InventoryWaste() {
   });
 
   const deleteMutation = useMutation({
+    /** @param {string} id */
     mutationFn: (id) => base44.entities.InventoryWaste.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory_waste'] });

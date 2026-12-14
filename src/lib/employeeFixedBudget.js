@@ -11,7 +11,7 @@ export function riyadhBudgetDate(date=new Date()){
 /** Current contractual base-pay snapshot, not a posted expense, accrual or historical payroll.
  * Existing manual salary allocations require review rather than silently counting twice.
  */
-export function employeeFixedBudget(employees=[],categories=[],{restaurantId,branchId,branchKey,branches=[],today=riyadhBudgetDate(),configuredFixed=0}={}){
+export function employeeFixedBudget(employees=[],categories=[],{restaurantId=undefined,branchId=undefined,branchKey=undefined,branches=[],today=riyadhBudgetDate(),configuredFixed=0}={}){
  const keys=new Set(branches.map(b=>b.key||b.branch_key).filter(Boolean));
  const ids=new Set(branches.map(b=>b.id).filter(Boolean));
  const seen=new Set();

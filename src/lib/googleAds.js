@@ -6,9 +6,11 @@ export const adsAvailable = import.meta.env.PROD && window.location.hostname ===
 let active = false;
 let configured = false;
 
-function command() {
-  window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push(arguments);
+function command(..._args) {
+  /** @type {Window & {dataLayer?: IArguments[]}} */
+  const adsWindow = window;
+  adsWindow.dataLayer = adsWindow.dataLayer || [];
+  adsWindow.dataLayer.push(arguments);
 }
 
 export function syncGoogleAds() {
@@ -27,7 +29,7 @@ export function syncGoogleAds() {
     allowed = (landing || owner) && ['', '#pricing', '#features'].includes(location.hash) &&
       localStorage.getItem(ADS_CHOICE) === 'granted' &&
       localStorage.getItem('bizctrl.marketing-consent.v1') === 'granted' &&
-      !navigator.globalPrivacyControl && navigator.doNotTrack !== '1';
+      !('globalPrivacyControl' in navigator && navigator.globalPrivacyControl) && navigator.doNotTrack !== '1';
   } catch { /* Storage is unavailable. */ }
   if (allowed && !configured && !document.getElementById('bizctrl-google-analytics')) {
     command('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied',

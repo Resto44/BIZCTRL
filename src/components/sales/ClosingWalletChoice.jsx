@@ -9,7 +9,7 @@ const copy = {
  ar: {title:'تمويل الصندوق عند اعتماد الإقفال',owner:'محفظة المالك',restaurant:'محفظة المطعم',count:'أدخل النقد الفعلي أولاً.',note:'أكد التمويل فقط عند استلام النقد فعلياً. يُخصم المبلغ من المحفظة ويُضاف للصندوق مع اعتماد الإقفال.',low:'الرصيد غير كافٍ',error:'تعذر تحميل الأرصدة.',retry:'تحديث المحافظ',clear:'إلغاء الاختيار',loading:'جارٍ تحميل أرصدة المحافظ…',missing:'لا توجد محفظة نشطة مؤهلة',destination:'يلزم حساب نقدي نشط للفرع لاستلام تمويل المالك.',scope:'اختر فرعاً نشطاً أولاً.',currency:'راجع عملة المنشأة والمحافظ في الخزينة. يجب تطابق العملة المسجلة.',manage:'فتح حسابات الخزينة',empty:'لم تظهر حسابات نشطة لهذا الفرع والعملة. راجع إعداد الحسابات؛ لم يُفترض أي رصيد.',draft:'يمكنك الحفظ للمراجعة دون تسجيل التمويل.',invalid:'اختيار المحفظة لم يعد صالحاً. اختر محفظة متاحة مجدداً.',recorded:'عملة المنشأة المسجلة'},
 };
 
-export default function ClosingWalletChoice({ restaurantId, branchId, branchKey, currency, restaurantCurrency, expectedCash, actualCash, lang, role, value, onChange, disabled }) {
+export default function ClosingWalletChoice({ restaurantId, branchId, branchKey, currency, restaurantCurrency, expectedCash, actualCash, lang, role, value, onChange, disabled, date = '', shift = '', cashierId = '' }) {
  const t=copy[lang]||copy.en;
  const external=lang==='fa'?{title:'نقد شخصی مالک (خارج از والت)',help:'فقط اگر مالک واقعاً نقد لازم را برای همین نوبت فراهم کرده است، ثبت شود. این مبلغ سرمایه مالک است، نه فروش.',confirm:'تأیید می‌کنم نقد واقعاً دریافت شده یا برای پرداخت‌های ثبت‌شده فراهم شده است.',select:'انتخاب تمویل نقدی مالک'}:lang==='ar'?{title:'نقد شخصي من المالك (خارج المحفظة)',help:'سجل فقط النقد الذي قدمه المالك فعلياً لهذه الوردية. هذا تمويل رأسمالي وليس مبيعات.',confirm:'أؤكد استلام النقد فعلياً أو استخدامه لتمويل المدفوعات المسجلة.',select:'اختيار التمويل النقدي من المالك'}:{title:'Owner cash contribution (outside wallets)',help:'Use only for cash the owner actually supplied for this session. This is an owner capital contribution, not sales.',confirm:'I confirm the cash was actually received or supplied for the recorded payments.',select:'Select owner cash contribution'};
  const [externalAcknowledged,setExternalAcknowledged]=useState(false);
@@ -37,7 +37,7 @@ export default function ClosingWalletChoice({ restaurantId, branchId, branchKey,
  const externalAllowed=role==='owner'&&hasScope&&!currencyMismatch&&amount>0&&actualCash!==null;
  const externalSelected=value?.source==='owner';
  const selectionValid=externalSelected?externalAllowed&&externalAcknowledged&&Number(value.amount)===amount&&value.received===true:walletSelectionValid;
- useEffect(()=>{setExternalAcknowledged(false);},[restaurantId,branchId,amount,currency]);
+ useEffect(()=>{setExternalAcknowledged(false);},[restaurantId,branchId,amount,currency,date,shift,cashierId]);
  useEffect(()=>{
   if(value&&(currencyMismatch||!hasScope||(externalSelected?!selectionValid:accounts.isError||(accounts.isSuccess&&!accounts.isFetching&&!selectionValid))))onChange(null);
  },[value,currencyMismatch,hasScope,accounts.isError,accounts.isSuccess,accounts.isFetching,selectionValid,externalSelected,onChange]);

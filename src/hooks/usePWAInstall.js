@@ -7,7 +7,7 @@ const MAX_DISMISSALS = 3;
 
 export function isInstalledWebApp(browser = window) {
   return browser.matchMedia?.('(display-mode: standalone)')?.matches === true ||
-    browser.navigator?.standalone === true;
+    ('standalone' in browser.navigator && browser.navigator.standalone === true);
 }
 
 export function detectInstallBrowser(ua = '', platform = '', maxTouchPoints = 0) {

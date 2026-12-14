@@ -4,7 +4,7 @@ import {supabase} from '@/api/supabaseClient';
 import {useLanguage} from '@/lib/LanguageContext';
 import {attendanceDistance} from '@/lib/attendanceDistance';
 const labels={inside:'Inside branch area',outside:'Outside branch area',uncertain:'GPS accuracy is insufficient',started:'Sharing started',stopped:'Sharing stopped',checkout:'Check Out',unknown:'Unknown — no fresh shared location'};
-export default function LocationHistory({restaurantId=null,userId}){
+export default function LocationHistory({restaurantId=null,userId=undefined}){
  const {translateLiteral:tr}=useLanguage();
  const query=useQuery({queryKey:['attendance-location-history',restaurantId,userId],gcTime:0,refetchInterval:30000,queryFn:async()=>{
   const {data,error}=await supabase.rpc('erp_attendance_location_history',{p_restaurant:restaurantId});if(error)throw error;return data;

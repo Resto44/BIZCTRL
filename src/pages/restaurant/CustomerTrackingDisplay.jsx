@@ -2,8 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useLocation} from 'react-router-dom';
 import {createClient} from '@supabase/supabase-js';
 import {
-  ChefHat,Monitor,Wifi,WifiOff,RefreshCw,Maximize2,Minimize2,
-  Clock3,CheckCircle2,ShieldCheck
+  ChefHat,Monitor,Wifi,RefreshCw,Maximize2,Minimize2,
+  ShieldCheck
 } from 'lucide-react';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from '@/api/supabaseClient';
 import {restaurantRpc} from '@/lib/restaurantPOS';

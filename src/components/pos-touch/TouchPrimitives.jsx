@@ -12,7 +12,7 @@ export function usePage(items,size,resetKey=''){
 }
 const flatten=children=>Children.toArray(children).flatMap(child=>isValidElement(child)&&child.type===Fragment?flatten(child.props.children):[child]);
 // Each step stays within the viewport; parent state retains fields between steps.
-export function TouchForm({children,onSubmit,lang,...props}){
+export function TouchForm({children,onSubmit,lang='en',...props}){
  const [step,setStep]=useState(0);const form=useRef(null);const fields=flatten(children);const pages=Math.max(1,Math.ceil(fields.length/2));const page=Math.min(step,pages-1);
  const next=()=>{if(form.current?.reportValidity())setStep(p=>Math.min(p+1,pages-1));};
  return <form {...props} ref={form} className="touch-form" onSubmit={e=>{if(page<pages-1){e.preventDefault();next();}else onSubmit?.(e);}}><div className="touch-form-fields">{fields.slice(page*2,page*2+2)}</div><nav className="touch-pager"><button type="button" disabled={page===0} onClick={()=>setStep(p=>Math.max(0,p-1))}>{touchCopy(lang).previous}</button><output>{page+1} / {pages}</output><button type="button" disabled={page===pages-1} onClick={next}>{touchCopy(lang).next}</button></nav></form>;

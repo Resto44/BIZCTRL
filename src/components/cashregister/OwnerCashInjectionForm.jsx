@@ -14,7 +14,7 @@ const REASONS = [
  ['Supplier Payment','پرداخت سپلایر','سداد مورد'], ['Emergency Fund','بودجه ضروری','تمويل طارئ'],
  ['Salary Coverage','تمویل معاش','تغطية الرواتب'], ['Other','سایر','أخرى'],
 ];
-export default function OwnerCashInjectionForm({ onSuccess, onCancel, shortageId, shortageAmount, defaultBranch }) {
+export default function OwnerCashInjectionForm({ onSuccess, onCancel, shortageId = undefined, shortageAmount = undefined, defaultBranch }) {
  const { user } = useAuth();
  const { branches, activeRestaurantId } = useTenant();
  const { currency, lang, formatMoney } = useLanguage();
@@ -41,7 +41,7 @@ export default function OwnerCashInjectionForm({ onSuccess, onCancel, shortageId
   onError: error => {
    // An explicit Postgres rejection rolls the complete transaction back. A network
    // failure is ambiguous, so retain the payload and permit only the same retry.
-   if (['P0001','42501','23514','22003','22P02'].includes(error?.code)) { sessionStorage.removeItem(storageKey); setPending(null); }
+   if (['P0001','42501','23514','22003','22P02'].includes(error && 'code' in error ? String(error.code) : '')) { sessionStorage.removeItem(storageKey); setPending(null); }
    notif.error(error?.message || text('Could not record cash. Retry the same request.','ثبت نشد؛ همان درخواست را دوباره تلاش کنید.','تعذر التسجيل؛ أعد نفس الطلب.'));
   },
   onSettled: () => { inFlight.current = false; },

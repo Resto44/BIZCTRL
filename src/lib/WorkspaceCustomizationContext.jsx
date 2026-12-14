@@ -15,7 +15,7 @@ import {
   normalizeWorkspaceCustomization,
 } from '@/lib/workspaceCustomization';
 
-const WorkspaceCustomizationContext = createContext({
+const defaultWorkspace = {
   configuration: DEFAULT_WORKSPACE_CUSTOMIZATION,
   isLoading: false,
   isSaving: false,
@@ -29,7 +29,11 @@ const WorkspaceCustomizationContext = createContext({
   isProductFieldVisible: () => true,
   isProductFieldRequired: () => false,
   productCustomFields: [],
-});
+};
+
+const WorkspaceCustomizationContext = createContext(
+  /** @type {typeof defaultWorkspace | ReturnType<typeof useWorkspaceValue>} */ (defaultWorkspace),
+);
 
 function getWorkspacePayload(row) {
   const settings = row?.settings && typeof row.settings === 'object' && !Array.isArray(row.settings)
@@ -38,7 +42,7 @@ function getWorkspacePayload(row) {
   return normalizeWorkspaceCustomization(settings.workspace_customization);
 }
 
-export function WorkspaceCustomizationProvider({ children }) {
+function useWorkspaceValue() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { setLang, setRegionalPreferences } = useLanguage();
@@ -89,7 +93,7 @@ export function WorkspaceCustomizationProvider({ children }) {
         () => queryClient.invalidateQueries({ queryKey }),
       )
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => { void supabase.removeChannel(channel); };
   }, [queryClient, queryKey, restaurantId]);
 
   const configuration = useMemo(
@@ -104,6 +108,7 @@ export function WorkspaceCustomizationProvider({ children }) {
   }, [configuration, configurationQuery.data, setLang, setRegionalPreferences]);
 
   const saveMutation = useMutation({
+    /** @param {typeof DEFAULT_WORKSPACE_CUSTOMIZATION | ReturnType<typeof normalizeWorkspaceCustomization>} nextConfiguration */
     mutationFn: async (nextConfiguration) => {
       if (!restaurantId) throw new Error('Select an organization before changing workspace customization.');
       const payload = normalizeWorkspaceCustomization(nextConfiguration);
@@ -125,6 +130,7 @@ export function WorkspaceCustomizationProvider({ children }) {
   });
 
   const businessSaveMutation = useMutation({
+    /** @param {{template: string, configuration: Partial<typeof DEFAULT_WORKSPACE_CUSTOMIZATION>}} change */
     mutationFn: async ({ template, configuration: nextConfiguration }) => {
       if (!restaurantId) throw new Error('Select an organization before changing its business template.');
       const payload = normalizeWorkspaceCustomization(nextConfiguration);
@@ -194,6 +200,11 @@ export function WorkspaceCustomizationProvider({ children }) {
     productCustomFields: getProductCustomFields(configuration),
   }), [businessSaveMutation.error, businessSaveMutation.isPending, canCustomize, configuration, configurationQuery.error, configurationQuery.isLoading, membershipQuery.error, restoreDefaults, saveBusinessConfiguration, saveConfiguration, saveMutation.error, saveMutation.isPending, savePatch]);
 
+  return value;
+}
+
+export function WorkspaceCustomizationProvider({ children }) {
+  const value = useWorkspaceValue();
   return (
     <WorkspaceCustomizationContext.Provider value={value}>
       {children}

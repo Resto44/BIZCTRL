@@ -16,7 +16,7 @@ import {
   ResponsiveContainer
 } from 'recharts';
 
-function KPICard({ label, value, icon: Icon, color = 'blue', sub, trend }) {
+function KPICard({ label, value, icon: Icon, color = 'blue', sub = null }) {
   const colors = {
     blue:   { bg: 'bg-blue-50',   text: 'text-blue-600',   border: 'border-blue-100' },
     green:  { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-100' },
@@ -85,7 +85,7 @@ export default function CashRegisterDashboard({ selectedBranch = 'all' }) {
     queryFn: () => readCashRows('DailyCashSettlement', {
       date: today,
       restaurant_id: activeRestaurantId,
-    }, '-created_date', 50),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });
@@ -95,7 +95,7 @@ export default function CashRegisterDashboard({ selectedBranch = 'all' }) {
     queryKey: ['daily_cash_settlements_recent', user?.email, activeRestaurantId],
     queryFn: () => readCashRows('DailyCashSettlement', {
       restaurant_id: activeRestaurantId,
-    }, '-date', 200),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 60000,
   });
@@ -106,7 +106,7 @@ export default function CashRegisterDashboard({ selectedBranch = 'all' }) {
     queryFn: () => readCashRows('CashShortage', {
       date: today,
       restaurant_id: activeRestaurantId,
-    }, '-created_date', 50),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });
@@ -117,7 +117,7 @@ export default function CashRegisterDashboard({ selectedBranch = 'all' }) {
     queryFn: () => readCashRows('OwnerCashInjection', {
       date: today,
       restaurant_id: activeRestaurantId,
-    }, '-created_date', 50),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });
@@ -128,7 +128,7 @@ export default function CashRegisterDashboard({ selectedBranch = 'all' }) {
     queryFn: () => readCashRows('CashShortage', {
       restaurant_id: activeRestaurantId,
       status: 'Pending',
-    }, '-date', 50),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });

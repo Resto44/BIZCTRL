@@ -24,7 +24,7 @@ export function networkDateWindow(period, asOf = riyadhBusinessDate()) {
   const start = period === 'day' ? end
     : period === 'week' ? move(end, -6)
     : monthStart(end, {month: 0, quarter: 2, halfYear: 5, year: 11}[period]);
-  const elapsed = Math.round((end - start) / DAY_MS) + 1;
+  const elapsed = Math.round((Number(end) - Number(start)) / DAY_MS) + 1;
   const previousEnd = move(start, -1);
   return {
     period, asOf, start: key(start), end: key(end), previousStart: key(move(start, -elapsed)),

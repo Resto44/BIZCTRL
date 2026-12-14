@@ -74,7 +74,7 @@ export default function WalletApplicantDirectory({restaurantId,organizationName,
     && (!q||[person.full_name,person.email,person.source_type,
        branches.find(b=>String(b.id)===String(person.branch_id))?.name].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
  },[rows,filter,search,branches]);
- const counts=useMemo(()=>ROLE_KEYS.reduce((acc,role)=>({...acc,[role]:role==='all'?rows.length:rows.filter(r=>r.source_type===role).length}),{}),[rows]);
+ const counts=useMemo(()=>ROLE_KEYS.reduce((acc,role)=>({...acc,[role]:role==='all'?rows.length:rows.filter(r=>r.source_type===role).length}),/** @type {Record<string,number>} */ ({})),[rows]);
  const invite=async person=>{
   if(lock.current||!restaurantId||!eligibleWalletCandidate(person))return;
   lock.current=true;setBusy(true);setSelected(person);setPersonalLink('');setError('');setNotice('');

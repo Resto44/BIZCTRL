@@ -24,7 +24,7 @@ export default function PublicDemoCatalog() {
  useEffect(() => {
    let active = true;
    setError(false);
-   supabase.from('bizctrl_public_demo_catalog').select('payload').eq('catalog_key','businesses-v1').single()
+   Promise.resolve(supabase.from('bizctrl_public_demo_catalog').select('payload').eq('catalog_key','businesses-v1').single())
      .then(({data,error:err}) => {
        if (!active) return;
        if (err || data?.payload?.synthetic !== true || !Array.isArray(data.payload.businesses)) { setError(true); return; }

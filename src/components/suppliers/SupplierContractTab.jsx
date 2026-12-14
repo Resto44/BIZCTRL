@@ -30,7 +30,7 @@ export default function SupplierContractTab({ supplier, readOnly = false }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const saveMut = useMutation({
-    mutationFn: (data) => base44.entities.Supplier.update(supplier.id, data),
+    mutationFn: (/** @type {typeof form} */ data) => base44.entities.Supplier.update(supplier.id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['suppliers'] }); qc.invalidateQueries({queryKey:['supplier-ledger']}); setEditing(false); },
   });
 
@@ -63,7 +63,7 @@ export default function SupplierContractTab({ supplier, readOnly = false }) {
                     <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">Expired</Badge>
                   )}
                   {supplier.contract_end && new Date(supplier.contract_end) > new Date() &&
-                    (new Date(supplier.contract_end) - new Date()) < 30 * 86400000 && (
+                    (new Date(supplier.contract_end).getTime() - new Date().getTime()) < 30 * 86400000 && (
                     <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-xs">Expiring Soon</Badge>
                   )}
                 </div>

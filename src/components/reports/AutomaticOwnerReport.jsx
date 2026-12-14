@@ -106,7 +106,7 @@ export default function AutomaticOwnerReport({restaurantId,lang,branches=[],isOw
   }
  });
  const update=useMutation({
-  mutationFn:async changes=>{
+  mutationFn:async (/** @type {{enabled?:boolean, report_frequencies?:string[], report_language?:string, report_branch_id?:string|null}} */ changes)=>{
    const {data:row,error}=await supabase.from('organization_report_email')
     .update(changes).eq('restaurant_id',restaurantId).select('restaurant_id').single();
    if(error||!row)throw error||new Error('OWNER_REPORT_UPDATE_FAILED');

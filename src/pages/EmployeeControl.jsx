@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/api/supabaseClient';
+import { readAllPortalRows } from '@/lib/portalReliability';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/lib/AuthContext';
 import { useTenant } from '@/lib/TenantContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,57 +10,45 @@ import { AlertCircle, TrendingUp, Users, AlertTriangle, Zap } from 'lucide-react
 import BranchSelect from '@/components/shared/BranchSelect';
 
 export default function EmployeeControl() {
-  const { user } = useAuth();
-  const { activeBranch, branches } = useTenant();
+  const { activeRestaurantId, branches, managerBranch } = useTenant();
   const { t } = useLanguage();
-  const [selectedBranch, setSelectedBranch] = useState(activeBranch);
+  const [branchChoice, setSelectedBranch] = useState('');
+  const selected = branches.find(b => b.key === branchChoice) || branches.find(b => b.key === managerBranch) || branches[0];
+  const selectedBranch = selected?.key || '';
+  const branchId = selected?.id;
+  const scopeReady = Boolean(activeRestaurantId && branchId);
+  const scopedRows = (table, refine = q => q) => {
+    if (!scopeReady) throw new Error('Branch scope unavailable');
+    return readAllPortalRows(() => refine(supabase.from(table).select('*').eq('restaurant_id', activeRestaurantId).eq('branch_id', branchId)).order('id'));
+  };
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   // Real-time attendance today
-  const { data: todayAttendance = [] } = useQuery({
-    queryKey: ['attendance-today', selectedBranch],
-    queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
-      return base44.entities.Attendance.filter({
-        branch: selectedBranch,
-        date: today,
-      });
-    },
+  const { data: todayAttendance = [], isError: attendanceError, isLoading: attendanceLoading } = useQuery({
+    queryKey: ['employee-control-attendance', activeRestaurantId, branchId],
+    enabled: scopeReady,
+    queryFn: () => scopedRows('attendance', q => q.eq('date', new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }))),
     refetchInterval: autoRefresh ? 10000 : false, // Auto-refresh every 10s
   });
 
   // Fetch employees
-  const { data: employees = [] } = useQuery({
-    queryKey: ['employees', selectedBranch],
-    queryFn: () =>
-      base44.entities.Employee.filter({ branch: selectedBranch }),
+  const { data: employees = [], isError: employeeError, isLoading: employeeLoading } = useQuery({
+    queryKey: ['employee-control-staff', activeRestaurantId, branchId],
+    enabled: scopeReady,
+    queryFn: () => scopedRows('employees', q => q.eq('is_active', true)),
   });
 
   // Fetch salary advances today
-  const { data: advancesToday = [] } = useQuery({
-    queryKey: ['advances-today', selectedBranch],
-    queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
-      return base44.entities.SalaryAdvance.filter({
-        branch: selectedBranch,
-        date: today,
-      });
-    },
+  const { data: advancesToday = [], isError: advancesError, isLoading: advancesLoading } = useQuery({
+    queryKey: ['employee-control-advances', activeRestaurantId, branchId],
+    enabled: scopeReady,
+    queryFn: () => scopedRows('salary_advances', q => q.gte('created_date', new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) + 'T00:00:00+03:00').toISOString())), 
     refetchInterval: autoRefresh ? 10000 : false,
   });
 
-  // Fetch payroll today
-  const { data: payrollToday = [] } = useQuery({
-    queryKey: ['payroll-today', selectedBranch],
-    queryFn: async () => {
-      const thisMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
-      return base44.entities.PayrollRun.filter({
-        branch: selectedBranch,
-        month: thisMonth,
-      });
-    },
-    refetchInterval: autoRefresh ? 10000 : false,
-  });
+  if (!scopeReady) return <div className="p-6 text-muted-foreground">{t('no_branches_yet')}</div>;
+  if (attendanceError || employeeError || advancesError) return <div className="p-6 text-red-600" role="alert">{t('error_loading_data')}</div>;
+  if (attendanceLoading || employeeLoading || advancesLoading) return <div className="p-6">{t('loading')}</div>;
 
   // Calculate metrics
   const presentToday = todayAttendance.filter(a => a.check_in && !a.check_out).length;
@@ -218,7 +206,7 @@ export default function EmployeeControl() {
                   const checkInTime = new Date(`2000-01-01 ${record.check_in}`);
                   const scheduledTime = new Date('2000-01-01 08:00:00');
                   const lateMinutes = Math.round(
-                    (checkInTime - scheduledTime) / 60000
+                    (Number(checkInTime) - Number(scheduledTime)) / 60000
                   );
 
                   return (
@@ -343,7 +331,7 @@ export default function EmployeeControl() {
                       <div>
                         <div className="font-medium">{emp?.full_name}</div>
                         <div className="text-xs text-slate-600">
-                          {new Date(advance.date).toLocaleString()}
+                          {new Date(advance.created_date).toLocaleString()}
                         </div>
                       </div>
                       <div className="text-right">

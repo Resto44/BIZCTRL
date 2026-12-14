@@ -29,13 +29,13 @@ export default function WeeklyRosterView() {
   });
 
   const createMut = useMutation({
-    mutationFn: d => base44.entities.StaffRoster.create(d),
+    mutationFn: (/** @type {ReturnType<typeof rosterPayload>} */ d) => base44.entities.StaffRoster.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['staff_rosters'] }); setShowForm(false); toast.success('Roster saved'); },
     onError: (error) => { setSaveError(error.message || 'Unable to save roster. Please try again.'); },
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.StaffRoster.update(id, data),
+    mutationFn: (/** @type {{id:string,data:ReturnType<typeof rosterPayload>}} */ { id, data }) => base44.entities.StaffRoster.update(id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['staff_rosters'] }); setEditing(null); },
     onError: (error) => { setSaveError(error.message || 'Unable to save roster. Please try again.'); },
   });

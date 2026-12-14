@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/lib/LanguageContext';
 import { calcHours } from '@/lib/payrollEngine';
 
-export default function AttendanceLiveBoard({ employees, todayAttendance, onCheckOut, checkOutLoading }) {
+export default function AttendanceLiveBoard({ employees, todayAttendance, onCheckOut = undefined, checkOutLoading = false }) {
   const { translateLiteral: tr } = useLanguage();
   const employeeStatus = employees.map(emp => {
     const record = todayAttendance.find(r => r.employee_id === emp.id);

@@ -80,6 +80,7 @@ function resolveClosingErrorCode(error) {
 
 export function createClosingSaveError(error, requestId) {
   const code = resolveClosingErrorCode(error);
+  /** @type {Error & {code?:string,details?:string|null,request_id?:string,requestId?:string,userMessage?:string}} */
   const structuredError = new Error(error?.message || 'Sales Closing save failed.');
   structuredError.name = 'ClosingSaveError';
   structuredError.code = code;

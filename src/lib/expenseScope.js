@@ -6,7 +6,7 @@ export function expenseRowInScope(row, branchId, branchKey) {
   if (!branchId || branchId === 'all') return true;
   return row.branch_id ? String(row.branch_id) === String(branchId) : Boolean(branchKey && row.branch_key === branchKey);
 }
-export function expenseCategoryOptions(categories, { branchId, type = 'all', usedIds = [] } = {}) {
+export function expenseCategoryOptions(categories, { branchId = undefined, type = 'all', usedIds = [] } = {}) {
   const used = new Set(usedIds);
   return categories.filter(c => c.id && (!branchId || branchId === 'all' || !c.branch_id || String(c.branch_id) === String(branchId))
     && (c.is_active !== false || used.has(c.id))

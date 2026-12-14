@@ -51,7 +51,7 @@ export default function BranchCashHandoverPanel({restaurantId,accounts=[],branch
  const ready=Boolean(!loading&&!error&&restaurantId&&source&&destination&&receipt&&value>0&&
    Number.isFinite(value)&&Math.abs(value*100-Math.round(value*100))<0.000001&&
    value<=balance&&source.currency===destination.currency);
- const {mutateAsync,isPending}=useMutation({mutationFn:async payload=>{
+ const {mutateAsync,isPending}=useMutation({mutationFn:async (/** @type {{p_restaurant_id:string,p_branch_id:string,p_branch_account_id:string,p_owner_account_id:string,p_amount:number,p_request_id:string,p_note:string,p_owner_receipt_confirmed:boolean}} */ payload)=>{
   const {data,error:rpcError}=await supabase.rpc('erp_owner_receive_branch_cash',payload);
   if(rpcError)throw rpcError;
   if(!['posted','already_posted'].includes(data?.status))throw new Error('Both sides of handover were not confirmed');

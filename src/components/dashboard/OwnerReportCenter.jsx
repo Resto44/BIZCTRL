@@ -54,7 +54,7 @@ function compactNumber(value, decimals = 0) {
   });
 }
 
-function Panel({ children, className = '', testId }) {
+function Panel({ children, className = '', testId = undefined }) {
   return (
     <section data-testid={testId} className={`w-full min-w-0 max-w-full overflow-hidden rounded-[1.45rem] border border-border/80 bg-card p-4 shadow-sm sm:p-5 ${className}`}>
       {children}
@@ -62,7 +62,7 @@ function Panel({ children, className = '', testId }) {
   );
 }
 
-function SectionTitle({ icon: Icon, title, subtitle, badge, tone = 'blue' }) {
+function SectionTitle({ icon: Icon, title, subtitle, badge = null, tone = 'blue' }) {
   const tones = {
     blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300',
     green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
@@ -84,7 +84,7 @@ function SectionTitle({ icon: Icon, title, subtitle, badge, tone = 'blue' }) {
   );
 }
 
-function MetricCard({ label, value, detail, icon: Icon, tone = 'blue', trend }) {
+function MetricCard({ label, value, detail = null, icon: Icon, tone = 'blue', trend = null }) {
   const tones = {
     blue: 'border-blue-100 bg-blue-50/70 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/35 dark:text-blue-300',
     green: 'border-emerald-100 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-300',

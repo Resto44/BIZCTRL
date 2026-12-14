@@ -374,7 +374,7 @@ function RoleTemplatesPanel({ restaurantId }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: async ({ name, baseRole }) => {
+    mutationFn: /** @param {{name: string, baseRole: string}} input */ async ({ name, baseRole }) => {
       const { data, error } = await supabase
         .from('role_templates')
         .insert({ restaurant_id: restaurantId, name, base_role: baseRole, permissions: {} })
@@ -384,7 +384,7 @@ function RoleTemplatesPanel({ restaurantId }) {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       setCreateOpen(false);
       setNewName('');
       toast.success('Role template created');
@@ -393,7 +393,7 @@ function RoleTemplatesPanel({ restaurantId }) {
   });
 
   const cloneMutation = useMutation({
-    mutationFn: async ({ id, name }) => {
+    mutationFn: /** @param {{id: string, name: string}} input */ async ({ id, name }) => {
       const { data, error } = await supabase.rpc('clone_role_template', {
         p_template_id: id,
         p_new_name: name,
@@ -402,19 +402,19 @@ function RoleTemplatesPanel({ restaurantId }) {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       toast.success('Template cloned');
     },
     onError: (e) => toast.error(e.message),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
+    mutationFn: /** @param {string} id */ async (id) => {
       const { error } = await supabase.from('role_templates').delete().eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['role-templates', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['role-templates', restaurantId] });
       toast.success('Template deleted');
     },
     onError: (e) => toast.error(e.message),
@@ -641,7 +641,7 @@ export default function RolePermissionCenter() {
 
   // Role change mutation
   const roleChangeMutation = useMutation({
-    mutationFn: async ({ membershipId, newRole }) => {
+    mutationFn: /** @param {{membershipId: string, newRole: string}} input */ async ({ membershipId, newRole }) => {
       const { data, error } = await supabase.rpc('update_user_role_and_permissions', {
         p_membership_id: membershipId,
         p_new_role: newRole,
@@ -651,7 +651,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Role updated');
     },
     onError: (e) => toast.error(e.message),
@@ -659,7 +659,7 @@ export default function RolePermissionCenter() {
 
   // Permission save mutation
   const permSaveMutation = useMutation({
-    mutationFn: async ({ membershipId, permissions }) => {
+    mutationFn: /** @param {{membershipId: string, permissions: Record<string, boolean>}} input */ async ({ membershipId, permissions }) => {
       const { data, error } = await supabase.rpc('update_user_role_and_permissions', {
         p_membership_id: membershipId,
         p_permissions: permissions,
@@ -669,7 +669,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Permissions saved');
     },
     onError: (e) => toast.error(e.message),
@@ -677,7 +677,7 @@ export default function RolePermissionCenter() {
 
   // Status change mutation
   const statusMutation = useMutation({
-    mutationFn: async ({ membershipId, status }) => {
+    mutationFn: /** @param {{membershipId: string, status: string}} input */ async ({ membershipId, status }) => {
       const { data, error } = await supabase.rpc('toggle_user_status', {
         p_membership_id: membershipId,
         p_status: status,
@@ -686,7 +686,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       toast.success('Status updated');
     },
     onError: (e) => toast.error(e.message),
@@ -694,7 +694,7 @@ export default function RolePermissionCenter() {
 
   // Transfer mutation
   const transferMutation = useMutation({
-    mutationFn: async ({ membershipId, branchId }) => {
+    mutationFn: /** @param {{membershipId: string, branchId: string}} input */ async ({ membershipId, branchId }) => {
       const { data, error } = await supabase.rpc('transfer_user_branch', {
         p_membership_id: membershipId,
         p_new_branch_id: branchId,
@@ -703,7 +703,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       setTransferTarget(null);
       toast.success('User transferred');
     },
@@ -712,7 +712,7 @@ export default function RolePermissionCenter() {
 
   // Remove mutation
   const removeMutation = useMutation({
-    mutationFn: async (membershipId) => {
+    mutationFn: /** @param {string} membershipId */ async (membershipId) => {
       const { data, error } = await supabase.rpc('remove_user_from_org', {
         p_membership_id: membershipId,
       });
@@ -720,7 +720,7 @@ export default function RolePermissionCenter() {
       return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries(['erp-memberships', restaurantId]);
+      qc.invalidateQueries({ queryKey: ['erp-memberships', restaurantId] });
       setRemoveTarget(null);
       toast.success('User removed');
     },
@@ -755,7 +755,7 @@ export default function RolePermissionCenter() {
       <PageHeader
         title="Role & Permission Center"
         subtitle="Owner-controlled access management. All permissions come from the database."
-        icon={Shield}
+        icon={<Shield className="h-5 w-5" />}
       />
 
       {/* Stats row */}

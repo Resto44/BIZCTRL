@@ -439,14 +439,24 @@ export function distributeAdditionalCosts(items = [], additionalCosts = []) {
   const subtotal = roundMoney(normalizedItems.reduce((sum, item) => sum + item.line_total, 0));
   if (subtotal === 0) return normalizedItems;
 
-  let allocated = 0;
+  // Allocate in integer minor units. A binary floating-point ratio can
+  // fall just below an exact half-cent, unlike PostgreSQL numeric rounding.
+  const subtotalCents = Math.round(subtotal * MONEY_FACTOR);
+  const additionalCents = Math.round(totalAdditional * MONEY_FACTOR);
+  if (!Number.isSafeInteger(subtotalCents) || !Number.isSafeInteger(additionalCents)) {
+    throw new RangeError('Purchase cost allocation exceeds safe monetary precision.');
+  }
+  const denominator = BigInt(subtotalCents);
+  const charge = BigInt(additionalCents);
+  let cumulativeCents = 0n;
+  let allocatedCents = 0n;
   return normalizedItems.map((item, index) => {
-    // Assign any rounding remainder to the last line so allocated costs always
-    // reconcile exactly to the document-level additional-cost total.
-    const allocatedCost = index === normalizedItems.length - 1
-      ? roundMoney(totalAdditional - allocated)
-      : roundMoney(totalAdditional * (item.line_total / subtotal));
-    allocated = roundMoney(allocated + allocatedCost);
+    cumulativeCents += BigInt(Math.round(item.line_total * MONEY_FACTOR));
+    const targetCents = index === normalizedItems.length - 1
+      ? charge
+      : (2n * charge * cumulativeCents + denominator) / (2n * denominator);
+    const allocatedCost = Number(targetCents - allocatedCents) / MONEY_FACTOR;
+    allocatedCents = targetCents;
     return {
       ...item,
       allocated_additional_cost: allocatedCost,

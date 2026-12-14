@@ -42,7 +42,7 @@ afterEach(async () => { await act(async () => root.unmount()); queryClient.clear
 async function render(legacy=true) {
   await act(async () => root.render(<StrictMode><QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/retail/cashier']}><RetailCashier /></MemoryRouter></QueryClientProvider></StrictMode>));
   await flush(); await flush();
-  if(legacy){await act(async()=>document.querySelector('.touch-top button').click());await flush();}
+  if(legacy){await act(async()=>(/** @type {HTMLButtonElement} */ (document.querySelector('.touch-top button'))).click());await flush();}
 }
 describe('cashier screen integration', () => {
   it('scans with a keyboard, updates the invoice and posts a confirmed card payment', async () => {
@@ -54,7 +54,7 @@ describe('cashier screen integration', () => {
     expect(document.body.textContent).toContain('does not charge the card');
     const confirm = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Confirm payment & finish sale');
     expect(confirm.disabled).toBe(true);
-    await act(async () => document.querySelector('input[type="checkbox"]').click());
+    await act(async () => (/** @type {HTMLInputElement} */ (document.querySelector('input[type="checkbox"]'))).click());
     await act(async () => confirm.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))); await flush();
     expect(document.body.textContent).toContain('Payment recorded'); expect(document.body.textContent).toContain('Print / Save PDF');
     const checkout = mocks.rpc.mock.calls.filter(([, args]) => args.p_command === 'checkout');
@@ -73,21 +73,21 @@ describe('cashier screen integration', () => {
 
 describe('Windows touch layout payment',()=>{
  it('uses the same confirmed payment command after the paged touch form',async()=>{
-  const original=window.matchMedia;window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+  const original=window.matchMedia;window.matchMedia=query=>({media:query,matches:true,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent(){return true;}});
   try{
    await render(false);expect(document.querySelector('[data-touch-pos="retail"]')).toBeTruthy();
-   const scan=document.querySelector('.touch-search input[aria-label="Scan barcode"]');await input(scan,'0012345678905');await act(async()=>scan.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));await flush();
+   const scan=/** @type {HTMLInputElement} */ (document.querySelector('.touch-search input[aria-label="Scan barcode"]'));await input(scan,'0012345678905');await act(async()=>scan.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));await flush();
    await click('Take payment');await click('Mada');
    for(let i=0;i<6;i++){
-    const checkbox=document.querySelector('.touch-form input[type="checkbox"]');if(checkbox&&!checkbox.checked)await act(async()=>checkbox.click());
-    const submit=document.querySelector('.touch-form button[type="submit"]');if(submit){expect(submit.disabled).toBe(false);await act(async()=>submit.closest('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));break;}
-    await act(async()=>document.querySelector('.touch-form .touch-pager button:last-child').click());
+    const checkbox=/** @type {HTMLInputElement|null} */ (document.querySelector('.touch-form input[type="checkbox"]'));if(checkbox&&!checkbox.checked)await act(async()=>checkbox.click());
+    const submit=/** @type {HTMLButtonElement|null} */ (document.querySelector('.touch-form button[type="submit"]'));if(submit){expect(submit.disabled).toBe(false);await act(async()=>submit.closest('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));break;}
+    await act(async()=>(/** @type {HTMLButtonElement} */ (document.querySelector('.touch-form .touch-pager button:last-child'))).click());
    }
    await flush();expect(mocks.rpc.mock.calls.filter(([,a])=>a.p_command==='checkout')).toHaveLength(1);expect(state.cart).toBeNull();
    const printButton=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Print / Save PDF');
    expect(printButton).toBeTruthy();expect(printButton.closest('.touch-form')).toBeNull();
    const popup={document:{open:vi.fn(),write:vi.fn(),close:vi.fn()},focus:vi.fn(),print:vi.fn(),setTimeout:fn=>fn()};
-   const open=vi.spyOn(window,'open').mockReturnValue(popup);
+   const open=vi.spyOn(window,'open').mockReturnValue(/** @type {Window} */ (/** @type {unknown} */ (popup)));
    try{await act(async()=>printButton.click());expect(popup.print).toHaveBeenCalledTimes(1);expect(popup.document.write.mock.calls[0][0]).toContain('POS-01-SALE');}finally{open.mockRestore();}
 
   }finally{window.matchMedia=original;}

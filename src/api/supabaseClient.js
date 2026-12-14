@@ -253,7 +253,7 @@ function createEntity(tableName) {
           .channel(`rt-${tableName}-${Date.now()}`)
           .on('postgres_changes', { event: '*', schema: 'public', table: tableName }, payload => {
             const typeMap = { INSERT: 'create', UPDATE: 'update', DELETE: 'delete' };
-            callback({ type: typeMap[payload.eventType] || payload.eventType, id: payload.new?.id || payload.old?.id, data: payload.new || null });
+            callback({ type: typeMap[payload.eventType] || payload.eventType, id: ('id' in payload.new ? payload.new.id : undefined) || ('id' in payload.old ? payload.old.id : undefined), data: payload.new || null });
           })
           .subscribe((status, err) => {
           });

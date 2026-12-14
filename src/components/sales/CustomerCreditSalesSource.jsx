@@ -58,7 +58,7 @@ function Metric({ label, value, currency, tone, icon: Icon, projected = false, p
   );
 }
 
-function TransactionTypeButton({ active, disabled, icon: Icon, label, tone, onClick }) {
+function TransactionTypeButton({ active, disabled, icon: Icon, label, tone = 'credit', onClick }) {
   const activeClasses = tone === 'payment'
     ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm'
     : 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm';

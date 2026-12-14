@@ -60,7 +60,7 @@ function getRangeLabel(type) {
 }
 
 // ── KPI Card ─────────────────────────────────────────────────────────────────
-function KpiCard({ title, value, subtitle, icon: Icon, color = 'blue', trend }) {
+function KpiCard({ title, value, subtitle, icon: Icon, color = 'blue', trend = undefined }) {
   const colorMap = {
     blue:   { bg: 'bg-blue-50 dark:bg-blue-950/50',     icon: 'text-blue-600',    border: 'border-blue-100 dark:border-blue-900/60',    val: 'text-blue-700 dark:text-blue-400' },
     green:  { bg: 'bg-emerald-50 dark:bg-emerald-950/50', icon: 'text-emerald-600', border: 'border-emerald-100 dark:border-emerald-900/60', val: 'text-emerald-700 dark:text-emerald-400' },
@@ -113,8 +113,8 @@ export default function OracleAnalytics() {
 
   // Previous period for growth %
   const prevRange = useMemo(() => {
-    const diffMs = dateRange.to - dateRange.from;
-    return { from: new Date(dateRange.from - diffMs - 86400000), to: new Date(dateRange.from - 86400000) };
+    const diffMs = Number(dateRange.to) - Number(dateRange.from);
+    return { from: new Date(Number(dateRange.from) - diffMs - 86400000), to: new Date(Number(dateRange.from) - 86400000) };
   }, [dateRange]);
   const prevFromStr = formatDate(prevRange.from);
   const prevToStr   = formatDate(prevRange.to);

@@ -77,7 +77,7 @@ export function buildCashflowAuditEvents({sales=[],shortages=[],openingVerificat
 
 export function computeRunningCashflow({ movements = [], sales = [], settlements = [], shortages = [], openingVerifications = [], branches = [], fromStr, toStr }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromStr || '') || !/^\d{4}-\d{2}-\d{2}$/.test(toStr || '') || fromStr > toStr) throw new Error('Invalid report period');
-  const keys = new Map(branches.flatMap(b => [[b.id, b.id], [b.key || b.branch_key, b.id]]).filter(([key, id]) => key && id));
+  const keys = new Map(branches.flatMap(b => /** @type {Array<[string,string]>} */ ([[b.id, b.id], [b.key || b.branch_key, b.id]])).filter(([key, id]) => key && id));
   const scope = row => keys.get(row.branch_id) || row.branch_id || keys.get(row.branch) || row.branch || 'unassigned';
   const active = unique(movements).filter(row => !row.is_reversed);
   if (active.some(row => !['in', 'out'].includes(row.direction) || !valid(row.amount) || Number(row.amount) < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || ''))) throw new Error('Invalid cash ledger row');

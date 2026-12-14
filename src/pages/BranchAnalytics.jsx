@@ -48,8 +48,8 @@ function getRange(type) {
 function getPrevRange(type) {
   const now = new Date();
   switch (type) {
-    case 'today':  { const y = format(new Date(now - 86400000), 'yyyy-MM-dd'); return { from: y, to: y }; }
-    case 'week':   { const prev = subMonths(now, 0); const s = format(startOfWeek(new Date(now - 7 * 86400000), { weekStartsOn: 6 }), 'yyyy-MM-dd'); const e = format(endOfWeek(new Date(now - 7 * 86400000), { weekStartsOn: 6 }), 'yyyy-MM-dd'); return { from: s, to: e }; }
+    case 'today':  { const y = format(new Date(Number(now) - 86400000), 'yyyy-MM-dd'); return { from: y, to: y }; }
+    case 'week':   { const prev = subMonths(now, 0); const s = format(startOfWeek(new Date(Number(now) - 7 * 86400000), { weekStartsOn: 6 }), 'yyyy-MM-dd'); const e = format(endOfWeek(new Date(Number(now) - 7 * 86400000), { weekStartsOn: 6 }), 'yyyy-MM-dd'); return { from: s, to: e }; }
     case 'month':  { const pm = subMonths(now, 1); return { from: format(startOfMonth(pm), 'yyyy-MM-dd'), to: format(endOfMonth(pm), 'yyyy-MM-dd') }; }
     case 'year':   { const py = new Date(now.getFullYear() - 1, 0, 1); return { from: format(startOfYear(py), 'yyyy-MM-dd'), to: format(endOfYear(py), 'yyyy-MM-dd') }; }
     default:       return getRange('month');

@@ -68,7 +68,7 @@ export async function prepareFoodImport(records,{tenant,branch,categories=[],inv
  }
  return {rows:rows.filter(r=>!invalid.has(r)),errors};
 }
-export async function runFoodImport(rows,{tenant,branch,confirmUntracked,rpc,onProgress=()=>{}}){
+export async function runFoodImport(rows,{tenant,branch,confirmUntracked,rpc,onProgress=(/** @type {Array<object>} */ _results)=>{}}){
  if(rows.some(r=>r.payload.stock_mode==='untracked')&&!confirmUntracked)throw new Error('Confirm foods without automatic stock deduction.');
  const results=[];
  const batches=new Map();

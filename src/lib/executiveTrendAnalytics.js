@@ -59,7 +59,7 @@ function bucketed({sales,purchases,revenueSources,from,to,granularity}) {
 // zero for a missing financial closing, and never call the margin "net profit".
 export function buildExecutiveMultiMetricTrend({
   sales=[],purchases=[],previousSales=[],previousPurchases=[],revenueSources=[],
-  period,granularity='day',
+  period = undefined,granularity='day',
 }={}) {
   if (!period?.currentStart || !period?.currentEnd || !period?.previousStart || !period?.previousEnd
     || !['day','week','month'].includes(granularity)) return [];
@@ -97,7 +97,7 @@ export function buildExecutiveMultiMetricTrend({
   return rows;
 }
 
-export function executiveOperationalInsights({periodMetrics={},sales=[],purchases=[],revenueSources=[],period}={}){
+export function executiveOperationalInsights({periodMetrics=/** @type {Partial<Record<'totalSales'|'totalPurchaseCost'|'netMargin', number>>} */ ({}),sales=[],purchases=[],revenueSources=[],period = undefined}={}){
   const from=period?.currentStart||'',to=period?.currentEnd||'';
   const days=Number(period?.daysInPeriod)||1;
   const totalSales=finite(periodMetrics.totalSales)??0;

@@ -14,7 +14,7 @@ const formatK = (v) => {
   return v;
 };
 
-const CustomTooltip = ({ active, payload, label, currency }) => {
+const CustomTooltip = ({ active = false, payload = [], label = '', currency }) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-popover border border-border rounded-lg shadow-lg p-3 text-xs space-y-1 min-w-[140px]">

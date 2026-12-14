@@ -13,6 +13,8 @@ export const moneyChange = (current, previous) => {
   return before != null && before > 0 && now != null ? ((now - before) / before) * 100 : null;
 };
 
+/** @typedef {Partial<Record<'totalSales'|'totalCash'|'totalNetwork'|'totalCredit'|'totalAdditionalSources'|'netProfit'|'netMargin', number>>} SnapshotMetrics */
+/** @param {{periodMetrics?: SnapshotMetrics, previousPeriodMetrics?: SnapshotMetrics, revenueTrend?: {date: string, sales: number}[], periodKey?: string}} [options] */
 export function buildExecutiveSnapshotPresentation({
   periodMetrics = {}, previousPeriodMetrics = {}, revenueTrend = [], periodKey = 'today',
 } = {}) {

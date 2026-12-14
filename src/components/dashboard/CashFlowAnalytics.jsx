@@ -1,5 +1,5 @@
 import { base44 } from '@/api/base44Client';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTenant } from '@/lib/TenantContext';
 import { useLanguage } from '@/lib/LanguageContext';
@@ -15,7 +15,7 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
   const [forecastDays, setForecastDays] = React.useState(7);
 
   // Fetch current cash balances
-  const { data: cashBalances = {} } = useQuery({
+  const { data: cashBalances, isError: cashBalancesError } = useQuery({
     queryKey: ['cash_balances', ownerFilter],
     queryFn: async () => {
       const walletTx = await base44.entities.WalletTransaction.filter(ownerFilter || {}, '-transaction_date', 1000);
@@ -26,7 +26,7 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
   });
 
   // Fetch daily cash flow for the last 30 days
-  const { data: dailyCashFlow = [] } = useQuery({
+  const { data: dailyCashFlow, isError: dailyCashFlowError } = useQuery({
     queryKey: ['daily_cash_flow', ownerFilter, branchKey],
     queryFn: async () => {
       const today = new Date().toISOString().split('T')[0];
@@ -38,7 +38,7 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
   });
 
   // Fetch cash flow summary
-  const { data: cashFlowSummary = {} } = useQuery({
+  const { data: cashFlowSummary, isError: cashFlowSummaryError } = useQuery({
     queryKey: ['cash_flow_summary', ownerFilter, branchKey],
     queryFn: async () => {
       const today = new Date().toISOString().split('T')[0];
@@ -50,23 +50,21 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
   });
 
   // Fetch cash flow forecast
-  const { data: cashFlowForecast = {} } = useQuery({
+  const { data: cashFlowForecast, isError: cashFlowForecastError } = useQuery({
     queryKey: ['cash_flow_forecast', ownerFilter, branchKey, forecastDays],
-    queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
-      const thirtyDaysAgo = new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split('T')[0];
-      return getCashFlowForecast(ownerFilter, thirtyDaysAgo, today, forecastDays, branchKey);
-    },
+    queryFn: () => getCashFlowForecast(ownerFilter, branchKey, forecastDays),
     enabled: !!ownerFilter?.created_by,
     staleTime: 300000,
   });
 
-  // Combine historical and forecasted data for visualization
-  const combinedCashFlowData = useMemo(() => {
-    const lastHistoricalDate = dailyCashFlow.length > 0 ? dailyCashFlow[dailyCashFlow.length - 1].date : new Date().toISOString().split('T')[0];
-    const forecast = cashFlowForecast.expectedCase || [];
-    return [...dailyCashFlow, ...forecast];
-  }, [dailyCashFlow, cashFlowForecast]);
+  if (cashBalancesError || dailyCashFlowError || cashFlowSummaryError || cashFlowForecastError) {
+    return <p role="alert">{t('error_loading_data')}</p>;
+  }
+  if (!ownerFilter?.created_by) return null;
+  if (!cashBalances || !dailyCashFlow || !cashFlowSummary || !cashFlowForecast) {
+    return <p role="status">{t('loading')}</p>;
+  }
+  const totalHeldByOwner = cashBalances.ownerNetwork + cashBalances.ownerCash;
 
   return (
     <div className="space-y-4">
@@ -86,14 +84,14 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
         </Card>
         <Card className="p-3 bg-amber-50 dark:bg-amber-950">
           <p className="text-xs text-muted-foreground">{t('branch_cash')}</p>
-          <p className={`text-lg font-bold ${cashBalances.totalBranchCash >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
-            {formatCurrency(cashBalances.totalBranchCash, currency)}
+          <p className={`text-lg font-bold ${cashBalances.branchCash >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
+            {formatCurrency(cashBalances.branchCash, currency)}
           </p>
         </Card>
         <Card className="p-3 bg-indigo-50 dark:bg-indigo-950">
           <p className="text-xs text-muted-foreground">{t('total_held')}</p>
-          <p className={`text-lg font-bold ${cashBalances.totalHeldByOwner >= 0 ? 'text-indigo-600' : 'text-red-600'}`}>
-            {formatCurrency(cashBalances.totalHeldByOwner, currency)}
+          <p className={`text-lg font-bold ${totalHeldByOwner >= 0 ? 'text-indigo-600' : 'text-red-600'}`}>
+            {formatCurrency(totalHeldByOwner, currency)}
           </p>
         </Card>
       </div>
@@ -104,16 +102,16 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-green-50 dark:bg-green-950 rounded-lg p-3 text-center">
             <p className="text-xs text-muted-foreground">{t('inflows')}</p>
-            <p className="text-lg font-bold text-green-600">{formatCurrency(cashFlowSummary.totalInflows, currency)}</p>
+            <p className="text-lg font-bold text-green-600">{formatCurrency(cashFlowSummary.totalIn, currency)}</p>
           </div>
           <div className="bg-red-50 dark:bg-red-950 rounded-lg p-3 text-center">
             <p className="text-xs text-muted-foreground">{t('outflows')}</p>
-            <p className="text-lg font-bold text-red-600">{formatCurrency(cashFlowSummary.totalOutflows, currency)}</p>
+            <p className="text-lg font-bold text-red-600">{formatCurrency(cashFlowSummary.totalOut, currency)}</p>
           </div>
-          <div className={`${cashFlowSummary.netCashFlow >= 0 ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'} rounded-lg p-3 text-center`}>
+          <div className={`${cashFlowSummary.netFlow >= 0 ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-red-50 dark:bg-red-950'} rounded-lg p-3 text-center`}>
             <p className="text-xs text-muted-foreground">{t('net_cash_flow')}</p>
-            <p className={`text-lg font-bold ${cashFlowSummary.netCashFlow >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-              {formatCurrency(cashFlowSummary.netCashFlow, currency)}
+            <p className={`text-lg font-bold ${cashFlowSummary.netFlow >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+              {formatCurrency(cashFlowSummary.netFlow, currency)}
             </p>
           </div>
         </div>
@@ -123,15 +121,15 @@ export default function CashFlowAnalytics({ branchKey = 'all' }) {
       <Card className="p-4">
         <h3 className="text-sm font-semibold mb-4">{t('cash_flow_trend')}</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <AreaChart data={combinedCashFlowData}>
+          <AreaChart data={dailyCashFlow}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="date" tick={{ fontSize: 12 }} />
             <YAxis tick={{ fontSize: 12 }} />
             <Tooltip formatter={(value) => formatCurrency(value, currency)} />
             <Legend />
-            <Area type="monotone" dataKey="inflows" stackId="1" stroke="#10b981" fill="#d1fae5" name={t('inflows')} />
-            <Area type="monotone" dataKey="outflows" stackId="1" stroke="#ef4444" fill="#fee2e2" name={t('outflows')} />
-            <Line type="monotone" dataKey="net" stroke="#3b82f6" strokeWidth={2} name={t('net_flow')} />
+            <Area type="monotone" dataKey="cashIn" stackId="1" stroke="#10b981" fill="#d1fae5" name={t('inflows')} />
+            <Area type="monotone" dataKey="cashOut" stackId="1" stroke="#ef4444" fill="#fee2e2" name={t('outflows')} />
+            <Line type="monotone" dataKey="netFlow" stroke="#3b82f6" strokeWidth={2} name={t('net_flow')} />
           </AreaChart>
         </ResponsiveContainer>
       </Card>

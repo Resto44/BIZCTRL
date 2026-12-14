@@ -75,7 +75,7 @@ export default function DashboardChartsTab({ sales, purchases, expenses, waste, 
   const totalSales = sales.reduce((s, r) => s + (r.cash || 0) + (r.network || 0) + (r.credit || 0), 0);
   const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
 
-  const CustomTooltip = ({ active, payload, label }) => {
+  const CustomTooltip = ({ active = false, payload = [], label = '' }) => {
     if (!active || !payload?.length) return null;
     return (
       <div className="bg-popover border rounded-lg shadow-lg p-3 text-xs space-y-1">

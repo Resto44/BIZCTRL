@@ -74,7 +74,7 @@ async function buildPnL(ownerFilter, fromStr, toStr, branchKey = 'all', rangeTyp
     else if (rangeType === 'week') {
       const d1 = new Date(`${fromStr}T12:00:00`);
       const d2 = new Date(`${toStr}T12:00:00`);
-      daysInPeriod = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+      daysInPeriod = Math.max(1, Math.round((d2.getTime() - d1.getTime()) / 86400000) + 1);
     }
 
     const metrics = calculateERPAccounting({
@@ -108,7 +108,7 @@ export function getProfitAndLoss(ownerFilter, fromStr, toStr, branchKey = 'all')
   // Infer rangeType from date span
   const d1 = new Date(`${fromStr}T12:00:00`);
   const d2 = new Date(`${toStr}T12:00:00`);
-  const days = Math.round((d2 - d1) / 86400000) + 1;
+  const days = Math.round((d2.getTime() - d1.getTime()) / 86400000) + 1;
   const rangeType = days <= 1 ? 'day' : days <= 7 ? 'week' : 'month';
   return buildPnL(ownerFilter, fromStr, toStr, branchKey, rangeType);
 }

@@ -68,7 +68,7 @@ export function useRetailPOSControl({ period = 'today', branchId = null, deviceI
   );
 
   const seedDevicesMutation = useMutation({
-    mutationFn: async ({ targetBranchId, count = 10 }) => {
+    mutationFn: /** @param {{targetBranchId: string, count?: number}} input */ async ({ targetBranchId, count = 10 }) => {
       const { data, error } = await supabase.rpc('erp_retail_pos_seed_branch_devices', {
         p_branch_id: targetBranchId,
         p_count: count,
@@ -80,7 +80,7 @@ export function useRetailPOSControl({ period = 'today', branchId = null, deviceI
   });
 
   const commandMutation = useMutation({
-    mutationFn: async ({ targetDeviceId, commandType, payload = {} }) => {
+    mutationFn: /** @param {{targetDeviceId: string, commandType: string, payload?: Record<string, unknown>}} input */ async ({ targetDeviceId, commandType, payload = {} }) => {
       const { data, error } = await supabase.rpc('erp_retail_pos_request_command', {
         p_device_id: targetDeviceId,
         p_command_type: commandType,
@@ -93,7 +93,7 @@ export function useRetailPOSControl({ period = 'today', branchId = null, deviceI
   });
 
   const approvalMutation = useMutation({
-    mutationFn: async ({ requestId, decision, notes = null }) => {
+    mutationFn: /** @param {{requestId: string, decision: string, notes?: string}} input */ async ({ requestId, decision, notes = null }) => {
       const { data, error } = await supabase.rpc('erp_retail_pos_review_approval', {
         p_request_id: requestId,
         p_decision: decision,
@@ -106,7 +106,7 @@ export function useRetailPOSControl({ period = 'today', branchId = null, deviceI
   });
 
   const closeShiftMutation = useMutation({
-    mutationFn: async ({ shiftId, countedCash, notes = null }) => {
+    mutationFn: /** @param {{shiftId: string, countedCash: number, notes?: string}} input */ async ({ shiftId, countedCash, notes = null }) => {
       const { data, error } = await supabase.rpc('erp_retail_pos_close_shift', {
         p_shift_id: shiftId,
         p_counted_cash: countedCash,

@@ -61,14 +61,14 @@ export default function AdvancedKPICards({ branchKey = 'all' }) {
 
   // Previous period for comparison
   const prevRange = useMemo(() => {
-    const diffMs = dateRange.to - dateRange.from;
-    return { from: new Date(dateRange.from - diffMs - 86400000), to: new Date(dateRange.from - 86400000) };
+    const diffMs = dateRange.to.getTime() - dateRange.from.getTime();
+    return { from: new Date(dateRange.from.getTime() - diffMs - 86400000), to: new Date(dateRange.from.getTime() - 86400000) };
   }, [dateRange]);
   const prevFrom = formatDate(prevRange.from);
   const prevTo = formatDate(prevRange.to);
 
   // Fetch current period P&L
-  const { data: currentPnL = {} } = useQuery({
+  const { data: currentPnL } = useQuery({
     queryKey: ['kpi_current_pnl', ownerFilter, branchKey, fromStr, toStr],
     queryFn: () => getProfitAndLoss(ownerFilter, fromStr, toStr, branchKey),
     enabled: !!ownerFilter?.created_by,
@@ -76,7 +76,7 @@ export default function AdvancedKPICards({ branchKey = 'all' }) {
   });
 
   // Fetch previous period P&L for comparison
-  const { data: previousPnL = {} } = useQuery({
+  const { data: previousPnL } = useQuery({
     queryKey: ['kpi_previous_pnl', ownerFilter, branchKey, prevFrom, prevTo],
     queryFn: () => getProfitAndLoss(ownerFilter, prevFrom, prevTo, branchKey),
     enabled: !!ownerFilter?.created_by,
@@ -95,10 +95,12 @@ export default function AdvancedKPICards({ branchKey = 'all' }) {
     staleTime: 120000,
   });
 
+  if (!currentPnL || !previousPnL) return <p role="status">{t('loading')}</p>;
+
   // Calculate trends
   const revenueTrend = previousPnL.revenue > 0 ? ((currentPnL.revenue - previousPnL.revenue) / previousPnL.revenue) * 100 : 0;
   const profitTrend = previousPnL.netProfit > 0 ? ((currentPnL.netProfit - previousPnL.netProfit) / previousPnL.netProfit) * 100 : 0;
-  const marginTrend = previousPnL.profitMargin > 0 ? ((currentPnL.profitMargin - previousPnL.profitMargin) / previousPnL.profitMargin) * 100 : 0;
+  const marginTrend = previousPnL.netProfitMargin > 0 ? ((currentPnL.netProfitMargin - previousPnL.netProfitMargin) / previousPnL.netProfitMargin) * 100 : 0;
 
   const sparklineData = dailySalesTrend.map(d => ({ value: d.totalSales }));
 
@@ -131,7 +133,7 @@ export default function AdvancedKPICards({ branchKey = 'all' }) {
         <KPICard
           label={t('cogs')}
           value={formatCurrency(currentPnL.cogs, currency)}
-          trend={-revenueTrend} // Inverse trend for costs
+          trend={previousPnL.cogs > 0 ? ((currentPnL.cogs - previousPnL.cogs) / previousPnL.cogs) * 100 : null}
           trendLabel={t('vs_last_period')}
           icon={ShoppingCart}
           color="text-amber-600"
@@ -167,11 +169,11 @@ export default function AdvancedKPICards({ branchKey = 'all' }) {
         <Card className="p-3 bg-emerald-50 dark:bg-emerald-950">
           <p className="text-xs text-muted-foreground mb-1">{t('operating_expenses')}</p>
           <p className="text-lg font-bold text-emerald-600">{formatCurrency(currentPnL.operatingExpenses, currency)}</p>
-          <p className="text-xs text-muted-foreground mt-1">{formatPct((currentPnL.operatingExpenses / currentPnL.revenue) * 100)} {t('of_revenue')}</p>
+          <p className="text-xs text-muted-foreground mt-1">{currentPnL.revenue ? formatPct((currentPnL.operatingExpenses / currentPnL.revenue) * 100) : '—'} {t('of_revenue')}</p>
         </Card>
         <Card className="p-3 bg-indigo-50 dark:bg-indigo-950">
           <p className="text-xs text-muted-foreground mb-1">{t('roi')}</p>
-          <p className="text-lg font-bold text-indigo-600">{formatPct((currentPnL.netProfit / currentPnL.revenue) * 100)}</p>
+          <p className="text-lg font-bold text-indigo-600">{currentPnL.revenue ? formatPct(currentPnL.netProfitMargin) : '—'}</p>
           <p className="text-xs text-muted-foreground mt-1">{t('return_on_revenue')}</p>
         </Card>
       </div>

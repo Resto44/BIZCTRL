@@ -26,7 +26,7 @@ const ui = {
   fa: { inventory: 'انبار', add_item: 'افزودن آیتم', opening_stock: 'موجودی اولیه', low_threshold: 'هشدار کمبود موجودی', edit_item: 'ویرایش آیتم', save: 'ذخیره', cancel: 'لغو', product: 'محصول', branch: 'فرع', unit: 'واحد', low_stock: 'موجودی کم', ok: 'خوب', date: 'تاریخ' },
 };
 
-const emptyForm = { product_id: '', product_name: '', branch: '', unit: 'kg', opening_stock: 0, low_stock_threshold: 5, date: format(new Date(), 'yyyy-MM-dd') };
+const emptyForm = { branch_id: /** @type {string|null} */ (null), product_id: '', product_name: '', branch: '', unit: 'kg', opening_stock: 0, low_stock_threshold: 5, date: format(new Date(), 'yyyy-MM-dd') };
 
 export default function Inventory() {
   const { lang } = useLanguage();
@@ -84,7 +84,7 @@ export default function Inventory() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (/** @type {typeof emptyForm} */ data) => {
       if (!activeRestaurant?.id) throw new Error('Restaurant is not selected');
       const payload = inventoryOpeningPayload(data, branches, editing);
       // Avoid a singular response: a manager's RLS policy may hide the updated row.

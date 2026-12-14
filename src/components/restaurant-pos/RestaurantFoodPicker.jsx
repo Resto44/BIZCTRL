@@ -44,7 +44,7 @@ function ServingConfigurator({group,lang,currency,editable,onChoose}) {
  </div>;
 }
 
-export default function RestaurantFoodPicker({menu,search='',category='',lang='en',currency='SAR',editable,onChoose,emptyLabel}) {
+export default function RestaurantFoodPicker({menu,search='',category='',lang='en',currency='SAR',editable,onChoose,emptyLabel=undefined}) {
  const [expanded,setExpanded]=useState(null);
  const c=servingCopy(lang),groups=groupRestaurantFoods(menu,{search,category});
  return <>{!groups.length&&<p className="py-12 text-center text-slate-500">{emptyLabel}</p>}

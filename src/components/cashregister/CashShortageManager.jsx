@@ -177,7 +177,7 @@ function ShortageCard({ shortage, onAction }) {
   );
 }
 
-export default function CashShortageManager({ branch, dateFrom, dateTo }) {
+export default function CashShortageManager({ branch, dateFrom = undefined, dateTo = undefined }) {
   const { activeRestaurantId } = useTenant();
   const { user } = useAuth();
   const { currency } = useLanguage();
@@ -190,7 +190,7 @@ export default function CashShortageManager({ branch, dateFrom, dateTo }) {
       restaurant_id: activeRestaurantId,
       ...(branch && branch !== 'all' ? { branch } : {}),
       ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
-    }, '-date', 100),
+    }),
     enabled: !!activeRestaurantId && !!user?.email,
     staleTime: 30000,
   });

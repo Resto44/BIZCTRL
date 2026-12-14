@@ -43,7 +43,7 @@ import { Button } from '@/components/ui/button';
 
 const PIE_COLORS = ['#16a34a', '#2563eb', '#7c3aed', '#f59e0b'];
 
-function NumericTooltip({ active, payload, formatMoney }) {
+function NumericTooltip({ active = false, payload = [], formatMoney }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border bg-white px-3 py-2 text-xs shadow-xl dark:bg-slate-950">

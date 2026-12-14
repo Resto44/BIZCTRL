@@ -80,7 +80,7 @@ const LABELS = {
   },
 };
 
-function SummaryRow({ label, value, currency, highlight, indent, color }) {
+function SummaryRow({ label, value, currency, highlight = false, indent = false, color = undefined }) {
   return (
     <div className={`flex justify-between items-center py-1.5 ${indent ? 'pl-4' : ''} ${highlight ? 'border-t border-border mt-1 pt-2' : ''}`}>
       <span className={`text-xs ${indent ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}>{label}</span>

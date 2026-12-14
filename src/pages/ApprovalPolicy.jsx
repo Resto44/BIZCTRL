@@ -54,7 +54,7 @@ export default function ApprovalPolicy() {
   });
 
   const saveMut = useMutation({
-    mutationFn: d => editing
+    mutationFn: (/** @type {Omit<typeof empty,'require_dual_signature_above'> & {require_dual_signature_above?:number,created_by?:string}} */ d) => editing
       ? base44.entities.ApprovalPolicy.update(editing.id, d)
       : base44.entities.ApprovalPolicy.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['approval_policies'] }); setShowForm(false); setEditing(null); setForm(empty); },

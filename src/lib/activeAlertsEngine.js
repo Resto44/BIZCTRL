@@ -10,7 +10,7 @@ function resolveBranch(branches, branchId, branchKey) {
   ) || null;
 }
 
-function candidate({ sourceKey, type, title, message, severity, branch, metadata = {} }) {
+function candidate({ sourceKey, type, title, message, severity, branch = null, metadata = {} }) {
   return {
     source_key: sourceKey,
     type,

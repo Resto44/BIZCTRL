@@ -33,7 +33,7 @@ export function ClosingLiveTotal({ totalSales, currency, lang = 'en', compact = 
 // Sticky belongs to the real ERP page scroller, not to the window or the
 // fixed bottom navigation. Observe the workspace tab strip and the total's
 // actual height (including wrapping, zoom, and language changes).
-export default function StickyClosingTotal({ active = true, ...props }) {
+export default function StickyClosingTotal({ active = true, totalSales, currency, lang = 'en', compact = false }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const bar = ref.current;
@@ -65,6 +65,6 @@ export default function StickyClosingTotal({ active = true, ...props }) {
   }, [active]);
   return <div ref={ref} data-testid="closing-persistent-total"
     className="sticky top-[var(--closing-total-top,0px)] z-20 bg-background px-2 py-2 sm:px-4">
-    <div className="mx-auto max-w-4xl"><ClosingLiveTotal {...props} /></div>
+    <div className="mx-auto max-w-4xl"><ClosingLiveTotal totalSales={totalSales} currency={currency} lang={lang} compact={compact} /></div>
   </div>;
 }

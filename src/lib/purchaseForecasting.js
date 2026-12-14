@@ -14,7 +14,7 @@
  */
 export function computePurchaseForecast(inventory, purchases, targetDays = 14, lookbackDays = 30) {
   const now = new Date();
-  const cutoff = new Date(now - lookbackDays * 86400000);
+  const cutoff = new Date(Number(now) - lookbackDays * 86400000);
 
   // Build latest stock state per product+branch
   const stockMap = {};

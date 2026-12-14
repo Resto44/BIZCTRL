@@ -290,6 +290,7 @@ export default function TelegramSettings() {
                     className="cursor-pointer hover:bg-secondary/80"
                     onClick={() => {
                       const el = document.getElementById('template');
+                      if (!(el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement)) return;
                       const start = el.selectionStart;
                       const end = el.selectionEnd;
                       const text = settings.message_template;

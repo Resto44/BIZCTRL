@@ -22,7 +22,7 @@ export default function PushCustomization({ restaurant, branches = [], onTest, t
  useEffect(()=>{
   let alive=true;
   setDraft(null);setLoaded(null);setError('');setMessage('');
-  supabase.from('owner_push_preferences').select('*').eq('restaurant_id',restaurant.id).maybeSingle().then(({data,error})=>{
+  Promise.resolve(supabase.from('owner_push_preferences').select('*').eq('restaurant_id',restaurant.id).maybeSingle()).then(({data,error})=>{
    if(!alive)return;
    if(error){setError(error.message);return;}
    const value={...DEFAULT_PREFERENCES,...data};

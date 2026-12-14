@@ -107,7 +107,7 @@ const clamp = (value,min,max)=>Math.min(max,Math.max(min,value));
  * Keep each panel heading exactly once; missing POS metadata is not an accounting shortage.
  */
 export function drawPdfNetworkManagement(doc,{
-  insights,range,currency='SAR',lang='en',businessName='BizCTRL',
+  insights=undefined,range=undefined,currency='SAR',lang='en',businessName='BizCTRL',
   branchLabel='All branches',iconData=null,driverSales=null,
 }={}){
   if(!insights?.available)return 0;

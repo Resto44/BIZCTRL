@@ -95,7 +95,7 @@ function DebtHistory({ debts, payments, currency }) {
   const allTransactions = React.useMemo(() => {
     const debtTx = debts.map(d => ({ id: d.id, type: 'debt', date: d.date || d.created_date, party: d.party_name, amount: d.total_amount, invoice: d.invoice_auto_number || d.invoice_number, status: d.status, description: d.description }));
     const payTx = payments.map(p => ({ id: p.id, type: 'payment', date: p.date || p.created_date, party: p.party_name, amount: p.amount, receipt: p.receipt_number, method: p.payment_method }));
-    return [...debtTx, ...payTx].sort((a, b) => new Date(b.date) - new Date(a.date));
+    return [...debtTx, ...payTx].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [debts, payments]);
   const filtered = React.useMemo(() => filter === 'all' ? allTransactions : allTransactions.filter(t => t.type === filter), [allTransactions, filter]);
   return (
