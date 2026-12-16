@@ -139,3 +139,14 @@ describe('Sales Closing numeric input focus stability', () => {
     expect(workspace).not.toContain('requiresCashReconciliation && actualCount === null && <div');
   });
 });
+
+it('accepts Arabic and Persian decimal cash input without losing focus', () => {
+  const container = render(<ClosingNumericHarness />);
+  const input = container.querySelector('#quick-closing-actualCash');
+  input.focus();
+  enterValue(input, '١٢٣٫٤٥');
+  expect(input.value).toBe('123.45');
+  enterValue(input, '۵۲۰٫۱۵');
+  expect(input.value).toBe('520.15');
+  expect(document.activeElement).toBe(input);
+});

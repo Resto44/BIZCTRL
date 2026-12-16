@@ -61,7 +61,10 @@ function ClosingNumericInput({
   const rawValue = value == null ? '' : String(value);
 
   const handleChange = useCallback((event) => {
-    const next = event.target.value;
+    const next = event.target.value
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+      .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/٫/g, '.');
     if (!moneyInputIsValid(next, { allowNegative, max })) {
       setEditingError(max != null ? 'Maximum amount is {max}.' : 'Enter a valid amount with up to two decimals.');
       return;
@@ -98,7 +101,7 @@ function ClosingNumericInput({
           placeholder={placeholder}
           aria-invalid={Boolean(error || editingError)}
           aria-describedby={helpText || error || editingError ? `${inputId}-help` : undefined}
-          className={`h-10 text-left text-sm font-medium tabular-nums transition-colors ${prefix ? 'pl-14' : ''} ${readOnly ? 'cursor-default bg-muted/50 text-muted-foreground' : 'bg-background'} ${(error || editingError) ? 'border-destructive ring-1 ring-destructive/30' : ''} ${inputClassName}`}
+          className={`h-11 text-left text-base sm:text-sm font-medium tabular-nums transition-colors ${prefix ? 'pl-14' : ''} ${readOnly ? 'cursor-default bg-muted/50 text-muted-foreground' : 'bg-background'} ${(error || editingError) ? 'border-destructive ring-1 ring-destructive/30' : ''} ${inputClassName}`}
         />
       </div>
       {(error || editingError) && <p id={`${inputId}-help`} role="alert" className="mt-1 text-[10px] font-medium text-destructive">{closingTr(error || editingError, { max })}</p>}

@@ -9,7 +9,7 @@
  */
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { closingVariance, inSummaryBranch } from '@/lib/closing/sessionChecks';
 import { supabase } from '@/api/supabaseClient';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useTenant } from '@/lib/TenantContext';
@@ -33,7 +33,7 @@ const LABELS = {
     purchases: 'Purchases (Approved)',
     approved_purchases: 'Approved Invoices',
     expenses: 'Operating Expenses',
-    operating_result: 'Operating Result',
+    operating_result: 'Estimate after purchases and recorded expenses',
     supplier_payments: 'Supplier Payments',
     supplier_debt_balance: 'Supplier Debt Balance',
     customer_debt_balance: 'Customer Debt Balance',
@@ -53,7 +53,8 @@ const LABELS = {
     customer_collections: 'تحصيلات العملاء',
     purchases: 'المشتريات (معتمدة)',
     approved_purchases: 'فواتير معتمدة',
-    operating_result: 'النتيجة التشغيلية',
+    expenses: 'المصروفات المسجلة',
+    operating_result: 'تقدير بعد المشتريات والمصروفات المسجلة',
     supplier_payments: 'مدفوعات الموردين',
     supplier_debt_balance: 'رصيد ديون الموردين',
     customer_debt_balance: 'رصيد ديون العملاء',
@@ -73,7 +74,8 @@ const LABELS = {
     customer_collections: 'وصولی مشتریان',
     purchases: 'خریدها (تأیید شده)',
     approved_purchases: 'فاکتورهای تأیید شده',
-    operating_result: 'نتیجه عملیاتی',
+    expenses: 'مصارف ثبت‌شده',
+    operating_result: 'برآورد پس از خرید و مصارف ثبت‌شده',
     supplier_payments: 'پرداخت‌های تامین‌کننده',
     supplier_debt_balance: 'موجودی بدهی تامین‌کننده',
     customer_debt_balance: 'موجودی بدهی مشتری',
@@ -85,7 +87,7 @@ function SummaryRow({ label, value, currency, highlight = false, indent = false,
     <div className={`flex justify-between items-center py-1.5 ${indent ? 'pl-4' : ''} ${highlight ? 'border-t border-border mt-1 pt-2' : ''}`}>
       <span className={`text-xs ${indent ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}>{label}</span>
       <span className={`text-sm font-bold ${color || (highlight ? 'text-primary' : 'text-foreground')}`}>
-        {currency}{Number(value || 0).toLocaleString()}
+        {currency} {Number(value || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}
       </span>
     </div>
   );
@@ -103,100 +105,59 @@ function SectionCard({ icon: Icon, title, children, color = 'bg-secondary/40' })
   );
 }
 
-export default function DailySummary({ date, branch }) {
-  const { language, currency } = useLanguage();
-  const lbl = LABELS[language] || LABELS.en;
-  const { ownerFilter } = useTenant();
+export default function DailySummary({ date, branch, children }) {
+  const { lang, currency } = useLanguage();
+  const lbl = LABELS[lang] || LABELS.en;
+  const { activeRestaurant, branches } = useTenant();
+  const restaurantId = activeRestaurant?.id;
+  const branchId = branches?.find(item => item.key === branch)?.id;
   const todayStr = date || format(new Date(), 'yyyy-MM-dd');
-
-  // Today's sales
-  const { data: sales = [] } = useQuery({
-    queryKey: ['sales_daily', ownerFilter, todayStr],
-    queryFn: () => base44.entities.DailySales.filter({ ...(ownerFilter || {}), date: todayStr }, '-date', 100),
-    enabled: !!(ownerFilter?.created_by || ownerFilter?.branch),
+  const ready = Boolean(restaurantId && (branch === 'all' || branchId));
+  const summary = useQuery({
+    queryKey: ['closing_daily_summary', restaurantId, branch, branchId, todayStr],
+    enabled: ready,
     staleTime: 15000,
-  });
-
-  // Today's collections
-  const { data: collections = [] } = useQuery({
-    queryKey: ['customer_collections_daily', ownerFilter, todayStr],
     queryFn: async () => {
-      if (!ownerFilter?.created_by) return [];
-      const { data, error } = await supabase
-        .from('customer_collections')
-        .select('id, amount, date, branch, branch_id, customer_id, debt_id, payment_method')
-        .eq('created_by', ownerFilter.created_by)
-        .eq('date', todayStr)
-        .limit(200);
-      if (error) throw error;
-      return data || [];
+      // Read all pages under the signed-in user's RLS. Never turn a failed read into zero.
+      const read = async (build) => {
+        const rows = [];
+        for (let offset = 0; ; ) {
+          const { data, error, count } = await build().eq('restaurant_id', restaurantId)
+            .order('id').range(offset, offset + 499);
+          if (error) throw error;
+          if (count == null || !data || (!data.length && count > offset)) throw new Error('Incomplete summary');
+          rows.push(...data.filter(row => inSummaryBranch(row, branch, branchId)));
+          offset += data.length;
+          if (offset >= count) return rows;
+        }
+      };
+      const exact = { count: /** @type {const} */ ('exact') };
+      const [sales, collections, invoices, debts, expenses] = await Promise.all([
+        read(() => supabase.from('daily_sales').select('id,branch,branch_id,opening_cash,expected_cash,actual_cash,cash_status,shift,cashier_name,cash_notes,sales_notes,manager_approval,manager_approved_by,session_closed_at,created_date,pos_entries_json,restaurant_network_account_id,restaurant_cash,cash,restaurant_network,network,credit,cash_difference,owner_cash_injection,closing_state', exact)
+          .eq('closing_state','finalized').or(`business_date.eq.${todayStr},and(business_date.is.null,date.eq.${todayStr})`)),
+        read(() => supabase.from('customer_collections').select('id,branch,branch_id,amount', exact).eq('date',todayStr)),
+        read(() => supabase.from('supplier_invoices').select('id,branch,branch_id,total_amount,paid_amount,date,status', exact)
+          .in('approval_status',['approved','auto_approved']).or(`date.eq.${todayStr},status.neq.paid,status.is.null`)),
+        read(() => supabase.from('debt_records').select('id,branch,branch_id,status,remaining_amount', exact)
+          .eq('type','receivable').eq('party_type','customer').or('status.not.in.(paid,written_off),status.is.null')),
+        read(() => supabase.from('expenses').select('id,branch_key,branch_id,amount,status', exact).eq('date',todayStr)),
+      ]);
+      return {sales, collections, invoices, debts, expenses};
     },
-    enabled: !!ownerFilter?.created_by,
-    staleTime: 15000,
   });
-
-  // Today's APPROVED supplier invoices (only these count as purchases)
-  const { data: approvedInvoices = [] } = useQuery({
-    queryKey: ['approved_purchases_summary', ownerFilter, todayStr],
-    queryFn: async () => {
-      if (!ownerFilter?.created_by) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('id, total_amount, approval_status, branch, date')
-        .eq('created_by', ownerFilter.created_by)
-        .eq('date', todayStr)
-        .in('approval_status', ['approved', 'auto_approved'])
-        .limit(200);
-      if (error) return [];
-      return data || [];
-    },
-    enabled: !!ownerFilter?.created_by,
-    staleTime: 15000,
-  });
-
-  // All open supplier invoices for balance
-  const { data: allInvoices = [] } = useQuery({
-    queryKey: ['supplier_invoices', ownerFilter],
-    queryFn: () => base44.entities.SupplierInvoice.filter(ownerFilter || {}, '-date', 500),
-    enabled: !!(ownerFilter?.created_by || ownerFilter?.branch),
-    staleTime: 30000,
-  });
-
-  // All open customer debts for balance
-  const { data: customerDebts = [] } = useQuery({
-    queryKey: ['debts_customer', ownerFilter],
-    queryFn: () => base44.entities.DebtRecord.filter({ ...(ownerFilter || {}), type: 'receivable', party_type: 'customer' }, '-date', 500),
-    enabled: !!(ownerFilter?.created_by || ownerFilter?.branch),
-    staleTime: 30000,
-  });
-
-  const filterBranch = (items) => {
-    if (!branch || branch === 'all') return items;
-    return items.filter(i => i.branch === branch);
-  };
-
-  const daySales      = filterBranch(sales);
-  const dayCollections = filterBranch(collections);
-  const dayApproved   = filterBranch(approvedInvoices);
-
-  const { data: expenses = [] } = useQuery({
-    queryKey: ['expenses_daily_summary', ownerFilter, todayStr],
-    queryFn: () => base44.entities.Expense.filter({ ...(ownerFilter || {}), date: todayStr }, '-date', 200),
-    enabled: !!(ownerFilter?.created_by || ownerFilter?.branch),
-    staleTime: 15000,
-  });
-  const dayExpenses = filterBranch(expenses);
-
+  const {sales:daySales = [], collections:dayCollections = [], invoices:allInvoices = [],
+    debts:customerDebts = [], expenses:dayExpenses = []} = summary.data || {};
+  const excluded = status => ['cancelled','canceled','rejected','void','voided','deleted'].includes(String(status).toLowerCase());
+  const dayApproved = allInvoices.filter(inv => inv.date === todayStr && !excluded(inv.status));
   const metrics = useMemo(() => {
     // ── Sales (source of truth — never affected by reconciliation) ────────────
-    const cashSales    = daySales.reduce((s, r) => s + (Number(r.restaurant_cash) || Number(r.cash) || 0), 0);
-    const networkSales = daySales.reduce((s, r) => s + (Number(r.restaurant_network) || Number(r.network) || 0), 0);
+    const cashSales    = daySales.reduce((s, r) => s + (Number(r.restaurant_cash ?? r.cash) || 0), 0);
+    const networkSales = daySales.reduce((s, r) => s + (Number(r.restaurant_network ?? r.network) || 0), 0);
     const creditSales  = daySales.reduce((s, r) => s + (Number(r.credit) || 0), 0);
     const totalSales   = cashSales + networkSales + creditSales;
 
     // ── Cash Reconciliation (separate — does not affect sales) ────────────────
-    const cashShortage    = daySales.reduce((s, r) => s + (Number(r.cash_shortage_amount) || 0), 0);
-    const cashOverage     = daySales.reduce((s, r) => s + (Number(r.cash_overage_amount) || 0), 0);
+    const { cashShortage, cashOverage } = closingVariance(daySales);
     const ownerCashContrib = daySales.reduce((s, r) => s + (Number(r.owner_cash_injection) || 0), 0);
 
     // ── Collections ───────────────────────────────────────────────────────────
@@ -205,18 +166,18 @@ export default function DailySummary({ date, branch }) {
     // ── Purchases (APPROVED only) ─────────────────────────────────────────────
     const approvedPurchases = dayApproved.reduce((s, inv) => s + (Number(inv.total_amount) || 0), 0);
 
-    const operatingExpenses = dayExpenses.reduce((s, expense) => s + (Number(expense.amount) || 0), 0);
+    const operatingExpenses = dayExpenses.filter(row => !excluded(row.status)).reduce((s, expense) => s + (Number(expense.amount) || 0), 0);
 
     // ── Operating Result — independent from cash reconciliation ───────────────
     const operatingResult = totalSales - approvedPurchases - operatingExpenses;
 
     // ── Balances ──────────────────────────────────────────────────────────────
     const supplierDebtBalance = allInvoices
-      .filter(inv => inv.status !== 'paid')
-      .reduce((s, inv) => s + Math.max(0, (inv.amount || 0) - (inv.paid_amount || 0)), 0);
+      .filter(inv => inv.status !== 'paid' && !excluded(inv.status))
+      .reduce((s, inv) => s + Math.max(0, (inv.total_amount || 0) - (inv.paid_amount || 0)), 0);
 
     const customerDebtBalance = customerDebts
-      .filter(d => d.status !== 'paid' && d.status !== 'written_off')
+      .filter(d => d.status !== 'paid' && d.status !== 'written_off' && !excluded(d.status))
       .reduce((s, d) => s + (Number(d.remaining_amount) || 0), 0);
 
     return {
@@ -229,7 +190,10 @@ export default function DailySummary({ date, branch }) {
     };
   }, [daySales, dayCollections, dayApproved, dayExpenses, allInvoices, customerDebts, todayStr]);
 
-  return (
+  if (!ready || summary.isError) return <p role="alert">{lang === 'fa' ? 'خلاصهٔ روز در دسترس نیست.' : lang === 'ar' ? 'ملخص اليوم غير متاح.' : 'Daily summary unavailable.'}</p>;
+  if (!summary.data) return <p role="status">{lang === 'fa' ? 'در حال بارگذاری…' : lang === 'ar' ? 'جار التحميل…' : 'Loading summary…'}</p>;
+
+  return (<>
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <BarChart3 className="w-4 h-4 text-primary" />
@@ -278,7 +242,7 @@ export default function DailySummary({ date, branch }) {
         <SummaryRow
           label={lbl.operating_result}
           value={metrics.operatingResult}
-          currency={metrics.operatingResult >= 0 ? currency : '-' + currency}
+          currency={currency}
           highlight
           color={metrics.operatingResult >= 0 ? 'text-emerald-700' : 'text-red-600'}
         />
@@ -294,5 +258,6 @@ export default function DailySummary({ date, branch }) {
         <SummaryRow label={lbl.customer_debt_balance} value={metrics.customerDebtBalance} currency={currency} indent color="text-amber-700" />
       </SectionCard>
     </div>
-  );
+    {children(daySales, restaurantId, JSON.stringify([restaurantId, branch, branchId, todayStr]))}
+  </>);
 }
