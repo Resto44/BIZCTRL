@@ -26,6 +26,8 @@ import { useRole, ROLES } from '@/lib/RoleContext';
 import { format } from 'date-fns';
 // Summary and export/PDF code are not needed to enter a closing.
 const CustomerCollections = lazy(() => import('@/components/sales/CustomerCollections'));
+const CashRegister = lazy(() => import('@/components/sales/CashRegister'));
+const POSReconciliation = lazy(() => import('@/components/sales/POSReconciliation'));
 const DailySummary = lazy(() => import('@/components/sales/DailySummary'));
 import { filterDailySalesRecords, toDailySalesCardRecord } from '@/lib/dailySalesPresentation';
 import { closingSaveErrorMessage, recordClosingOwnerPayment, saveClosingSession } from '@/lib/closing/ClosingRepository';
@@ -647,7 +649,12 @@ export default function Sales() {
         <Suspense fallback={<p role="status" className="py-3 text-sm text-muted-foreground">{t('loading')}</p>}>
         <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <CustomerCollections date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
-          <DailySummary date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
+          <DailySummary date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey}>
+            {(rows, restaurantId, scopeKey) => <>
+              <CashRegister sales={rows} />
+              <POSReconciliation key={scopeKey} sales={rows} restaurantId={restaurantId} />
+            </>}
+          </DailySummary>
         </div>
         </Suspense>
       )}

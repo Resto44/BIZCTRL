@@ -7,8 +7,6 @@
  *  - Operating Result = Total Sales − Approved Purchases − Operating Expenses
  *  - Cash Reconciliation fields are shown separately (no impact on sales)
  */
-import CashRegister from './CashRegister';
-import POSReconciliation from './POSReconciliation';
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { closingVariance, inSummaryBranch } from '@/lib/closing/sessionChecks';
@@ -107,7 +105,7 @@ function SectionCard({ icon: Icon, title, children, color = 'bg-secondary/40' })
   );
 }
 
-export default function DailySummary({ date, branch }) {
+export default function DailySummary({ date, branch, children }) {
   const { lang, currency } = useLanguage();
   const lbl = LABELS[lang] || LABELS.en;
   const { activeRestaurant, branches } = useTenant();
@@ -260,7 +258,6 @@ export default function DailySummary({ date, branch }) {
         <SummaryRow label={lbl.customer_debt_balance} value={metrics.customerDebtBalance} currency={currency} indent color="text-amber-700" />
       </SectionCard>
     </div>
-    <CashRegister sales={daySales} />
-    <POSReconciliation key={JSON.stringify([restaurantId,branch,branchId,todayStr])} sales={daySales} restaurantId={restaurantId} />
+    {children(daySales, restaurantId, JSON.stringify([restaurantId, branch, branchId, todayStr]))}
   </>);
 }
