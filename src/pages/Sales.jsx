@@ -145,6 +145,7 @@ export default function Sales() {
     [
       ['sales'],
       ['daily_sales'],
+      ['closing_daily_summary'],
       ['quick_closing_automatic_sources'],
       ['daily_sales_history'],
       ['daily_sales_network'],

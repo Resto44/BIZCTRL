@@ -1947,14 +1947,14 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   // Save returns immediately to Daily Sales via onSubmit callback.
 
   return (
-    <form id="erp-sales-closing-form" ref={formRef} onKeyDown={event => {
+    <form id="erp-sales-closing-form" ref={formRef} onSubmit={handleSubmit} noValidate onKeyDown={event => {
       // Enter in an input must never implicitly activate Save Draft.
       if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing ||
           !(event.target instanceof HTMLInputElement) || event.target.form !== event.currentTarget ||
           event.target.getAttribute('role') === 'combobox') return;
       event.preventDefault();
       if (!event.repeat && closingStep < 2) goToClosingStep(closingStep + 1);
-    }} onSubmit={handleSubmit} noValidate className="min-w-0">
+    }} className="min-w-0">
       <StickyClosingTotal active={workspaceTabActive} totalSales={totalSales} currency={currency} lang={lang} />
       {!initial?.id && <p className="mb-3 rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-800" data-testid="incremental-closing-hint">{lang === 'fa' ? 'فقط فروش این نوبت را وارد کنید. داشبورد مجموع تمام کلوزینگ‌های امروز را نشان می‌دهد.' : lang === 'ar' ? 'أدخل مبيعات هذه الجلسة فقط. تعرض لوحة التحكم مجموع إقفالات اليوم.' : 'Enter sales for this session only. The dashboard adds all of today’s closings.'}</p>}
       {!initial?.id && priorClosings > 0 && <p role="status" data-testid="prior-shift-closings" data-i18n-skip="true" className="mx-2 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">

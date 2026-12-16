@@ -29,3 +29,20 @@ export function completeClosingAmount(value) {
   return /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw) &&
     Number.isSafeInteger(Math.round(Number(raw) * 100));
 }
+
+export function closingVariance(rows) {
+  let shortage = 0, overage = 0;
+  for (const row of rows) {
+    if (row.closing_state !== 'finalized') continue;
+    const cents = Math.round(Number(row.cash_difference ?? 0) * 100);
+    if (cents < 0) shortage -= cents;
+    if (cents > 0) overage += cents;
+  }
+  return { cashShortage: shortage / 100, cashOverage: overage / 100 };
+}
+
+export function inSummaryBranch(row, branch, branchId) {
+  if (branch === 'all') return true;
+  if (!branchId || !branch) return false;
+  return row.branch_id ? row.branch_id === branchId : (row.branch_key ?? row.branch) === branch;
+}
