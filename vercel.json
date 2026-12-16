@@ -63,46 +63,7 @@
       ]
     }
   ],
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "^(?:www\\.mybizctrl\\.site|base44-rest-ctrl(?:-[a-z0-9-]+)?\\.vercel\\.app)$"
-        }
-      ],
-      "destination": "https://mybizctrl.site/",
-      "statusCode": 301,
-      "missing": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
-        }
-      ]
-    },
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "^(?:www\\.mybizctrl\\.site|base44-rest-ctrl(?:-[a-z0-9-]+)?\\.vercel\\.app)$"
-        }
-      ],
-      "destination": "https://mybizctrl.site/:path*",
-      "statusCode": 301,
-      "missing": [
-        {
-          "type": "header",
-          "key": "host",
-          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
-        }
-      ]
-    }
-  ],
+  "redirects": [],
   "rewrites": [
     {
       "source": "/(.*)",
