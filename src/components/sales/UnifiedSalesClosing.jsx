@@ -1,3 +1,4 @@
+import { exceededCustomerCredit, completeClosingAmount } from '@/lib/closing/sessionChecks';
 import { useClosingTranslation } from '@/lib/closing/useClosingTranslation';
 import { closingExpenseContext } from '@/lib/dailySalesPresentation';
 import { loadClosingCashContext } from '@/lib/closing/ClosingCashContext';
@@ -334,7 +335,7 @@ const DriverSalesSourceCard = memo(DriverSalesSourceCardView);
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
-export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNewClosing, onSessionContextChange, onOpenExistingClosing, onRecordOwnerPayment, isOpeningNewClosing = false }) {
+export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNewClosing, onSessionContextChange, onOpenExistingClosing, onRecordOwnerPayment, isOpeningNewClosing = false, priorClosings = 0 }) {
   const closingTr = useClosingTranslation();
   const { currency, lang, t } = useLanguage();
   const { user } = useAuth();
@@ -557,7 +558,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     const baseCash = initial?.id
       ? storedCash - salesSourceAmountForBucket(initial, 'cash')
       : storedCash;
-    return Number.isFinite(baseCash) && baseCash ? String(Math.max(0, baseCash)) : '';
+    return Number.isFinite(baseCash) && baseCash ? String(Math.max(0, Math.round(baseCash * 100) / 100)) : '';
   });
 
   // ── Cash Reconciliation inputs ────────────────────────────────────────────
@@ -1368,6 +1369,8 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     : null;
   const ownerSettlementPaymentApplied = Math.max(0, Number(activeOwnerSettlement?.owner_payment_amount) || 0);
   // ── Closing calculations sourced from the selected ERP scope ──────────────
+  const cashInputValid = useAutomaticSales || cashSalesInput === '' || completeClosingAmount(cashSalesInput);
+  const limitExceededEntry = !creditPosted && exceededCustomerCredit(customerCreditSales);
   const manualCashSales = Math.max(0, Number(cashSalesInput) || 0);
   const manualNetworkTotal = asRecordArray(posEntries).reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
   const manualCreditTotal = asRecordArray(customerCreditSales).reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
@@ -1398,7 +1401,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   const opening = openingReviewRequired ? null : Number(cashLedgerContext.opening_cash ?? openingCash) || 0;
   // Blank / incomplete numeric input is not a physical count. 0 is valid only
   // when the operator actually typed zero; never coerce an empty count to zero.
-  const hasValidActualCount = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(String(actualCashCount));
+  const hasValidActualCount = completeClosingAmount(actualCashCount);
   const actualCount = hasValidActualCount && Number.isFinite(Number(actualCashCount))
     ? Number(actualCashCount) : null;
   const ownerContrib = 0;
@@ -1521,14 +1524,14 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     {
       key: 'cash',
       label: 'Cash Totals Valid',
-      passed: cashSales >= 0,
-      message: `${currency}\u00A0${cashSales.toLocaleString()}`,
+      passed: cashInputValid && cashSales >= 0,
+      message: !cashInputValid ? (lang === 'fa' ? 'مبلغ نقد را کامل وارد کنید.' : lang === 'ar' ? 'أكمل مبلغ المبيعات النقدية.' : 'Complete the cash amount.') : `${currency}\u00A0${cashSales.toLocaleString()}`,
     },
     {
       key: 'creditLimit',
       label: 'Credit Limits Not Exceeded',
-      passed: creditPosted || !customerCreditSales.some((entry) => (Number(entry.amount) || 0) > (Number(entry.available_credit) || 0)),
-      message: 'All credit sales are within the latest available credit shown.',
+      passed: !limitExceededEntry,
+      message: limitExceededEntry ? (lang === 'fa' ? 'مجموع نسیهٔ مشتری از سقف اعتبار بیشتر است.' : lang === 'ar' ? 'إجمالي المبيعات الآجلة للعميل يتجاوز الرصيد المتاح.' : 'Combined credit sales exceed this customer’s available credit.') : 'Credit available.',
     },
     {
       key: 'cashBalance',
@@ -1542,7 +1545,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       passed: !!form.date && !!form.branch && customClosingFields.every((field) => !field.is_required || hasCustomClosingFieldValue(field)),
       message: form.date || 'Date required',
     },
-  ], [expenseContextReady, expenseContextMessage, form, automaticClosingUnavailable, cashLedgerUnavailable, cashContextReady, openingReviewRequired, ledgerOverdrawn, useAutomaticSales, cashierDisplayName, effectiveCashierId, approvedPurchasesForDate, posEntries, posDevices, posLoading, posUnavailable, duplicateNetworkAccount, networkDuplicateMessage, lang, closingTr, creditPosted, customerCreditSales, customClosingFields, customClosingFieldValues, hasCustomClosingFieldValue, cashSales, cashSalesSourcesMatched, networkTotal, creditTotal, actualCount, remainingDifference, requiresCashReconciliation, currency]);
+  ], [cashInputValid, limitExceededEntry, expenseContextReady, expenseContextMessage, form, automaticClosingUnavailable, cashLedgerUnavailable, cashContextReady, openingReviewRequired, ledgerOverdrawn, useAutomaticSales, cashierDisplayName, effectiveCashierId, approvedPurchasesForDate, posEntries, posDevices, posLoading, posUnavailable, duplicateNetworkAccount, networkDuplicateMessage, lang, closingTr, creditPosted, customerCreditSales, customClosingFields, customClosingFieldValues, hasCustomClosingFieldValue, cashSales, cashSalesSourcesMatched, networkTotal, creditTotal, actualCount, remainingDifference, requiresCashReconciliation, currency]);
 
   const allValid = useMemo(() => validations.every(v => v.passed), [validations]);
   const networkCounterTotal = baseNetworkTotal;
@@ -1607,7 +1610,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       const amount = Number(entry.amount);
       return (Boolean(entry.amount) && !validCreditAmount(entry.amount)) || !Number.isFinite(amount) || amount < 0 || (amount > 0 && !entry.customer_id);
     });
-    const limitExceededEntry = !creditPosted && customerCreditSales.find((entry) => (Number(entry.amount) || 0) > (Number(entry.available_credit) || 0));
+
     const pendingPaymentEntry = customerCreditSales.find((entry) => (Number(entry.payment_amount) || 0) > 0);
     /** @type {Record<string, string>} */
     const nextErrors = {};
@@ -1627,6 +1630,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
         return new Set(ids).size !== ids.length;
       });
     if (!validClosingNetworkEntries(posEntries, posDevices) || (manualNetworkTotal > 0 && (posLoading || posUnavailable))) nextErrors.pos = duplicateNetworkAccount ? networkDuplicateMessage : 'Choose an active branch network account for each card amount.';
+    if (!cashInputValid) nextErrors.cashSales = 'Complete the cash amount.';
     if (!form.date) nextErrors.date = 'Date is required.';
     if (!form.branch) nextErrors.branch = 'Branch is required.';
     if (!form.shift) nextErrors.shift = 'Shift is required.';
@@ -1654,6 +1658,9 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
       if (['actualCash', 'reconciliation'].includes(firstError)) {
         setClosingStep(1);
         requestAnimationFrame(() => focusField(firstError === 'reconciliation' ? 'actualCash' : firstError));
+      } else if (firstError === 'cashSales') {
+        setClosingStep(0);
+        requestAnimationFrame(() => focusField('cashSales'));
       } else if (firstError === 'pos' || firstError === 'sales_notes') {
         setClosingStep(0);
         requestAnimationFrame(() => document.getElementById(firstError === 'pos' ? 'quick-closing-pos' : 'offline-sales-reference')?.scrollIntoView({behavior:'smooth',block:'center'}));
@@ -1680,17 +1687,8 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
     const createdBy = user?.email || ownerFilter?.created_by || '';
     const tenantId = activeRestaurant?.id || user?.organization_id || user?.restaurant_id || '';
 
-    console.log('[UnifiedSalesClosing] handleSubmit started');
-    console.log('[UnifiedSalesClosing] isManager:', isManager);
-    console.log('[UnifiedSalesClosing] cashierId:', cashierId);
-    console.log('[UnifiedSalesClosing] customerId:', customerId);
-    console.log('[UnifiedSalesClosing] posDeviceId:', posDeviceId);
-    console.log('[UnifiedSalesClosing] activeRestaurant:', activeRestaurant?.id);
-    console.log('[UnifiedSalesClosing] branchId:', branchId);
-    console.log('[UnifiedSalesClosing] createdBy:', createdBy);
 
     if (!activeRestaurant?.id || !branchId || !createdBy) {
-      console.log('[UnifiedSalesClosing] FAILED: Missing core IDs');
       toast.error(closingTr('An active business, branch, and authenticated user are required to close sales.'));
       return;
     }
@@ -1704,21 +1702,18 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
 
     // Cashier is always required for all roles
     if (!cashierId) {
-      console.log('[UnifiedSalesClosing] FAILED: No cashier ID');
       toast.error(closingTr('A cashier must be assigned to close sales.'));
       return;
     }
 
     // Note: customerId and posDeviceId are allowed to be null if none exist in the branch.
     // The DB should handle nulls or use its own defaults.
-    console.log('[UnifiedSalesClosing] Proceeding with save...');
 
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
       // The transactional finalization RPC validates canonical credit under lock.
       // An extra display refresh here cannot change the submitted form snapshot.
-      console.log('[UnifiedSalesClosing] Building payload...');
       // The credit source is saved as a regular sales-source snapshot for audit
       // and revenue presentation; the corresponding outstanding balance is
       // created only by the server as a customer receivable.
@@ -1838,7 +1833,6 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
         restaurant_id: activeRestaurant?.id || null,
       };
 
-      console.log('[UnifiedSalesClosing] Calling onSubmit(payload)...');
       const saved = await onSubmit(payload);
       setFundingPlan(null);
       setSavedClosing(saved || { id: initial?.id || null, status: 'saved' });
@@ -1850,12 +1844,11 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
         // Draft stays editable: refresh the ledger before allowing finalization.
         await refetchCashLedger();
       }
-      console.log('[UnifiedSalesClosing] onSubmit(payload) SUCCESS');
 
     } catch (err) {
       const details = closingErrorDetails(err);
       const userMessage = err?.userMessage || 'The Closing service could not complete this request. Please retry using the reference shown below.';
-      console.error('[UnifiedSalesClosing] Sales Closing request failed', details);
+      console.error('[UnifiedSalesClosing] Sales Closing request failed', details.code);
       setRuntimeError({ ...details, userMessage });
       if (details?.code === 'CLOSING_ALREADY_EXISTS') {
         setInlineErrors({ duplicate: userMessage });
@@ -1954,9 +1947,19 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   // Save returns immediately to Daily Sales via onSubmit callback.
 
   return (
-    <form id="erp-sales-closing-form" ref={formRef} onSubmit={handleSubmit} noValidate className="min-w-0">
+    <form id="erp-sales-closing-form" ref={formRef} onKeyDown={event => {
+      // Enter in an input must never implicitly activate Save Draft.
+      if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing ||
+          !(event.target instanceof HTMLInputElement) || event.target.form !== event.currentTarget ||
+          event.target.getAttribute('role') === 'combobox') return;
+      event.preventDefault();
+      if (!event.repeat && closingStep < 2) goToClosingStep(closingStep + 1);
+    }} onSubmit={handleSubmit} noValidate className="min-w-0">
       <StickyClosingTotal active={workspaceTabActive} totalSales={totalSales} currency={currency} lang={lang} />
       {!initial?.id && <p className="mb-3 rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-800" data-testid="incremental-closing-hint">{lang === 'fa' ? 'فقط فروش این نوبت را وارد کنید. داشبورد مجموع تمام کلوزینگ‌های امروز را نشان می‌دهد.' : lang === 'ar' ? 'أدخل مبيعات هذه الجلسة فقط. تعرض لوحة التحكم مجموع إقفالات اليوم.' : 'Enter sales for this session only. The dashboard adds all of today’s closings.'}</p>}
+      {!initial?.id && priorClosings > 0 && <p role="status" data-testid="prior-shift-closings" data-i18n-skip="true" className="mx-2 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
+        {lang === 'fa' ? `کلوزینگ‌های نهایی این شعبه در همین تاریخ و شیفت: ${priorClosings}. فروش قبلی را دوباره وارد نکنید.` : lang === 'ar' ? `الإقفالات المعتمدة لهذا الفرع في نفس التاريخ والوردية: ${priorClosings}. لا تُدخل المبيعات السابقة مرة أخرى.` : `Finalized closings for this branch, date and shift: ${priorClosings}. Do not re-enter previous sales.`}
+      </p>}
       {/* Embedded in the ERP page scroller: a second momentum scroller with
           percentage height can clip expanded content on iOS after keyboard use. */}
       <div id="sales-closing-workspace" className="min-w-0">
@@ -1986,7 +1989,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
           <header className="flex items-center justify-between gap-2 px-1 py-1" data-testid="closing-compact-header">
             <div className="min-w-0">
               <h1 className="text-lg font-black tracking-tight text-slate-950 sm:text-2xl">{lang === 'fa' ? 'بستن فروش روزانه' : lang === 'ar' ? 'إقفال المبيعات' : closingTr('Sales Closing')}</h1>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500 sm:text-xs" title={`${closingBranchLabel} · ${closingTr(form.shift)} · ${form.date}`}>{closingBranchLabel} · {closingTr(form.shift) || closingTr('Shift')} · {form.date}</p>
+              <p className="mt-0.5 break-words text-[11px] font-medium text-slate-500 sm:text-xs" title={`${closingBranchLabel} · ${closingTr(form.shift)} · ${form.date}`}>{closingBranchLabel} · {closingTr(form.shift) || closingTr('Shift')} · {form.date}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button type="button" variant="outline" size="sm" className="min-h-10 gap-1 rounded-xl px-2 text-xs sm:px-3" onClick={() => openDetails('context')} aria-label={closingTr("Advanced Closing Details")} data-testid="closing-open-advanced"><ClipboardCheck className="h-4 w-4" />{lang === 'fa' ? 'جزئیات' : lang === 'ar' ? 'التفاصيل' : closingTr('Details')}</Button>
@@ -2045,7 +2048,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
               <div data-testid="offline-sales-audit" className="space-y-3">
                 <section data-testid="closing-cash-sales-card" className="min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3">
                   <div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><Banknote className="h-5 w-5" /></span><div className="min-w-0"><Label htmlFor="quick-closing-cashSales" className="block text-sm font-black text-slate-900">{ux('Cash sales','المبيعات النقدية','فروش نقدی')}</Label><p className="text-xs leading-4 text-slate-600">{ux('Before payments; not the drawer balance.','قبل المدفوعات؛ وليس رصيد الصندوق.','قبل از پرداخت‌ها؛ نه مانده صندوق.')}</p></div></div>
-                  <ClosingNumericInput id="quick-closing-cashSales" value={cashSalesInput} onChange={updateCashSales} prefix={currency} disabled={useAutomaticSales || isSubmitting} inputClassName="h-12 min-w-0 border-emerald-200 bg-white text-base font-black" />
+                  <ClosingNumericInput id="quick-closing-cashSales" value={cashSalesInput} error={!cashInputValid && inlineErrors.cashSales} onChange={updateCashSales} prefix={currency} disabled={useAutomaticSales || isSubmitting} inputClassName="h-12 min-w-0 border-emerald-200 bg-white text-base font-black" />
                 </section>
                 <section id="quick-closing-pos" data-testid="closing-network-sales-card" className="min-w-0 space-y-3 rounded-2xl border border-blue-200 bg-blue-50/40 p-3">
                   <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><CreditCard className="h-5 w-5" /></span><div className="min-w-0"><h3 className="text-sm font-black text-slate-900">{ux('Network / card sales','مبيعات الشبكة والبطاقة','فروش شبکه و کارت')}</h3><p className="text-xs leading-4 text-slate-600">{ux('Choose an account, then enter its amount.','اختر الحساب ثم أدخل المبلغ.','ابتدا حساب و سپس مبلغ همان حساب را وارد کنید.')}</p></div></div>

@@ -1,3 +1,4 @@
+import { priorShiftCount } from '@/lib/closing/sessionChecks';
 import { buildClosingTrendIndex } from '@/lib/closingHistoryAnalytics';
 import React, { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ const sameScopeValue = (left, right) => String(left || '').trim() === String(rig
 const salesClosingCashierId = (record) => record?.cashier_id || record?.cashier_employee_id || record?.manager_user_id || null;
 const matchesSalesClosingSession = (record, session) => {
   if (!record || !session) return false;
-  const branchMatches = session.branch_id
+  const branchMatches = record.branch_id && session.branch_id
     ? sameScopeValue(record.branch_id, session.branch_id)
     : sameScopeValue(record.branch, session.branch);
   const recordCashierId = salesClosingCashierId(record);
@@ -597,8 +598,11 @@ export default function Sales() {
     }
   };
 
+  const priorClosings = useMemo(() => isError || isLoading || selectedBranchId !== sessionContext?.branch_id
+    ? 0 : priorShiftCount(asRecordArray(salesData), activeRestaurant?.id, sessionContext),
+  [isError, isLoading, selectedBranchId, sessionContext, salesData, activeRestaurant?.id]);
   const activeFilterCount = [
-    filters.branch !== 'all', filters.from, filters.to, filters.minTotal, filters.maxTotal,
+    isAllBranches && filters.branch !== 'all', filters.from, filters.to, filters.minTotal, filters.maxTotal,
   ].filter(Boolean).length;
 
   return (
@@ -613,15 +617,15 @@ export default function Sales() {
             <Button
               size="sm"
               variant={showFinancialPanel ? 'default' : 'outline'}
-              onClick={() => setShowFinancialPanel(v => !v)}
+              aria-expanded={showFinancialPanel} onClick={() => setShowFinancialPanel(v => !v)}
               className="flex-1 sm:flex-none"
             >
-              <BarChart3 className="w-4 h-4 mr-1" /> History Summary
+              <BarChart3 className="w-4 h-4 mr-1" /> {lang === 'fa' ? 'خلاصهٔ امروز' : lang === 'ar' ? 'ملخص اليوم' : "Today’s summary"}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setShowFilters(v => !v)} className="relative flex-none" aria-label="Filter closing history">
+            <Button size="sm" variant="outline" onClick={() => setShowFilters(v => !v)} className="relative flex-none" aria-expanded={showFilters} aria-label="Filter closing history">
               <SlidersHorizontal className="w-4 h-4" />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-primary text-primary-foreground text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
+                <span className="absolute top-0 end-0 bg-primary text-primary-foreground text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
                   {activeFilterCount}
                 </span>
               )}
@@ -633,21 +637,11 @@ export default function Sales() {
         }
       />
 
-      {(showForm || editing) && (
-        <section aria-label="Sales Closing" className="mb-4 min-w-0 rounded-2xl border border-border bg-background shadow-sm">
-          <UnifiedSalesClosing
-            key={editing?.id || `new-closing-${newClosingInstance}-${selectedBranchId || 'none'}-${selectedBranchKey || 'none'}`}
-            initial={editing || newClosingDefaults || undefined}
-            onSubmit={handleSave}
-            onCancel={() => { setEditing(null); setNewClosingDefaults(null); setShowForm(false); }}
-            onOpenExistingClosing={record => { setNewClosingDefaults(null); setEditing(record); setShowForm(false); }}
-            onNewClosing={openNewClosing}
-            onSessionContextChange={updateClosingSessionContext}
-            onRecordOwnerPayment={handleOwnerSettlementPayment}
-            isOpeningNewClosing={isOpeningNewClosing}
-          />
-        </section>
-      )}
+        {showFilters && (
+          <div className="mb-3 w-full max-w-md">
+            <SalesFilterSidebar branchLocked={!isAllBranches} filters={filters} onChange={setFilters} onClose={() => setShowFilters(false)} />
+          </div>
+        )}
 
       {/* Financial Panel — toggled by Summary button */}
       {showFinancialPanel && (
@@ -661,15 +655,26 @@ export default function Sales() {
         </Suspense>
       )}
 
+      {(showForm || editing) && (
+        <section aria-label="Sales Closing" className="mb-4 min-w-0 rounded-2xl border border-border bg-background shadow-sm">
+          <UnifiedSalesClosing
+            key={editing?.id || `new-closing-${newClosingInstance}-${selectedBranchId || 'none'}-${selectedBranchKey || 'none'}`}
+            initial={editing || newClosingDefaults || undefined}
+            priorClosings={priorClosings}
+            onSubmit={handleSave}
+            onCancel={() => { setEditing(null); setNewClosingDefaults(null); setShowForm(false); }}
+            onOpenExistingClosing={record => { setNewClosingDefaults(null); setEditing(record); setShowForm(false); }}
+            onNewClosing={openNewClosing}
+            onSessionContextChange={updateClosingSessionContext}
+            onRecordOwnerPayment={handleOwnerSettlementPayment}
+            isOpeningNewClosing={isOpeningNewClosing}
+          />
+        </section>
+      )}
+
       {linked?.event?.entity==='daily_sales' && linked.record && <SalesListItem key={`notification-${linked.event.id}`} sale={toDailySalesCardRecord(linked.record)} trend={closingTrends.get(linked.record.id)} record={linked.record} expanded onToggleExpanded={null} onEdit={(sale)=>{if(isDriverSale(sale) && !canManageDriverSales) return;setNewClosingDefaults(null);setEditing(sale);setShowForm(false);}} onExport={()=>setShowExport(true)} onDelete={null} selected={false} onToggleSelect={null}/>}
 
       <div className="flex flex-col md:flex-row gap-4">
-        {showFilters && (
-          <div className="w-full md:w-56 flex-shrink-0">
-            <SalesFilterSidebar filters={filters} onChange={setFilters} onClose={() => setShowFilters(false)} />
-          </div>
-        )}
-
         <div className="flex-1 min-w-0 w-full">
           <ClosingHistoryToolbar
             records={historyScopeRecords}

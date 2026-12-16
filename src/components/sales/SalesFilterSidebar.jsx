@@ -8,7 +8,7 @@ import { X, Filter } from 'lucide-react';
 import { useTenant } from '@/lib/TenantContext';
 import { format, subDays, startOfMonth } from 'date-fns';
 
-export default function SalesFilterSidebar({ filters, onChange, onClose }) {
+export default function SalesFilterSidebar({ filters, onChange, onClose, branchLocked = false }) {
   const { branches, isManager } = useTenant();
 
   const presets = [
@@ -19,7 +19,7 @@ export default function SalesFilterSidebar({ filters, onChange, onClose }) {
   ];
 
   const handleReset = () => {
-    onChange({ branch: 'all', from: '', to: '', minTotal: '', maxTotal: '' });
+    onChange({ branch: branchLocked ? filters.branch : 'all', from: '', to: '', minTotal: '', maxTotal: '' });
   };
 
   return (
@@ -37,7 +37,7 @@ export default function SalesFilterSidebar({ filters, onChange, onClose }) {
       {/* Branch */}
       <div className="space-y-1.5">
         <Label className="text-xs">Branch</Label>
-        <Select value={filters.branch} onValueChange={(v) => onChange({ ...filters, branch: v })}>
+        <Select disabled={branchLocked} value={filters.branch} onValueChange={(v) => onChange({ ...filters, branch: v })}>
           <SelectTrigger className="h-8 text-xs">
             <SelectValue placeholder="All branches" />
           </SelectTrigger>
