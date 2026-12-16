@@ -7,6 +7,8 @@
  *  - Operating Result = Total Sales − Approved Purchases − Operating Expenses
  *  - Cash Reconciliation fields are shown separately (no impact on sales)
  */
+import CashRegister from './CashRegister';
+import POSReconciliation from './POSReconciliation';
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { closingVariance, inSummaryBranch } from '@/lib/closing/sessionChecks';
@@ -133,7 +135,7 @@ export default function DailySummary({ date, branch }) {
       };
       const exact = { count: /** @type {const} */ ('exact') };
       const [sales, collections, invoices, debts, expenses] = await Promise.all([
-        read(() => supabase.from('daily_sales').select('id,branch,branch_id,restaurant_cash,cash,restaurant_network,network,credit,cash_difference,owner_cash_injection,closing_state', exact)
+        read(() => supabase.from('daily_sales').select('id,branch,branch_id,opening_cash,expected_cash,actual_cash,cash_status,shift,cashier_name,cash_notes,sales_notes,manager_approval,manager_approved_by,session_closed_at,created_date,pos_entries_json,restaurant_network_account_id,restaurant_cash,cash,restaurant_network,network,credit,cash_difference,owner_cash_injection,closing_state', exact)
           .eq('closing_state','finalized').or(`business_date.eq.${todayStr},and(business_date.is.null,date.eq.${todayStr})`)),
         read(() => supabase.from('customer_collections').select('id,branch,branch_id,amount', exact).eq('date',todayStr)),
         read(() => supabase.from('supplier_invoices').select('id,branch,branch_id,total_amount,paid_amount,date,status', exact)
@@ -193,7 +195,7 @@ export default function DailySummary({ date, branch }) {
   if (!ready || summary.isError) return <p role="alert">{lang === 'fa' ? 'خلاصهٔ روز در دسترس نیست.' : lang === 'ar' ? 'ملخص اليوم غير متاح.' : 'Daily summary unavailable.'}</p>;
   if (!summary.data) return <p role="status">{lang === 'fa' ? 'در حال بارگذاری…' : lang === 'ar' ? 'جار التحميل…' : 'Loading summary…'}</p>;
 
-  return (
+  return (<>
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <BarChart3 className="w-4 h-4 text-primary" />
@@ -258,5 +260,7 @@ export default function DailySummary({ date, branch }) {
         <SummaryRow label={lbl.customer_debt_balance} value={metrics.customerDebtBalance} currency={currency} indent color="text-amber-700" />
       </SectionCard>
     </div>
-  );
+    <CashRegister sales={daySales} />
+    <POSReconciliation key={JSON.stringify([restaurantId,branch,branchId,todayStr])} sales={daySales} restaurantId={restaurantId} />
+  </>);
 }

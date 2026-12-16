@@ -27,8 +27,6 @@ import { format } from 'date-fns';
 // Summary and export/PDF code are not needed to enter a closing.
 const CustomerCollections = lazy(() => import('@/components/sales/CustomerCollections'));
 const DailySummary = lazy(() => import('@/components/sales/DailySummary'));
-const CashRegister = lazy(() => import('@/components/sales/CashRegister'));
-const POSReconciliation = lazy(() => import('@/components/sales/POSReconciliation'));
 import { filterDailySalesRecords, toDailySalesCardRecord } from '@/lib/dailySalesPresentation';
 import { closingSaveErrorMessage, recordClosingOwnerPayment, saveClosingSession } from '@/lib/closing/ClosingRepository';
 import { dailyClosingDefaults } from '@/lib/closing/CashReconciliationLedger';
@@ -650,8 +648,6 @@ export default function Sales() {
         <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <CustomerCollections date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
           <DailySummary date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
-          <CashRegister date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
-          <POSReconciliation date={todayStr} branch={isAllBranches ? filters.branch : selectedBranchKey} />
         </div>
         </Suspense>
       )}

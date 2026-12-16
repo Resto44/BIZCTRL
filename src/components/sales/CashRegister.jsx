@@ -8,11 +8,11 @@
  * These figures do NOT affect Sales Total.
  */
 import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+
+
 import { useLanguage } from '@/lib/LanguageContext';
-import { useTenant } from '@/lib/TenantContext';
-import { format } from 'date-fns';
+
+
 import {
   Banknote, CheckCircle2, TrendingDown, TrendingUp, Lock,
   Clock, User, ShieldCheck, SunMedium, Moon, Scale
@@ -137,7 +137,7 @@ function ShiftCard({ sale, currency, lbl }) {
   const expectedCash     = Number(sale.expected_cash ?? 0);
   const actualCash       = Number(sale.actual_cash ?? 0);
   // Cash Difference = Actual − Expected
-  const cashDiff         = actualCash - expectedCash;
+  const cashDiff         = Math.round(actualCash * 100 - expectedCash * 100) / 100;
   const cashShortage     = Number(sale.cash_shortage_amount) || Math.max(0, -cashDiff);
   const cashOverage      = Number(sale.cash_overage_amount)  || Math.max(0, cashDiff);
   const ownerContrib     = Number(sale.owner_cash_injection || 0);
@@ -225,30 +225,16 @@ function ShiftCard({ sale, currency, lbl }) {
   );
 }
 
-export default function CashRegister({ date, branch }) {
-  const { language, currency } = useLanguage();
-  const lbl = LABELS[language] || LABELS.en;
-  const { ownerFilter } = useTenant();
-  const todayStr = date || format(new Date(), 'yyyy-MM-dd');
-
-  const { data: sales = [], isLoading } = useQuery({
-    queryKey: ['sales_daily', ownerFilter, todayStr],
-    queryFn: () => base44.entities.DailySales.filter({ ...(ownerFilter || {}), date: todayStr }, '-date', 100),
-    enabled: !!(ownerFilter?.created_by || ownerFilter?.branch),
-    staleTime: 15000,
-  });
-
-  const filteredSales = useMemo(() => {
-    const filtered = (!branch || branch === 'all')
-      ? sales
-      : sales.filter(s => s.branch === branch);
-    return filtered.sort((a, b) => new Date(a.created_date || 0).getTime() - new Date(b.created_date || 0).getTime());
-  }, [sales, branch]);
+export default function CashRegister({ sales }) {
+  const { lang, currency } = useLanguage();
+  const lbl = LABELS[lang] || LABELS.en;
+  const filteredSales = useMemo(() => [...sales].sort((a,b) =>
+    Date.parse(a.session_closed_at || a.created_date) - Date.parse(b.session_closed_at || b.created_date)), [sales]);
 
   // Daily totals — cash sales revenue (NOT closing-opening diff)
   const dailyTotals = useMemo(() => {
     return filteredSales.reduce((acc, sale) => {
-      const cashSalesRevenue = Number(sale.restaurant_cash || sale.cash || 0);
+      const cashSalesRevenue = Number(sale.restaurant_cash ?? sale.cash ?? 0);
       return {
         totalCashSales: acc.totalCashSales + cashSalesRevenue,
         latestActual: Number(sale.actual_cash ?? 0),
@@ -268,9 +254,7 @@ export default function CashRegister({ date, branch }) {
       <div className="p-3 space-y-3">
         <p className="text-[10px] text-muted-foreground text-center italic">{lbl.read_only_note}</p>
 
-        {isLoading ? (
-          <p className="text-xs text-muted-foreground text-center py-4">Loading...</p>
-        ) : filteredSales.length === 0 ? (
+        {filteredSales.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">{lbl.no_data}</p>
         ) : (
           <>

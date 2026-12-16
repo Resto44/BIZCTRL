@@ -46,3 +46,37 @@ export function inSummaryBranch(row, branch, branchId) {
   if (!branchId || !branch) return false;
   return row.branch_id ? row.branch_id === branchId : (row.branch_key ?? row.branch) === branch;
 }
+
+// Allocate only what the finalized network total supports. Source payments
+// without a device must not be attributed to an arbitrary card terminal.
+export function networkSummary(rows) {
+  const totals = new Map();
+  const add = (id, cents) => {
+    if (cents > 0) totals.set(id, (totals.get(id) || 0) + cents);
+  };
+  for (const sale of rows) {
+    if (sale.closing_state !== 'finalized') continue;
+    const total = Math.round(Number(sale.restaurant_network ?? sale.network ?? 0) * 100);
+    let entries = sale.pos_entries_json;
+    if (typeof entries === 'string') {
+      try { entries = JSON.parse(entries); } catch { entries = null; }
+    }
+    const parts = (Array.isArray(entries) ? entries : []).map(e => ({
+      id: e?.network_account_id || e?.device_id || 'unassigned',
+      amount: Math.round(Number(e?.amount) * 100),
+    })).filter(e => e.amount > 0);
+    const allocated = parts.reduce((sum, e) => sum + e.amount, 0);
+    if (!parts.length) add(sale.restaurant_network_account_id || 'unassigned', total);
+    else if (allocated > total) add('unassigned', total);
+    else {
+      parts.forEach(e => add(e.id, e.amount));
+      add('unassigned', total - allocated);
+    }
+  }
+  return Object.fromEntries(Array.from(totals, ([id, cents]) => [id, cents / 100]));
+}
+
+export function networkDifference(actual, expected) {
+  if (!completeClosingAmount(actual)) return null;
+  return (Math.round(Number(actual) * 100) - Math.round(expected * 100)) / 100;
+}
