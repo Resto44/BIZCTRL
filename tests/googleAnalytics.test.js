@@ -87,3 +87,35 @@ it('routes one completed owner signup to GA4 when Ads loaded first', () => {
   expect(doc.head.appendChild).not.toHaveBeenCalled();
   expect(commands()[0]).toEqual(['consent', 'update', { analytics_storage: 'denied' }]);
 });
+
+describe('social traffic attribution', () => {
+  it.each([
+    ['?utm_source=ig&utm_medium=paid_social&email=secret', '', 'instagram', 'paid_social'],
+    ['', 'https://l.facebook.com/secret', 'facebook', 'social'],
+    ['?ttclid=secret', '', 'tiktok', 'social'],
+    ['', 'https://youtu.be/secret', 'youtube', 'social'],
+    ['?utm_source=snapchat', '', 'snapchat', 'social'],
+  ])('attributes %s %s once', (search, referrer, source, medium) => {
+    const { win, doc } = setup();
+    win.location.search = search;
+    doc.referrer = referrer;
+    const tracker = createAnalytics({ window: win, document: doc, production: true, measurementId: 'G-TEST' });
+    tracker.update('/');
+    tracker.update('/');
+    tracker.update('/erp-register');
+    const events = win.dataLayer.filter(c => c[0] === 'event');
+    expect(events.filter(c => c[1] === 'page_view')).toHaveLength(2);
+    expect(events.filter(c => c[1] === 'social_visit')).toHaveLength(1);
+    expect(events[0][2]).toMatchObject({ campaign_source: source, campaign_medium: medium });
+    expect(JSON.stringify(win.dataLayer)).not.toContain('secret');
+  });
+  it('rejects spoofed referrers and preserves blocked-cookie page views', () => {
+    const { win, doc } = setup();
+    doc.referrer = 'https://notinstagram.com/';
+    Object.defineProperty(doc, 'cookie', { get() { throw Error('blocked'); } });
+    const tracker = createAnalytics({ window: win, document: doc, production: true, measurementId: 'G-TEST' });
+    tracker.update('/');
+    expect(win.dataLayer.filter(c => c[0] === 'event')).toHaveLength(1);
+    expect(JSON.stringify(win.dataLayer)).not.toContain('instagram');
+  });
+});
