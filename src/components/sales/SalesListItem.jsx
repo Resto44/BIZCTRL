@@ -1,3 +1,4 @@
+import { canResumeClosing } from '@/lib/closing/afterClosing';
 import React, { memo, useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,8 @@ export default function SalesListItem({
   const managerName = sale.manager_name || sale.manager_email || sale.created_by || '—';
   const cashierName = sale.cashier_name || managerName;
   const closingState = sale.closing_state || record?.closing_state || 'finalized';
+  const editable = canResumeClosing(record);
+  const viewLabel = lang === 'fa' ? 'مشاهده' : lang === 'ar' ? 'عرض' : 'View';
   const state = statePresentation(closingState);
   const savedMoney = value => value == null || String(value).trim() === '' || !Number.isFinite(Number(value)) ? null : Number(value);
   const expectedCash = savedMoney(sale.expected_cash);
@@ -117,7 +120,7 @@ export default function SalesListItem({
           </div>
 
           <div className="flex shrink-0 items-center gap-0.5">
-            <Button type="button" variant="outline" size="sm" className="hidden h-9 rounded-lg border-primary px-3 text-xs text-primary sm:inline-flex" aria-label="Edit Closing" onClick={() => onEdit?.(record)}>{closingState === 'draft' ? 'Continue' : 'Open Closing'}</Button>
+            {editable ? (<Button type="button" variant="outline" size="sm" className="hidden h-9 rounded-lg border-primary px-3 text-xs text-primary sm:inline-flex" aria-label="Edit Closing" onClick={() => onEdit?.(record)}>{closingState === 'draft' ? 'Continue' : 'Open Closing'}</Button>) : <Button type="button" variant="outline" size="sm" className="hidden sm:inline-flex" onClick={onToggleExpanded} aria-expanded={expanded}>{viewLabel}</Button>}
             <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-expanded={expanded} aria-label={expanded ? 'Collapse Closing details' : 'Expand Closing details'} onClick={onToggleExpanded}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
           </div>
         </div>
@@ -178,10 +181,10 @@ export default function SalesListItem({
               </section>
             )}
 
-            <div className="grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-xl border border-border/70">
+            <div className={`grid ${editable ? "grid-cols-3" : "grid-cols-2"} divide-x divide-border/70 overflow-hidden rounded-xl border border-border/70`}>
               <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-none text-primary" onClick={onToggleExpanded}><ReceiptText className="h-4 w-4" />Details</Button>
               <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-none text-primary" onClick={() => onExport?.(record)}><FileText className="h-4 w-4" />PDF</Button>
-              <Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-none text-primary" aria-label="Edit Closing" onClick={() => onEdit?.(record)}><Pencil className="h-4 w-4" />Edit</Button>
+              {editable && (<Button type="button" variant="ghost" size="sm" className="gap-1.5 rounded-none text-primary" aria-label="Edit Closing" onClick={() => onEdit?.(record)}><Pencil className="h-4 w-4" />Edit</Button>)}
             </div>
           </div>
         )}

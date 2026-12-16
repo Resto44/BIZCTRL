@@ -34,6 +34,7 @@ export function normalizeClosingPayload(payload, requestId) {
 }
 
 const BUSINESS_MESSAGES = {
+  CLOSING_POSTED_READ_ONLY: 'This closing was already posted. Check history before opening a new session.',
   SALES_CLOSING_SESSION_CHANGED: 'Another closing was saved. Reload the drawer balance before confirming this session.',
   SALES_CLOSING_HAS_LATER_SESSION: 'A later closing uses this drawer balance. Open a new session instead of changing the earlier count.',
   CLOSING_FUNDING_PENDING_RETRY: 'The previous confirmation is pending. Keep the original amounts and retry to avoid a duplicate transfer.',
