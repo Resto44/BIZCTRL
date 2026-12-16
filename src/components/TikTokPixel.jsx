@@ -1,4 +1,6 @@
 import { ADS_CHOICE, adsAvailable, syncGoogleAds } from '@/lib/googleAds';
+import { ANALYTICS_CONSENT_KEY, readAnalyticsConsent } from '@/lib/googleAnalytics';
+import { analytics } from '@/lib/analyticsRuntime';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createTikTokPixel, TIKTOK_MARKETING_CONSENT_KEY } from '@/lib/tiktokPixel';
@@ -37,6 +39,7 @@ function privacyOptOut() {
  */
 export default function TikTokPixel() {
   const { pathname, search, hash } = useLocation();
+  const [analyticsChoice, setAnalyticsChoice] = useState(() => readAnalyticsConsent());
   const [choice, setChoice] = useState(savedChoice);
   const [showChoices, setShowChoices] = useState(false);
 
@@ -45,12 +48,16 @@ export default function TikTokPixel() {
       pixel.update(pathname);
       syncGoogleAds();
       setChoice(savedChoice());
+      setAnalyticsChoice(readAnalyticsConsent());
       setShowChoices(false);
     };
     const sync = event => {
       if (event.key === TIKTOK_MARKETING_CONSENT_KEY || event.key === ADS_CHOICE || event.key === null) refresh();
     };
-    const openPreferences = () => setShowChoices(true);
+    const openPreferences = () => {
+      setAnalyticsChoice(readAnalyticsConsent());
+      setShowChoices(true);
+    };
     refresh();
     window.addEventListener('bizctrl:open-marketing-preferences', openPreferences);
     window.addEventListener('storage', sync);
@@ -65,6 +72,16 @@ export default function TikTokPixel() {
   // No marketing banners or scripts without a real Pixel ID and production origin.
   if ((!pixel.enabled && !adsAvailable) || privacyOptOut()) return null;
   if (!showChoices && (pathname !== '/' || choice !== null)) return null;
+
+  function chooseAnalytics(value) {
+    try {
+      window.localStorage.setItem(ANALYTICS_CONSENT_KEY, value);
+      setAnalyticsChoice(value);
+      analytics.update(pathname);
+    } catch {
+      setAnalyticsChoice(readAnalyticsConsent());
+    }
+  }
 
   function choose(value) {
     try {
@@ -88,8 +105,23 @@ export default function TikTokPixel() {
     <section
       role="region"
       aria-label="Marketing tracking preferences"
-      className="fixed bottom-4 left-4 right-4 z-[100] mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 shadow-xl"
+      className="fixed max-h-[85dvh] overflow-y-auto bottom-4 left-4 right-4 z-[100] mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 shadow-xl"
     >
+      {analytics.enabled && (
+        <fieldset className="mb-3 border-b border-slate-200 pb-3">
+          <legend className="font-semibold">Google Analytics cookies</legend>
+          <p className="mt-1">Allow cookies to measure visits and traffic sources? You can change this in Marketing privacy.</p>
+          <div className="mt-2 flex gap-2">
+            {['denied', 'granted'].map(value => (
+              <button key={value} type="button" aria-pressed={analyticsChoice === value}
+                className="rounded-lg border px-4 py-2 aria-pressed:bg-blue-700 aria-pressed:text-white"
+                onClick={() => chooseAnalytics(value)}>
+                {value === 'granted' ? 'Allow analytics' : 'Decline analytics'}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <p className="font-semibold">Marketing measurement choices</p>
       <p className="mt-1 text-slate-700">
         If you allow it, BizCTRL uses TikTok Pixel and Google Ads to measure advertising visits and new owner registrations.
