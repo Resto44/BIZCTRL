@@ -1,3 +1,4 @@
+import { completeClosingAmount } from '@/lib/closing/sessionChecks';
 import TouchWorkspace from '@/components/pos-touch/TouchWorkspace';
 import {useTouchMode,TouchForm,TouchReceiptLines,touchCopy as fixedCopy} from '@/components/pos-touch/TouchPrimitives';
 import { useEffect, useRef, useState } from 'react';
@@ -33,6 +34,7 @@ function Totals({ cart, c, currency }) {
 function CashierDialog({ modal, close, api, lang, c, currency, onReceipt, onPair, onNew, touch=false }) {
   const Form=touch?TouchForm:'form';
   const [values, setValues] = useState({ cashier_name: '', opening_cash: '0', counted_cash: '', notes: '', reason: '', percent: '0', quantity: String(modal.line?.quantity ?? 1), mode: 'cash', cash: String(modal.cart?.net_total ?? 0), card: '0', confirmed: false, reference: '' });
+  const closingShift = useRef(false);
   const [localError, setLocalError] = useState(null);
   const [paper, setPaper] = useState('80mm');
   const [copied, setCopied] = useState(false);
@@ -42,7 +44,16 @@ function CashierDialog({ modal, close, api, lang, c, currency, onReceipt, onPair
   const payment = paymentBreakdown(cart?.net_total, values.mode, values.cash, values.card);
   const titles = { payment: c.pay, quantity: c.quantity, open: c.openShift, close: c.closeShift, discount: c.discount, cancel: c.cancel, receipt: modal.receipt?.transaction_type === 'refund' ? c.refundReceipt : c.receipt, refund: c.refund, display: c.display };
   const submit = async e => {
-    e.preventDefault(); setLocalError(null);
+    e.preventDefault();
+    if (modal.type === 'close') {
+      if (closingShift.current || api.busy || api.pending) return;
+      if (!completeClosingAmount(values.counted_cash)) {
+        setLocalError(lang === 'fa' ? 'مبلغ شمارش‌شده را وارد کنید.' : lang === 'ar' ? 'أدخل المبلغ المعدود.' : 'Enter the counted cash amount.');
+        return;
+      }
+      closingShift.current = true;
+    }
+    setLocalError(null);
     try {
       let result;
       if (modal.type === 'payment') result = await api.command('checkout', { cart_id: cart.id, revision: cart.revision, payment_confirmed: values.confirmed, payments: payment.payments.map(p => ({ ...p, reference: p.payment_method === 'cash' ? null : values.reference })) });
@@ -53,7 +64,7 @@ function CashierDialog({ modal, close, api, lang, c, currency, onReceipt, onPair
       if (modal.type === 'cancel') { await api.command('cancel'); await onNew(); }
       if (modal.type === 'refund') result = await api.command('refund', { cart_id: modal.receipt.cart_id, reason: values.reason, payment_confirmed: values.confirmed });
       if (result?.receipt) onReceipt(result.receipt); else close();
-    } catch (error) { setLocalError(error.message); }
+    } catch (error) { closingShift.current = false; setLocalError(error.message); }
   };
   return <Dialog open onOpenChange={open => { if (!open && !api.busy) close(); }}>
     <DialogContent className={touch?"touch-dialog sm:max-w-xl":"max-h-[90dvh] overflow-y-auto sm:max-w-xl"} dir={lang === 'en' ? 'ltr' : 'rtl'}>

@@ -1,3 +1,4 @@
+import { afterClosing, canResumeClosing } from '@/lib/closing/afterClosing';
 import { priorShiftCount } from '@/lib/closing/sessionChecks';
 import { buildClosingTrendIndex } from '@/lib/closingHistoryAnalytics';
 import React, { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
@@ -169,6 +170,12 @@ export default function Sales() {
     setShowForm(true);
     setNewClosingInstance((value) => value + 1);
   }, [activeRestaurant?.id, qc, selectedBranchId, selectedBranchKey]);
+
+  const saveScope = useRef(null);
+  useEffect(() => {
+    saveScope.current = {};
+    return () => { saveScope.current = null; };
+  }, [activeRestaurant?.id, selectedBranchId, selectedBranchKey, newClosingInstance, editing?.id, showForm]);
 
   const updateClosingSessionContext = useCallback((nextContext) => {
     setSessionContext((current) => {
@@ -511,6 +518,8 @@ export default function Sales() {
   };
 
   const handleSave = async (data, proofUrl, ocr) => {
+    if (editing?.id && !canResumeClosing(editing)) throw new Error('This closing is read-only.');
+    const scopeAtSubmit = saveScope.current;
     const activeBranch = branches.find((branch) => String(branch.id) === String(selectedBranchId));
     const activeBranchKey = activeBranch?.key || activeBranch?.branch_key || null;
     const payloadBranchId = data?.branch_id ? String(data.branch_id) : null;
@@ -544,7 +553,19 @@ export default function Sales() {
     };
     try {
       const saved = await saveClosingSession({ payload, closingId: editing?.id || null });
-      setEditing(saved);
+      const next = afterClosing(saved);
+      if (scopeAtSubmit && saveScope.current === scopeAtSubmit) {
+        if (next) {
+          setEditing(null);
+          setNewClosingDefaults(next);
+          setNewClosingInstance(value => value + 1);
+          setShowForm(true);
+          toast.success(lang === 'fa' ? 'کلوزینگ نهایی شد. فقط فروش جدید را وارد کنید.' :
+            lang === 'ar' ? 'تم الإقفال. أدخل المبيعات الجديدة فقط.' : 'Closing finalized. Enter new sales only.');
+        } else if (canResumeClosing(saved)) {
+          setEditing(saved);
+        }
+      }
       // Seed only the exact current history cache from the committed response.
       // The scoped server refresh still runs, but must not delay acknowledgment.
       qc.setQueryData(['sales', activeRestaurant?.id, selectedBranchId, selectedBranchKey, isAllBranches], previous =>
@@ -667,7 +688,7 @@ export default function Sales() {
             priorClosings={priorClosings}
             onSubmit={handleSave}
             onCancel={() => { setEditing(null); setNewClosingDefaults(null); setShowForm(false); }}
-            onOpenExistingClosing={record => { setNewClosingDefaults(null); setEditing(record); setShowForm(false); }}
+            onOpenExistingClosing={record => { if (!canResumeClosing(record)) { setExpandedClosingId(record.id); return; } setNewClosingDefaults(null); setEditing(record); setShowForm(false); }}
             onNewClosing={openNewClosing}
             onSessionContextChange={updateClosingSessionContext}
             onRecordOwnerPayment={handleOwnerSettlementPayment}
@@ -676,7 +697,7 @@ export default function Sales() {
         </section>
       )}
 
-      {linked?.event?.entity==='daily_sales' && linked.record && <SalesListItem key={`notification-${linked.event.id}`} sale={toDailySalesCardRecord(linked.record)} trend={closingTrends.get(linked.record.id)} record={linked.record} expanded onToggleExpanded={null} onEdit={(sale)=>{if(isDriverSale(sale) && !canManageDriverSales) return;setNewClosingDefaults(null);setEditing(sale);setShowForm(false);}} onExport={()=>setShowExport(true)} onDelete={null} selected={false} onToggleSelect={null}/>}
+      {linked?.event?.entity==='daily_sales' && linked.record && <SalesListItem key={`notification-${linked.event.id}`} sale={toDailySalesCardRecord(linked.record)} trend={closingTrends.get(linked.record.id)} record={linked.record} expanded onToggleExpanded={null} onEdit={(sale)=>{if(!canResumeClosing(sale)) return; if(isDriverSale(sale) && !canManageDriverSales) return;setNewClosingDefaults(null);setEditing(sale);setShowForm(false);}} onExport={()=>setShowExport(true)} onDelete={null} selected={false} onToggleSelect={null}/>}
 
       <div className="flex flex-col md:flex-row gap-4">
         <div className="flex-1 min-w-0 w-full">
@@ -712,6 +733,7 @@ export default function Sales() {
                   expanded={expandedClosingId === s.id}
                   onToggleExpanded={() => setExpandedClosingId((current) => current === s.id ? null : s.id)}
                   onEdit={(sale) => {
+                    if (!canResumeClosing(sale)) { setExpandedClosingId(sale.id); return; }
                     if (isDriverSale(sale) && !canManageDriverSales) {
                       toast.error('Driver Sales can only be edited by the restaurant Owner or assigned Branch Manager.');
                       return;

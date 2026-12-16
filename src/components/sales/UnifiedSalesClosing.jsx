@@ -1,3 +1,4 @@
+import { canResumeClosing, driverBucketAmount } from '@/lib/closing/afterClosing';
 import { exceededCustomerCredit, completeClosingAmount } from '@/lib/closing/sessionChecks';
 import { useClosingTranslation } from '@/lib/closing/useClosingTranslation';
 import { closingExpenseContext } from '@/lib/dailySalesPresentation';
@@ -133,10 +134,7 @@ const salesSourceAmountForBucket = (record, bucket) => parseSalesSourceEntries(r
     if (entry?.included_in_revenue === false) return total;
     const driverEntries = asRecordArray(entry?.driver_entries);
     if (driverEntries.length) {
-      return total + driverEntries.reduce((driverTotal, driverEntry) => {
-        const driverBucket = paymentBucketForCode(driverEntry?.payment_method || driverEntry?.payment_bucket);
-        return driverBucket === bucket ? driverTotal + Math.max(0, Number(driverEntry?.amount ?? driverEntry?.today_amount) || 0) : driverTotal;
-      }, 0);
+      return total + driverEntries.reduce((sum, row) => sum + driverBucketAmount(row, bucket), 0);
     }
     const entryBucket = entry?.payment_bucket || paymentBucketForCode(entry?.default_payment_method);
     if (entryBucket !== bucket) return total;
@@ -1591,7 +1589,7 @@ export default function UnifiedSalesClosing({ initial, onSubmit, onCancel, onNew
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submissionInFlight.current) return;
+    if (submissionInFlight.current || (initial?.id && !canResumeClosing(initial)) || savedClosing?.closing_state === 'finalized') return;
     const savingDraft = requestedClosingState === 'draft';
     const explicitDraft = e.nativeEvent?.submitter?.dataset?.closingIntent === 'draft';
     const confirmed = finalConfirmation.current;
