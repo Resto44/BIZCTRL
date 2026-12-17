@@ -1,3 +1,5 @@
+import { useLanguage } from '@/lib/LanguageContext';
+import { clearOptionalCookies, persistChoices } from '@/lib/cookiePreferences';
 import { ADS_CHOICE, adsAvailable, syncGoogleAds } from '@/lib/googleAds';
 import { ANALYTICS_CONSENT_KEY, readAnalyticsConsent } from '@/lib/googleAnalytics';
 import { analytics } from '@/lib/analyticsRuntime';
@@ -32,30 +34,58 @@ function privacyOptOut() {
     window.navigator?.doNotTrack === '1';
 }
 
-/**
- * Public-site advertising measurement only. No marketing scripts run before
- * explicit opt-in; the banner offers equally accessible allow / decline.
- * Consent can be withdrawn at any time using the privacy preferences link in the public footer.
- */
+const labels = {
+  en: {
+    title: 'Cookie preferences', essential: 'Essential storage keeps sign-in and workspace settings working. Before you choose, Google Analytics may measure visits without cookies.',
+    stats: 'Google Analytics · visits and traffic sources', ads: 'Google Ads and TikTok · ad visits and registrations',
+    reject: 'Essential only', accept: 'Allow all', save: 'Save choices', policy: 'Privacy policy',
+    error: 'Could not save. Check your browser storage permissions.', locked: 'Your browser privacy signal blocks optional tracking.',
+  },
+  ar: {
+    title: 'إعدادات ملفات تعريف الارتباط', essential: 'التخزين الضروري يحافظ على تسجيل الدخول وإعدادات العمل. قبل اختيارك قد يقيس Google Analytics الزيارات دون ملفات تعريف الارتباط.',
+    stats: 'Google Analytics · الزيارات ومصادرها', ads: 'Google Ads وTikTok · زيارات الإعلانات والتسجيلات',
+    reject: 'الضرورية فقط', accept: 'السماح بالكل', save: 'حفظ الخيارات', policy: 'سياسة الخصوصية',
+    error: 'تعذر الحفظ. تحقق من أذونات التخزين في المتصفح.', locked: 'يمنع المتصفح التتبع الاختياري.',
+  },
+  fa: {
+    title: 'تنظیمات کوکی‌ها', essential: 'ذخیره‌سازی ضروری برای ورود و تنظیمات محیط کار است. پیش از انتخاب شما، گوگل آنالیتیکس ممکن است بازدیدها را بدون کوکی اندازه‌گیری کند.',
+    stats: 'گوگل آنالیتیکس · بازدیدها و منبع آن‌ها', ads: 'گوگل ادز و تیک‌تاک · بازدیدهای تبلیغاتی و ثبت‌نام',
+    reject: 'فقط ضروری', accept: 'پذیرش همه', save: 'ذخیرهٔ انتخاب‌ها', policy: 'حریم خصوصی',
+    error: 'ذخیره نشد. اجازهٔ ذخیره‌سازی مرورگر را بررسی کنید.', locked: 'مرورگر شما ردیابی اختیاری را مسدود کرده است.',
+  },
+};
+
 export default function TikTokPixel() {
   const { pathname, search, hash } = useLocation();
-  const [analyticsChoice, setAnalyticsChoice] = useState(() => readAnalyticsConsent());
+  const { lang, dir } = useLanguage();
+  const copy = labels[lang] || labels.en;
+  const marketing = pixel.enabled || adsAvailable;
+  const locked = privacyOptOut();
   const [choice, setChoice] = useState(savedChoice);
+  const [stats, setStats] = useState(false);
+  const [ads, setAds] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [showChoices, setShowChoices] = useState(false);
 
   useEffect(() => {
     const refresh = () => {
+      const saved = savedChoice();
+      const ga = readAnalyticsConsent();
+      setChoice(marketing ? saved : ga);
+      setStats(!locked && ga === 'granted');
+      setAds(!locked && saved === 'granted');
+      setShowChoices(false);
+      setFailed(false);
       pixel.update(pathname);
       syncGoogleAds();
-      setChoice(savedChoice());
-      setAnalyticsChoice(readAnalyticsConsent());
-      setShowChoices(false);
+      clearOptionalCookies(document, window.location.hostname, !locked && ga === 'granted', !locked && saved === 'granted');
     };
     const sync = event => {
-      if (event.key === TIKTOK_MARKETING_CONSENT_KEY || event.key === ADS_CHOICE || event.key === null) refresh();
+      if ([TIKTOK_MARKETING_CONSENT_KEY, ADS_CHOICE, ANALYTICS_CONSENT_KEY, null].includes(event.key)) refresh();
     };
     const openPreferences = () => {
-      setAnalyticsChoice(readAnalyticsConsent());
+      refresh();
       setShowChoices(true);
     };
     refresh();
@@ -67,85 +97,63 @@ export default function TikTokPixel() {
       window.removeEventListener('storage', sync);
       window.removeEventListener('bizctrl:marketing-consent-changed', refresh);
     };
-  }, [pathname, search, hash]);
+  }, [pathname, search, hash, locked, marketing]);
 
-  // No marketing banners or scripts without a real Pixel ID and production origin.
-  if ((!pixel.enabled && !adsAvailable) || privacyOptOut()) return null;
+  if (!marketing && !analytics.enabled) return null;
+  if ((locked || dismissed) && !showChoices) return null;
   if (!showChoices && (pathname !== '/' || choice !== null)) return null;
 
-  function chooseAnalytics(value) {
-    try {
-      window.localStorage.setItem(ANALYTICS_CONSENT_KEY, value);
-      setAnalyticsChoice(value);
-      analytics.update(pathname);
-    } catch {
-      setAnalyticsChoice(readAnalyticsConsent());
-    }
-  }
-
   function choose(value) {
-    try {
-      window.localStorage.setItem(ADS_CHOICE, value);
-      window.localStorage.setItem(TIKTOK_MARKETING_CONSENT_KEY, value);
-    } catch {
-      // If the browser blocks persistence, do not turn tracking on.
-      setChoice(null);
-      setShowChoices(true);
-      return;
+    const entries = [];
+    if (analytics.enabled) entries.push([ANALYTICS_CONSENT_KEY, value ?? (stats ? 'granted' : 'denied')]);
+    if (marketing) {
+      const next = value ?? (ads ? 'granted' : 'denied');
+      entries.push([ADS_CHOICE, next], [TIKTOK_MARKETING_CONSENT_KEY, next]);
     }
-    const pixelWasLoaded = Boolean(document.getElementById('bizctrl-tiktok-pixel'));
-    setChoice(value);
-    setShowChoices(false);
+    let ok = false;
+    try { ok = persistChoices(window.localStorage, entries); } catch { /* Storage disabled. */ }
+    analytics.update(pathname);
     window.dispatchEvent(new Event('bizctrl:marketing-consent-changed'));
-    // Refresh synchronously loads the pixel on first opt-in. Reload only on withdrawal.
-    if (pixelWasLoaded && value === 'denied') window.location.reload();
+    if (!ok) {
+      setFailed(true);
+      setShowChoices(true);
+    }
   }
 
+  const style = 'min-h-11 rounded-lg border border-slate-400 px-3 py-2 font-medium hover:bg-blue-50 focus-visible:ring-2';
   return (
-    <section
-      role="region"
-      aria-label="Marketing tracking preferences"
-      className="fixed max-h-[85dvh] overflow-y-auto bottom-4 left-4 right-4 z-[100] mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 shadow-xl"
-    >
-      {analytics.enabled && (
-        <fieldset className="mb-3 border-b border-slate-200 pb-3">
-          <legend className="font-semibold">Google Analytics cookies</legend>
-          <p className="mt-1">Allow cookies to measure visits and traffic sources? You can change this in Marketing privacy.</p>
-          <div className="mt-2 flex gap-2">
-            {['denied', 'granted'].map(value => (
-              <button key={value} type="button" aria-pressed={analyticsChoice === value}
-                className="rounded-lg border px-4 py-2 aria-pressed:bg-blue-700 aria-pressed:text-white"
-                onClick={() => chooseAnalytics(value)}>
-                {value === 'granted' ? 'Allow analytics' : 'Decline analytics'}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      <p className="font-semibold">Marketing measurement choices</p>
-      <p className="mt-1 text-slate-700">
-        If you allow it, BizCTRL uses TikTok Pixel and Google Ads to measure advertising visits and new owner registrations.
-        We do not share restaurant data or payment details with these services. Tracking is off unless you agree.
-        You can change your choice any time.
-        {' '}<a className="underline" href="/privacy">Privacy policy</a>
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 font-medium"
-          onClick={() => choose('denied')}>No, thanks</button>
-        <button type="button" className="rounded-lg bg-blue-700 px-4 py-2 font-medium text-white"
-          onClick={() => choose('granted')}>Allow marketing measurement</button>
+    <section role="region" aria-label={copy.title} dir={dir} lang={lang}
+      className="fixed max-h-[80dvh] overflow-y-auto bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3 z-[100] mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-4 text-start text-sm text-slate-900 shadow-xl">
+      <h2 className="font-bold">{copy.title}</h2>
+      <p className="my-2">{locked ? copy.locked : copy.essential} <a className="underline" href="/privacy">{copy.policy}</a></p>
+      {analytics.enabled && <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" className="size-5 shrink-0" checked={stats} disabled={locked} onChange={e => setStats(e.target.checked)} />
+        {copy.stats}
+      </label>}
+      {marketing && <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" className="size-5 shrink-0" checked={ads} disabled={locked} onChange={e => setAds(e.target.checked)} />
+        {copy.ads}
+      </label>}
+      {failed && <p role="alert" className="text-red-800">{copy.error}</p>}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" className={style} onClick={() => choose('denied')}>{copy.reject}</button>
+        {!locked && <button type="button" className={style} onClick={() => choose('granted')}>{copy.accept}</button>}
+        {!locked && <button type="button" className="col-span-2 min-h-11 rounded-lg bg-blue-700 text-white" onClick={() => choose(null)}>{copy.save}</button>}
+        {(showChoices || failed) && <button type="button" className={style} onClick={() => { setDismissed(true); setShowChoices(false); setFailed(false); }}>
+          {lang === 'ar' ? 'إغلاق' : lang === 'fa' ? 'بستن' : 'Close'}
+        </button>}
       </div>
     </section>
   );
 }
 
-/** An ordinary footer control; never a floating status badge. */
 export function MarketingPrivacyButton() {
-  if ((!pixel.enabled && !adsAvailable) || privacyOptOut()) return null;
+  const { lang } = useLanguage();
+  if (!pixel.enabled && !adsAvailable && !analytics.enabled) return null;
   return (
-    <button type="button" aria-label="Change marketing tracking preferences" className="w-fit text-start hover:text-white"
+    <button type="button" className="w-fit text-start hover:text-white"
       onClick={() => window.dispatchEvent(new Event('bizctrl:open-marketing-preferences'))}>
-      Marketing privacy
+      {(labels[lang] || labels.en).title}
     </button>
   );
 }

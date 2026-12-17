@@ -7,7 +7,7 @@ Dashboard: https://analytics.google.com/analytics/web/#/a327296462p565358269/rep
 
 Google's Enhanced Measurement is OFF. Keep it off to avoid automatic URL/form data collection and duplicate SPA pageviews. The app sends one manual page_view per supported route change. See the fixed route allowlist in src/lib/googleAnalytics.js. Unknown, platform-owner, recovery, invitation, customer/partner portal and public display routes are excluded. The separate platform-owner bundle does not load analytics.
 
-The tag loads only on the exact production hostname and supported fixed routes. There is no banner or analytics-preferences button. Analytics storage defaults to denied and is granted only when the browser already holds the explicit granted choice from the former consent UI. New visitors are never automatically opted in. Advertising storage, ad_user_data and ad_personalization stay denied. Google receives limited cookieless pings, not full consented analytics. Prior explicit refusals, GPC and Do Not Track block the tag entirely. GA cookies are removed when permission is absent or withdrawn, including changes from another tab. Existing permitted GA cookies are preserved for returning-user recognition. The app never writes a new consent choice.
+The tag loads only on the exact production hostname and supported fixed routes. The public landing page offers independent analytics and advertising choices. The footer reopens preferences. Analytics uses limited cookieless measurement before a decision. Essential only disables both categories. GPC and DNT override grants. Withdrawing consent removes recognized accessible first-party cookies for the affected categories.
 
 No user_id, account ID, names, email addresses, financial records, query strings, fragments or document titles are passed to GA. Referrer is intentionally blank. Ads data redaction is enabled and URL passthrough is disabled. The public privacy policy discloses cookieless measurement.
 
@@ -23,4 +23,4 @@ Google automatically upgraded this stream to Tag Manager container GTM-MDP2QT6P 
 
 Production release: PR #369, commit d3d633803d9bf13727c85b141e46fb8bc67dbfc7; Vercel dpl_FaJcozNgaUXREpp9CW8JZvwyACcN. CI completed successfully. Live test confirmed no Google script after Decline and receipt of sanitized Privacy and Contact pageviews after Allow analytics.
 
-Update: cookie-based measurement is restored only for previously consenting browsers. No consent banner or preferences overlay is added; GPC and DNT override grants. Clearing site permission returns to cookieless operation.
+
