@@ -1,3 +1,4 @@
+import { measurementBlocked } from './cookiePreferences';
 const tag = 'AW-18601213116';
 const signup = tag + '/RwATCJ75r8EdELz536VF';
 const SIGNUP_HANDOFF_MS = 1000;
@@ -27,7 +28,7 @@ export function syncGoogleAds() {
     [...query.keys()].every(key => ['owner', 'plan', 'returnTo'].includes(key));
   let allowed = false;
   try {
-    allowed = (landing || owner) && ['', '#pricing', '#features', '#portal-access', '#industries', '#tutorials'].includes(location.hash) &&
+    allowed = !measurementBlocked() && (landing || owner) && ['', '#pricing', '#features', '#portal-access', '#industries', '#tutorials'].includes(location.hash) &&
       localStorage.getItem(ADS_CHOICE) === 'granted' &&
       localStorage.getItem('bizctrl.marketing-consent.v1') === 'granted' &&
       !('globalPrivacyControl' in navigator && navigator.globalPrivacyControl) && navigator.doNotTrack !== '1';

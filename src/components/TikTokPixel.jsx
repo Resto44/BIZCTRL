@@ -1,5 +1,5 @@
 import { useLanguage } from '@/lib/LanguageContext';
-import { clearOptionalCookies, persistChoices } from '@/lib/cookiePreferences';
+import { clearOptionalCookies, measurementBlocked, saveBrowserChoices } from '@/lib/cookiePreferences';
 import { ADS_CHOICE, adsAvailable, syncGoogleAds } from '@/lib/googleAds';
 import { ANALYTICS_CONSENT_KEY, readAnalyticsConsent } from '@/lib/googleAnalytics';
 import { analytics } from '@/lib/analyticsRuntime';
@@ -70,8 +70,8 @@ export default function TikTokPixel() {
 
   useEffect(() => {
     const refresh = () => {
-      const saved = savedChoice();
-      const ga = readAnalyticsConsent();
+      const saved = measurementBlocked() ? 'denied' : savedChoice();
+      const ga = measurementBlocked() ? 'denied' : readAnalyticsConsent();
       setChoice(marketing ? saved : ga);
       setStats(!locked && ga === 'granted');
       setAds(!locked && saved === 'granted');
@@ -79,7 +79,9 @@ export default function TikTokPixel() {
       setFailed(false);
       pixel.update(pathname);
       syncGoogleAds();
-      clearOptionalCookies(document, window.location.hostname, !locked && ga === 'granted', !locked && saved === 'granted');
+      if (pixel.enabled || adsAvailable || analytics.enabled) {
+        clearOptionalCookies(document, window.location.hostname, !locked && ga === 'granted', !locked && saved === 'granted');
+      }
     };
     const sync = event => {
       if ([TIKTOK_MARKETING_CONSENT_KEY, ADS_CHOICE, ANALYTICS_CONSENT_KEY, null].includes(event.key)) refresh();
@@ -110,8 +112,7 @@ export default function TikTokPixel() {
       const next = value ?? (ads ? 'granted' : 'denied');
       entries.push([ADS_CHOICE, next], [TIKTOK_MARKETING_CONSENT_KEY, next]);
     }
-    let ok = false;
-    try { ok = persistChoices(window.localStorage, entries); } catch { /* Storage disabled. */ }
+    const ok = saveBrowserChoices(entries);
     analytics.update(pathname);
     window.dispatchEvent(new Event('bizctrl:marketing-consent-changed'));
     if (!ok) {

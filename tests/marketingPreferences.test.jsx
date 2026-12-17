@@ -13,6 +13,7 @@ vi.mock('@/lib/tiktokPixel', () => ({
   TIKTOK_MARKETING_CONSENT_KEY: 'bizctrl.marketing-consent.v1',
   createTikTokPixel: () => ({ enabled: true, update: vi.fn() }),
 }));
+import { measurementBlocked } from '../src/lib/cookiePreferences';
 import TikTokPixel, { MarketingPrivacyButton } from '../src/components/TikTokPixel';
 
 const key = 'bizctrl.marketing-consent.v1';
@@ -92,7 +93,27 @@ it('shows a storage failure and permits dismissal', () => {
     choose('Allow all');
     expect(tree.root.findAllByProps({role: 'alert'})).toHaveLength(1);
     expect(localStorage.getItem(key)).toBeNull();
+    expect(measurementBlocked()).toBe(true);
     choose('Close');
     expect(banner()).toHaveLength(0);
   } finally { write.mockRestore(); }
+  choose('Cookie preferences');
+  choose('Essential only');
+  expect(measurementBlocked()).toBe(false);
+});
+
+it('allows advertising independently and synchronizes withdrawal in another tab', () => {
+  mount();
+  act(() => tree.root.findAllByType('input')[1].props.onChange({target: {checked: true}}));
+  choose('Save choices');
+  expect(localStorage.getItem('bizctrl.analytics-consent.v1')).toBe('denied');
+  expect(localStorage.getItem(key)).toBe('granted');
+  expect(localStorage.getItem('bizctrl.google-ads-consent.v1')).toBe('granted');
+  choose('Cookie preferences');
+  act(() => {
+    localStorage.setItem(key, 'denied');
+    window.dispatchEvent(new StorageEvent('storage', {key}));
+  });
+  choose('Cookie preferences');
+  expect(tree.root.findAllByType('input').map(i => i.props.checked)).toEqual([false, false]);
 });

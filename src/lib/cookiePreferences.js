@@ -1,3 +1,12 @@
+// A failed preference write must not revive an older grant in this tab.
+let blocked = false;
+export function measurementBlocked() { return blocked; }
+export function saveBrowserChoices(entries) {
+  blocked = true;
+  try { blocked = !persistChoices(window.localStorage, entries); } catch { /* No storage access. */ }
+  return !blocked;
+}
+
 // Remove only known, script-readable measurement cookies. Never clear origin storage.
 export function clearOptionalCookies(doc, hostname, analytics, marketing) {
   try {
