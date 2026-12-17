@@ -1,3 +1,4 @@
+import { measurementBlocked } from './cookiePreferences';
 // TikTok Pixel is opt-in only. Never send ERP, tenant, billing, identity,
 // arbitrary URL query strings, or customer data to ad platforms.
 export const TIKTOK_MARKETING_CONSENT_KEY = 'bizctrl.marketing-consent.v1';
@@ -23,7 +24,7 @@ function allowedOrigin(win) {
 
 function privacyAllows(win) {
   try {
-    return readTikTokMarketingConsent(win.localStorage) &&
+    return !measurementBlocked() && readTikTokMarketingConsent(win.localStorage) &&
       win.navigator?.globalPrivacyControl !== true &&
       win.navigator?.doNotTrack !== '1';
   } catch {

@@ -1,3 +1,4 @@
+import { measurementBlocked } from './cookiePreferences';
 // Only fixed page names are sent. Never pass URLs, user records or ERP data to GA.
 export const ANALYTICS_CONSENT_KEY = 'bizctrl.analytics-consent.v1';
 const ORIGIN = 'https://mybizctrl.site';
@@ -85,7 +86,7 @@ export function createAnalytics({ window: win, document: doc, measurementId, pro
     if (page && !loaded) Object.assign(page, entry);
     // Honor previous opt-outs and browser privacy signals without displaying UI.
     const savedConsent = readAnalyticsConsent({ getItem: key => win.localStorage.getItem(key) });
-    const optedOut = savedConsent === 'denied' || win.navigator?.globalPrivacyControl === true || win.navigator?.doNotTrack === '1';
+    const optedOut = measurementBlocked() || savedConsent === 'denied' || win.navigator?.globalPrivacyControl === true || win.navigator?.doNotTrack === '1';
     const storageConsent = !optedOut && savedConsent === 'granted' ? 'granted' : 'denied';
     win[disableKey] = optedOut || !page;
     if (storageConsent !== 'granted' && activeConsent !== 'denied') clearLegacyCookies();
