@@ -46,17 +46,25 @@ export default function StickyClosingTotal({ active = true, totalSales, currency
     let applied = '';
     const measure = () => {
       const tabHeight = Math.ceil(tabs?.getBoundingClientRect().height || 0);
-      bar.style.setProperty('--closing-total-top', tabHeight + 'px');
+      // Sticky top uses local CSS pixels. Scroll padding belongs to the unscaled viewport.
+      const localTop = (tabs?.offsetHeight || tabHeight) + 'px';
+      if (bar.style.getPropertyValue('--closing-total-top') !== localTop) {
+        bar.style.setProperty('--closing-total-top', localTop);
+      }
       const height = Math.ceil(bar.getBoundingClientRect().height);
       applied = Math.max(basePadding, tabHeight + height + 8) + 'px';
-      viewport.style.scrollPaddingTop = applied;
+      if (viewport.style.scrollPaddingTop !== applied) viewport.style.scrollPaddingTop = applied;
     };
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(bar);
     if (tabs) observer?.observe(tabs);
+    const scale = bar.closest('.erp-page-scale');
+    const changes = scale && typeof MutationObserver === 'function' ? new MutationObserver(measure) : null;
+    if (changes) changes.observe(scale, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('resize', measure);
     return () => {
+      changes?.disconnect();
       observer?.disconnect();
       window.removeEventListener('resize', measure);
       if (viewport.style.scrollPaddingTop === applied) viewport.style.scrollPaddingTop = previous;
