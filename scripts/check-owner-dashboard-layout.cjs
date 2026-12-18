@@ -95,6 +95,8 @@ async function checkZoom(browser, fixture) {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://127.0.0.1:4173/'+basename(fixture)+'/zoom.html?'+lang);
     const open=page.locator('header button');
+    const contentHeight = () => page.locator('main').evaluate(el=>el.scrollHeight);
+    const baseline = await contentHeight();
     await open.tap();
     const buttons=page.locator('[role=dialog] button');
     for(const [index,expected] of [[1,110],[1,125],[1,150],[2,100],[0,90],[0,80],[2,100],[1,110],[1,125],[1,150]]){
@@ -113,7 +115,12 @@ async function checkZoom(browser, fixture) {
       return [getComputedStyle(bar).position,bar.getBoundingClientRect().top-nav.getBoundingClientRect().bottom,nav.getBoundingClientRect().height];
     });
     console.log('WebKit zoom',width,height,lang,metrics);
-    assert(Math.abs(metrics[2]-63)<2, 'actual 150% height');
+    // Some WebKit builds return box geometry in local CSS pixels even under
+    // zoom. Verify physical scaling from the unscaled parent scroll extent.
+    const scaled = await contentHeight();
+    const factor = await page.locator('.erp-page-scale').evaluate(el=>getComputedStyle(el).zoom);
+    console.log('scale evidence', baseline, scaled, factor);
+    assert(scaled > baseline*1.4 && scaled < baseline*1.7, '150% content extent '+scaled+'/'+baseline);
     if(height>500) assert(Math.abs(metrics[1])<3,'sticky offset '+metrics[1]);
     else assert.equal(metrics[0],'static');
     await page.locator('#end').tap();
@@ -123,6 +130,7 @@ async function checkZoom(browser, fixture) {
     await page.locator('header button[aria-label$="150%"]').tap();
     await buttons.nth(2).tap();
     await page.locator('header button[aria-label$="100%"]').waitFor();
+    await page.waitForFunction(h=>Math.abs(document.querySelector('main').scrollHeight-h)<3,baseline);
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('PASS zoom',width,height,lang);
