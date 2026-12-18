@@ -32,3 +32,17 @@ html[data-erp-document="true"] #root {
     min-width: min(360px, calc(100% * var(--erp-page-scale)));
   }
 }
+
+/* Keep editable controls visually at least 16px even at 80% and 90%. */
+@media screen and (max-width: 767px), screen and (hover: none) and (pointer: coarse) {
+  html:root body .erp-page-scale :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), textarea, select, [role="combobox"]) {
+    font-size: max(16px, var(--erp-type-body), calc(16px / var(--erp-page-scale, 1)));
+  }
+}
+
+@media screen and (max-height: 500px) {
+  /* Leave room to scroll the form in landscape, even with the keyboard open. */
+  [data-erp-page-viewport] [data-testid="closing-persistent-total"] {
+    position: static;
+  }
+}
