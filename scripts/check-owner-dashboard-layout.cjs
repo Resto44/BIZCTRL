@@ -25,7 +25,7 @@ async function check() {
     for (const [name, engine, options] of [['Chrome', chromium, {channel:'chrome'}], ['WebKit', webkit, {}]]) {
       const browser = await engine.launch(options);
       try {
-        if (name === 'WebKit') await checkZoom(browser, fixture);
+        await checkZoom(browser, fixture, name);
         for (const width of [320, 390, 768, 1440]) {
           for (const rtl of [false, true]) {
             const page = await browser.newPage({viewport:{width, height:850}});
@@ -57,7 +57,7 @@ check().catch(error => { console.error(error); process.exitCode = 1; });
 
 // No account, API, or real records. Exercise the shipped controls and sticky bar
 // with a long editable workspace in mobile WebKit, including repeated taps.
-async function checkZoom(browser, fixture) {
+async function checkZoom(browser, fixture, name) {
   writeFileSync(fixture + '/zoom.html', '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><div id="root"></div><script type="module" src="./zoom.jsx"></script>');
   writeFileSync(fixture + '/zoom.jsx', `
     import React from 'react';
@@ -114,7 +114,7 @@ async function checkZoom(browser, fixture) {
       const nav=document.querySelector('nav');
       return [getComputedStyle(bar).position,bar.getBoundingClientRect().top-nav.getBoundingClientRect().bottom,nav.getBoundingClientRect().height];
     });
-    console.log('WebKit zoom',width,height,lang,metrics);
+    console.log(name, 'zoom',width,height,lang,metrics);
     // Some WebKit builds return box geometry in local CSS pixels even under
     // zoom. Verify physical scaling from the unscaled parent scroll extent.
     const scaled = await contentHeight();
@@ -123,6 +123,12 @@ async function checkZoom(browser, fixture) {
     assert(scaled > baseline*1.4 && scaled < baseline*1.7, '150% content extent '+scaled+'/'+baseline);
     if(height>500) assert(Math.abs(metrics[1])<3,'sticky offset '+metrics[1]);
     else assert.equal(metrics[0],'static');
+    const padding = await page.evaluate(()=>{
+      const bar=document.querySelector('[data-testid=closing-persistent-total]');
+      return [parseFloat(getComputedStyle(document.querySelector('main')).scrollPaddingTop),
+        Math.ceil((42+(getComputedStyle(bar).position==='static'?0:bar.offsetHeight))*1.5)+8];
+    });
+    assert.equal(padding[0],padding[1], 'scroll padding '+padding);
     await page.locator('#end').tap();
     assert.equal(await page.locator('#end').textContent(),'OK');
     assert.equal(await page.locator('input').inputValue(),'unchanged');
