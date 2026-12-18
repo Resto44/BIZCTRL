@@ -18,3 +18,17 @@ html[data-erp-document="true"] #root {
   height: 100%;
   overflow: hidden;
 }
+
+/* Keep the viewport, navigation and print output at their natural sizes. */
+@media screen {
+  [data-erp-page-viewport][data-enlarged] {
+    overflow-x: auto;
+  }
+  .erp-page-scale {
+    zoom: var(--erp-page-scale, 1);
+  }
+  /* Reflow first. Allow panning instead of crushing narrow phone layouts. */
+  [data-enlarged] > .erp-page-scale {
+    min-width: min(360px, calc(100% * var(--erp-page-scale)));
+  }
+}
