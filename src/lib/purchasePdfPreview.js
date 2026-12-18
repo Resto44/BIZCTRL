@@ -47,7 +47,7 @@ export function previewPurchasePdf(blob, filename, lang, pages) {
     window.removeEventListener('pagehide', cleanup);
     dialog.remove();
     URL.revokeObjectURL(url);
-    if (previous?.isConnected) previous.focus?.({preventScroll:true});
+    if (previous?.isConnected && 'focus' in previous && typeof previous.focus === 'function') previous.focus({preventScroll:true});
   }
   close.onclick = () => dialog.close();
   dialog.addEventListener('close', cleanup, {once:true});
