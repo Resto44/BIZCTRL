@@ -11,6 +11,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ERPSidebar from './ERPSidebar';
+import { useWorkspaceZoom } from './WorkspaceZoom';
 import ERPHeader from './ERPHeader';
 import BottomNav from './BottomNav';
 import { useErpDocumentScrollLock } from './useErpDocumentScrollLock';
@@ -35,6 +36,8 @@ const ERP_SIDEBAR_ROLES = [
 
 export default function ERPLayout({ children }) {
   useErpDocumentScrollLock();
+  const zoom = useWorkspaceZoom();
+  const pageStyle = { minHeight: '0', '--erp-page-scale': zoom.percent / 100 };
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -100,18 +103,23 @@ export default function ERPLayout({ children }) {
 
       {/* Main content area */}
       <div className="flex h-dvh min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden">
-        <ERPHeader onMobileMenuToggle={() => setMobileMenuOpen(o => !o)} />
+        <ERPHeader zoom={zoom} onMobileMenuToggle={() => setMobileMenuOpen(o => !o)} />
 
         {/* Page content */}
         <main
           data-erp-page-viewport="true"
+          data-enlarged={zoom.percent > 100 ? 'true' : undefined}
           className={cn(
             'flex-1 min-w-0 max-w-full overflow-y-auto min-h-0 overflow-x-hidden overscroll-y-contain',
             // Bottom padding on mobile accounts for BottomNav and iPhone safe-area.
             'pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-0'
           )}
         >
-          {moduleEnabled ? children : (
+          {moduleEnabled ? (
+            <div className="erp-page-scale" style={pageStyle}>
+              {children}
+            </div>
+          ) : (
             <section className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-4 text-center sm:p-8" aria-labelledby="disabled-module-title">
               <div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10">
                 <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><Settings2 className="h-7 w-7" /></span>
