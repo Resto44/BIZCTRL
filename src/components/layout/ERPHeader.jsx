@@ -34,6 +34,7 @@ import { getCustomizedNavigationGroups } from '@/lib/workspaceCustomization';
 import ModeBadge from '@/components/shared/ModeBadge';
 import LogoutButton from './LogoutButton';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
+import WorkspaceZoom from './WorkspaceZoom';
 import PortalIdentityHeader from './PortalIdentityHeader';
 
 // ─── Breadcrumb ───────────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ function ERPBreadcrumb() {
   if (crumbs.length <= 1) return null;
 
   return (
-    <nav className="hidden md:flex items-center gap-1 text-sm text-muted-foreground">
+    <nav className="hidden xl:flex min-w-0 max-w-[22%] overflow-hidden items-center gap-1 text-sm text-muted-foreground">
       {crumbs.map((crumb, i) => (
         <React.Fragment key={crumb.path}>
           {i > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-40" />}
@@ -140,7 +141,7 @@ function GlobalSearch() {
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className="hidden md:flex items-center gap-2 text-muted-foreground w-48 justify-start text-xs h-8"
+        className="hidden 2xl:flex items-center gap-2 text-muted-foreground w-48 justify-start text-xs h-8"
       >
         <Search className="w-3.5 h-3.5" />
         <span>{translateLiteral('Search...')}</span>
@@ -150,7 +151,7 @@ function GlobalSearch() {
       </Button>
 
       {/* Mobile search icon */}
-      <Button variant="ghost" size="icon" className="md:hidden h-8 w-8" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" className="2xl:hidden h-8 w-8" onClick={() => setOpen(true)}>
         <Search className="w-4 h-4" />
       </Button>
 
@@ -295,7 +296,7 @@ function UserMenu() {
           )}>
             {initials}
           </div>
-          <div className="hidden md:flex flex-col items-start">
+          <div className="hidden 2xl:flex flex-col items-start">
             <span className="text-xs font-medium text-foreground leading-tight truncate max-w-[100px]">
               {user?.full_name || user?.email?.split('@')[0] || 'User'}
             </span>
@@ -326,7 +327,8 @@ function UserMenu() {
 }
 
 // ─── Main ERPHeader ───────────────────────────────────────────────────────────
-export default function ERPHeader({ onMobileMenuToggle }) {
+export default function ERPHeader({ onMobileMenuToggle, zoom }) {
+  const { lang } = useLanguage();
   return (
     <header className="sticky top-0 z-50 flex min-h-[60px] w-full min-w-0 max-w-full shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-1 pt-[env(safe-area-inset-top,0px)] lg:bg-card/95 lg:backdrop-blur-md sm:gap-3 sm:px-4 sm:py-0">
       {/* Mobile menu toggle */}
@@ -344,20 +346,18 @@ export default function ERPHeader({ onMobileMenuToggle }) {
       {/* Breadcrumb */}
       <ERPBreadcrumb />
 
-      <div className="min-w-0 flex-1 sm:flex-none">
+      <div className="min-w-0 flex-1 overflow-hidden">
         <PortalIdentityHeader />
       </div>
 
-      {/* Desktop spacer */}
-      <div className="hidden flex-1 sm:block" />
-
       {/* Right actions */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <WorkspaceZoom lang={lang} {...zoom} />
         <GlobalSearch />
         <div className="hidden sm:block"><FavoriteToggle /></div>
         <LanguageSwitcher compact />
         <div className="hidden sm:block"><ThemeToggle /></div>
-        <div className="hidden sm:block">
+        <div className="hidden xl:block">
           <ModeBadge size="xs" />
         </div>
         <NotificationBell />
