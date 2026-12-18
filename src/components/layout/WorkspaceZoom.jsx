@@ -36,9 +36,9 @@ export default function WorkspaceZoom({ lang, percent, change }) {
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" title={title} aria-label={title + ' ' + percent + '%'}
-          className="inline-flex h-11 min-w-11 touch-manipulation items-center justify-center gap-1 rounded-xl text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">
-          <ZoomIn className="h-5 w-5" aria-hidden="true" />
-          <span dir="ltr" className="hidden text-xs font-semibold tabular-nums 2xl:inline">{percent}%</span>
+          className="inline-flex h-11 min-w-11 flex-col 2xl:flex-row touch-manipulation items-center justify-center gap-1 rounded-xl text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">
+          <ZoomIn className={percent === 100 ? "h-5 w-5" : "h-4 w-4"} aria-hidden="true" />
+          <span dir="ltr" className={percent === 100 ? 'hidden text-xs font-semibold tabular-nums 2xl:inline' : 'text-[11px] font-bold leading-none tabular-nums'}>{percent}%</span>
         </button>
       </PopoverTrigger>
       <PopoverContent aria-label={title} collisionPadding={10} align="center" dir={['fa','ar'].includes(lang) ? 'rtl' : 'ltr'}
