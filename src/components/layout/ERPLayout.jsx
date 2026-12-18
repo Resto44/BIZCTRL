@@ -39,6 +39,11 @@ export default function ERPLayout({ children }) {
   const zoom = useWorkspaceZoom();
   const pageStyle = { minHeight: '0', '--erp-page-scale': zoom.percent / 100 };
   const location = useLocation();
+  const viewportRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    // A magnified page can pan horizontally. Do not open another route mid-pan.
+    if (viewportRef.current) viewportRef.current.scrollLeft = 0;
+  }, [location.pathname]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { role } = useRole();
@@ -107,6 +112,7 @@ export default function ERPLayout({ children }) {
 
         {/* Page content */}
         <main
+          ref={viewportRef}
           data-erp-page-viewport="true"
           data-enlarged={zoom.percent > 100 ? 'true' : undefined}
           className={cn(
