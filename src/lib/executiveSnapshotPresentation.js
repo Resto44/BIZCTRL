@@ -79,3 +79,17 @@ export function buildExecutiveComparisonTrend({revenueTrend=[],previousRevenueTr
   }
   return rows;
 }
+
+/** Signed bars share a zero axis within one KPI. Missing data has no mark. */
+export function periodBars(current, previous) {
+  const now = valid(current), before = valid(previous);
+  if (now == null || before == null) return null;
+  const low = Math.min(0, now, before);
+  const span = Math.max(0, now, before) - low || 1;
+  const zero = -low * 100 / span;
+  const bar = amount => ({
+    left: Math.min(zero, (amount - low) * 100 / span) + '%',
+    width: Math.abs(amount) * 100 / span + '%',
+  });
+  return { zero: zero + '%', now: bar(now), before: bar(before), delta: now - before };
+}
