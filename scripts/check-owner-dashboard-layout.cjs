@@ -11,6 +11,7 @@ async function check() {
       import React from 'react';
       import { createRoot } from 'react-dom/client';
       import { Wallet } from 'lucide-react';
+      import { StatCard } from '/src/components/dashboard/ExecutiveSnapshotV2.jsx';
       import KPICard from '/src/components/shared/KPICard.jsx';
       import '/src/index.css';
       const rtl = new URLSearchParams(location.search).has('rtl');
@@ -20,6 +21,13 @@ async function check() {
       createRoot(document.querySelector('#root')).render(<main style={{padding:16}}>
         <div className="owner-kpi-grid">{labels.map(label => <KPICard key={label} label={label}
           value="SAR 12,345,678.90" sublabel="12%" icon={Wallet} />)}</div>
+        <div className="executive-kpi-container"><div className="executive-kpi-grid">
+          {labels.map((title,i)=><StatCard key={title} primary title={title} icon={Wallet}
+            testId={'metric-'+i} tone={['blue','amber','violet','rose'][i]} lang={rtl?'ar':'en'}
+            value={i===2?'SAR -150':'SAR 12,345,678.90'} current={i===2?-150:12345678.9}
+            previous={[10000000,0,50,12345678.9][i]} change={[23.46,null,-400,0][i]}
+            comparisonLabel="vs previous period" hint="Selected period"/>)}
+        </div></div>
       </main>);
     `);
     for (const [name, engine, options] of [['Chrome', chromium, {channel:'chrome'}], ['WebKit', webkit, {}]]) {
@@ -45,6 +53,23 @@ async function check() {
             assert.equal(metrics.columns, width === 320 ? 1 : width === 390 ? 2 : 4, name + ' columns at ' + width);
             assert.equal(metrics.overflow, false, name + ' overflow at ' + width);
             if (metrics.columns > 1) assert.equal(metrics.first > metrics.second, rtl);
+            const panel = await page.evaluate(() => {
+              const cards = Array.from(document.querySelectorAll('.executive-kpi-card'));
+              return {
+                rails: document.querySelectorAll('.kpi-rails').length,
+                overflow: cards.some(card => card.scrollWidth > card.clientWidth + 1),
+                amountRows: cards.map(card => card.querySelector('p').getBoundingClientRect().top),
+                unchanged: cards[3].querySelector('.kpi-difference')?.textContent,
+                axis: cards[2].querySelector('.kpi-rails i').style.left
+              };
+            });
+            assert.equal(panel.rails, 4);
+            assert.equal(panel.overflow, false);
+            assert.equal(panel.unchanged, '0.0%');
+            assert.equal(panel.axis, '75%');
+            assert.equal(panel.amountRows[0],panel.amountRows[1]);
+            assert.equal(panel.amountRows[2],panel.amountRows[3]);
+            if(width>=768) assert.equal(panel.amountRows[0],panel.amountRows[3]);
             await page.close();
           }
         }

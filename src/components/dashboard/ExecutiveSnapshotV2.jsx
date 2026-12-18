@@ -6,7 +6,7 @@ import {
   ShieldAlert, ShoppingBasket, SlidersHorizontal, TrendingUp,
 } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from 'recharts';
-import { buildExecutiveSnapshotPresentation, buildExecutiveComparisonTrend, moneyChange } from '@/lib/executiveSnapshotPresentation';
+import { buildExecutiveSnapshotPresentation, buildExecutiveComparisonTrend, periodBars, moneyChange } from '@/lib/executiveSnapshotPresentation';
 import OwnerOrderSourcesAnalytics from './OwnerOrderSourcesAnalytics';
 import './ExecutiveSnapshotKpi.css';
 const ExecutiveAnalyticsDrilldown = React.lazy(() => import('./ExecutiveAnalyticsDrilldown'));
@@ -14,14 +14,15 @@ import { buildOwnerOrderSourceAnalytics } from '@/lib/ownerOrderSourceAnalytics'
 
 const t = (copy,key,fallback) => copy?.[key] || fallback;
 
-function Change({ percent, points = false, suffix = '', light = false, lowerIsBetter = false }) {
+function Change({ percent, points = false, suffix = '', light = false, neutral = false, lowerIsBetter = false }) {
   if (percent == null || !Number.isFinite(percent)) return null;
   const positive = percent >= 0;
   const amount = Math.abs(percent).toFixed(1);
+  if (amount === '0.0') return <span dir="ltr" className="kpi-difference">{percent===0?'':'≈ '}0.0{points?' pp':'%'}</span>;
   const favorable = lowerIsBetter ? !positive : positive;
-  return <span className={`inline-flex max-w-full items-center gap-0.5 rounded-full px-2 py-1 text-[10px] font-black tabular-nums ${light
+  return <span dir="ltr" className={`inline-flex max-w-full items-center gap-0.5 rounded-full px-2 py-1 text-[10px] font-black tabular-nums ${light
     ? 'bg-white/15 text-white'
-    : favorable ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+    : neutral ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200' : favorable ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
       : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'}`}>
     {positive ? <ArrowUpRight className="h-3 w-3 shrink-0"/> : <ArrowDownRight className="h-3 w-3 shrink-0"/>}
     {positive ? '+' : '-'}{amount}{points?' pp':'%'}{suffix ? ` ${suffix}`:''}
@@ -36,7 +37,7 @@ function ComparisonMeter({ current, previous, color }) {
     <span className={`w-2.5 rounded-t ${color}`} style={{height:`${Math.max(2,100*a/max)}%`}}/>
   </div>;
 }
-function StatCard({ title, value, icon: Icon, tone, hint = undefined, change = undefined, previous = undefined, current = undefined, testId, lowerIsBetter = false, comparisonLabel = undefined, primary = false }) {
+export function StatCard({ lang = "en", formatMoney = value => String(value), title, value, icon: Icon, tone, hint = undefined, change = undefined, previous = undefined, current = undefined, testId, lowerIsBetter = false, comparisonLabel = undefined, primary = false }) {
   const tones = {
     blue:'border-blue-200/70 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/40 text-blue-700',
     green:'border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-900 dark:from-emerald-950/45 dark:to-slate-950 text-emerald-700',
@@ -44,17 +45,39 @@ function StatCard({ title, value, icon: Icon, tone, hint = undefined, change = u
     rose:'border-rose-200/70 bg-gradient-to-br from-rose-50 to-white dark:border-rose-900 dark:from-rose-950/40 dark:to-slate-950 text-rose-700',
     amber:'border-amber-200/70 bg-gradient-to-br from-amber-50 to-white dark:border-amber-900 dark:from-amber-950/40 dark:to-slate-950 text-amber-700',
   };
-  if (primary) return <div data-testid={testId} className={`executive-kpi-card min-w-0 rounded-2xl border shadow-sm ${tones[tone]||tones.green}`}>
-    <div data-kpi-slot="title" className="flex min-w-0 items-start gap-1.5 text-xs font-black leading-4">
-      <Icon className="h-4 w-4 shrink-0" aria-hidden="true"/><span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
-    </div>
-    <p data-kpi-slot="amount" className="executive-kpi-amount font-black leading-tight tracking-tight tabular-nums text-slate-950 dark:text-white" dir="ltr" title={String(value)}>{value}</p>
-    <div data-kpi-slot="comparison" className="flex min-w-0 flex-wrap items-start gap-1">
-      <Change percent={change} lowerIsBetter={lowerIsBetter}/>
-      {comparisonLabel && <p className="w-full text-[10px] leading-4 text-muted-foreground">{comparisonLabel}</p>}
-    </div>
-    <div data-kpi-slot="description" className="min-w-0 text-[10px] leading-4 text-muted-foreground">{hint}</div>
-  </div>;
+  if (primary) {
+    const pair = periodBars(current, previous);
+    const fallback = lang==='fa'?'مقایسه در دسترس نیست':lang==='ar'?'المقارنة غير متاحة':'Comparison unavailable';
+    const prior = lang==='fa'?'دورهٔ قبل':lang==='ar'?'السابق':'Previous';
+    const now = lang==='fa'?'فعلی':lang==='ar'?'الحالي':'Current';
+    const neutral = testId==='snapshot-purchases-primary';
+    return <article data-testid={testId} data-tone={tone} className="executive-kpi-card min-w-0 rounded-2xl border bg-card">
+      <div data-kpi-slot="title" className="flex min-w-0 items-center gap-2 text-xs font-bold leading-4">
+        <span className="kpi-emblem"><Icon className="h-4 w-4" aria-hidden="true"/></span>
+        <span>{title}</span>
+      </div>
+      <p data-kpi-slot="amount" className="executive-kpi-amount font-black leading-tight tracking-tight tabular-nums text-slate-950 dark:text-white" dir="ltr" title={String(value)}>{value}</p>
+      <div data-kpi-slot="comparison" className="min-w-0 text-[11px] leading-4 text-muted-foreground">
+        {pair ? <>
+          <div className="flex flex-wrap items-center gap-1">
+            {change != null ? <Change percent={change} lowerIsBetter={lowerIsBetter} neutral={neutral}/>
+              : <bdi dir="ltr" className="kpi-difference">{pair.delta>0?'+':''}{formatMoney(pair.delta)}</bdi>}
+            <span>{comparisonLabel}</span>
+          </div>
+          <div className="kpi-rails" dir="ltr" aria-hidden="true">
+            <div><span style={pair.now}/></div>
+            <div><span style={pair.before}/></div>
+            <i style={{left:pair.zero}}/>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-1">
+            <span className="sr-only">{now} {value}</span>
+            <span>{prior}</span><bdi dir="ltr" className="font-bold tabular-nums">{formatMoney(previous)}</bdi>
+          </div>
+        </> : <span>{fallback}</span>}
+      </div>
+      <div data-kpi-slot="description" className="min-w-0 text-[10px] leading-4 text-muted-foreground">{hint}</div>
+    </article>;
+  }
   return <div data-testid={testId} className={`min-w-0 rounded-2xl border p-3.5 shadow-sm ${tones[tone]||tones.green}`}>
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-black sm:text-xs"><Icon className="h-4 w-4 shrink-0"/><span className="break-words">{title}</span></span>
@@ -114,6 +137,11 @@ export default function ExecutiveSnapshotV2({model,copy}) {
   const comparisonTrend=useMemo(()=>buildExecutiveComparisonTrend({revenueTrend,previousRevenueTrend,periodKey,period:reportPeriod}),[revenueTrend,previousRevenueTrend,periodKey,reportPeriod]);
   const canChart=comparisonTrend.some(row=>row.sales!=null||row.previousSales!=null);
   const slotLabel=(['year','three-months','six-months','nine-months'].includes(periodKey))?(lang==='fa'?'ماه':lang==='ar'?'شهر':'Month'):(lang==='fa'?'روز':lang==='ar'?'يوم':'Day');
+  const comparePeriod = key => ({
+    current: hasQueryError ? null : periodMetrics[key],
+    previous: hasQueryError ? null : prev[key],
+    formatMoney, lang,
+  });
   const compareLabel=t(copy,'vsPreviousPeriod','vs previous period');
   const money=value=>hasQueryError?'—':formatMoney(value);
 
@@ -132,13 +160,14 @@ export default function ExecutiveSnapshotV2({model,copy}) {
       </SectionHeader>
       <div className="executive-kpi-container">
         <div data-testid="executive-kpi-grid" className="executive-kpi-grid">
-          <StatCard primary testId="snapshot-sales" title={t(copy,'sales','Sales')} value={money(presentation.sales)} icon={BarChart3} tone="blue"
+          <StatCard primary testId="snapshot-sales" {...comparePeriod('totalSales')} hint={lang==='fa'?'فروش نهایی‌شده':lang==='ar'?'المبيعات المعتمدة':'Finalized sales'} title={t(copy,'sales','Sales')} value={money(presentation.sales)} icon={BarChart3} tone="blue"
             change={hasQueryError?null:presentation.salesChange} comparisonLabel={compareLabel}/>
-          <StatCard primary testId="snapshot-purchases-primary" title={t(copy,'purchases','Purchases')} value={money(periodMetrics.totalPurchaseCost)} icon={ShoppingBasket} tone="amber"
+          <StatCard primary testId="snapshot-purchases-primary" {...comparePeriod('totalPurchaseCost')} comparisonLabel={compareLabel}
+            change={hasQueryError?null:moneyChange(periodMetrics.totalPurchaseCost,prev.totalPurchaseCost)} title={t(copy,'purchases','Purchases')} value={money(periodMetrics.totalPurchaseCost)} icon={ShoppingBasket} tone="amber"
             hint={lang==='fa'?'فاکتورهای خرید تأییدشده':lang==='ar'?'فواتير الشراء المعتمدة':'Approved purchase invoices'} />
-          <StatCard primary testId="snapshot-profit" title={t(copy,'netProfit','Operating estimate')} value={money(periodMetrics.netProfit)} icon={TrendingUp} tone={periodMetrics.netProfit<0?'rose':'violet'}
+          <StatCard primary testId="snapshot-profit" {...comparePeriod('netProfit')} hint={lang==='fa'?'فروش منهای خرید و مصارف':lang==='ar'?'المبيعات ناقص المشتريات والمصروفات':'Sales less purchases and expenses'} title={t(copy,'netProfit','Operating estimate')} value={money(periodMetrics.netProfit)} icon={TrendingUp} tone="violet"
             change={hasQueryError?null:presentation.profitChange} comparisonLabel={compareLabel}/>
-          <StatCard primary testId="snapshot-expenses" title={t(copy,'operatingExpense','Recorded expenses')} value={money(periodMetrics.totalExpenses)} icon={ReceiptText} tone="rose" lowerIsBetter
+          <StatCard primary testId="snapshot-expenses" {...comparePeriod('totalExpenses')} title={t(copy,'operatingExpense','Recorded expenses')} value={money(periodMetrics.totalExpenses)} icon={ReceiptText} tone="rose" lowerIsBetter
             change={hasQueryError?null:moneyChange(periodMetrics.totalExpenses,prev.totalExpenses)} hint={lang==='fa'?'مصارف متغیر + سهم ثابت':lang==='ar'?'المصروفات المتغيرة + حصة الثابتة':'Variable + allocated fixed costs'} comparisonLabel={compareLabel}/>
         </div>
       </div>
