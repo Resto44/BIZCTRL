@@ -1,3 +1,4 @@
+import { needsPurchasePreview, previewPurchasePdf } from './purchasePdfPreview';
 import jsPDF from 'jspdf';
 import { calcInvoiceTotals } from './procurementEngine';
 import { prepareLocalizedPdf, safePdfFilename } from './pdfLocalization';
@@ -104,7 +105,11 @@ export function createBrandedPurchaseInvoicePDF(invoice,options={}){
 }
 export function downloadPurchaseInvoicePDF(invoice,options={}){
  const {doc,filename}=createBrandedPurchaseInvoicePDF(invoice,options);
- doc.save(filename);
+ if (needsPurchasePreview()) {
+   previewPurchasePdf(doc.output('blob'), filename, options.lang, doc.getNumberOfPages());
+ } else {
+   doc.save(filename);
+ }
  return filename;
 }
 
@@ -125,6 +130,10 @@ export async function sharePurchaseInvoicePDF(invoice,options={}){
    if(e?.name==='AbortError')return {cancelled:true};
    // If the system share sheet failed, fall back to a real downloadable PDF.
   }
+ }
+ if (needsPurchasePreview()) {
+   previewPurchasePdf(blob, filename, options.lang, doc.getNumberOfPages());
+   return {shared:false,previewed:true};
  }
  doc.save(filename);
  const text=['BizCTRL Purchase Invoice '+safe(invoice.invoice_number),
