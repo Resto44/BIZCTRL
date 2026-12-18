@@ -82,6 +82,7 @@
   background: linear-gradient(90deg, var(--ink), var(--glow));
 }
 .kpi-rails div + div span { background: #94a3b8; }
+/* Both periods use the same zero axis, including when the estimate changes sign. */
 .kpi-rails i { position: absolute; inset-block: -2px; width: 1px; background: #94a3b8; }
 .kpi-difference {
   padding: .2rem .4rem;
