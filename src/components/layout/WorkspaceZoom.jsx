@@ -33,7 +33,7 @@ export default function WorkspaceZoom({ lang, percent, change }) {
   const index = levels.indexOf(percent);
   const step = 'grid h-11 w-11 place-items-center rounded-xl border bg-background hover:bg-muted disabled:opacity-35 touch-manipulation';
   return (
-    <Popover>
+    <Popover modal={false}>
       <PopoverTrigger asChild>
         <button type="button" title={title} aria-label={title + ' ' + percent + '%'}
           className="inline-flex h-11 min-w-11 flex-col 2xl:flex-row touch-manipulation items-center justify-center gap-1 rounded-xl text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring">
@@ -42,7 +42,7 @@ export default function WorkspaceZoom({ lang, percent, change }) {
         </button>
       </PopoverTrigger>
       <PopoverContent aria-label={title} collisionPadding={10} align="center" dir={['fa','ar'].includes(lang) ? 'rtl' : 'ltr'}
-        className="z-[150] w-72 max-w-[calc(100vw-20px)] rounded-2xl p-4 shadow-xl">
+        className="z-[150] w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain max-w-[calc(100vw-20px)] rounded-2xl p-4 shadow-xl">
         <div className="text-sm font-bold">{title}</div>
         <div dir="ltr" className="my-3 flex items-center justify-between gap-2 rounded-2xl bg-muted/60 p-2">
           <button type="button" className={step} disabled={index === 0} aria-label={less} onClick={() => change(levels[index-1])}><Minus size={18} /></button>
