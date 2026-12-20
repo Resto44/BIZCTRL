@@ -190,7 +190,7 @@ export default function SupplierPortalERP() {
 
   // ── Supplier invoices — canonical supplier id plus tenant and branch ────────
   const { data: invoices = [], isLoading: invoicesLoading, refetch: refetchInvoices, isError: invoicesError } = useQuery({
-    queryKey: ['supplier-invoices-portal', supplierProfile?.id, user?.branch_id],
+    queryKey: ['supplier-invoices-portal', supplierProfile?.id, user?.restaurant_id, user?.branch_id],
     queryFn: async () => {
       if (!supplierProfile?.id) return [];
       return readAllPortalRows(() => supabase
@@ -225,7 +225,7 @@ export default function SupplierPortalERP() {
 
   // Owner confirmation snapshots are scoped to the signed-in supplier by server RPC.
   const {data:verifiedDeliveries=[],isError:verifiedDeliveriesError,refetch:refetchDeliveries}=useQuery({
-    queryKey:['supplier-verified-deliveries',supplierProfile?.id,user?.branch_id],
+    queryKey:['supplier-verified-deliveries',supplierProfile?.id,user?.restaurant_id,user?.branch_id],
     queryFn:async()=>{
       const {data,error}=await supabase.rpc('erp_supplier_verified_deliveries');
       if(error)throw error;
