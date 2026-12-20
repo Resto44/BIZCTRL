@@ -1,3 +1,4 @@
+import { financialPortalRows } from '@/lib/financialPortalRows';
 import { postedClosings, latestPostedCount } from '@/lib/postedDrawerSummary';
 import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
 import { isOpenDebtRecord } from '@/lib/debtLedgerSummary';
@@ -94,88 +95,54 @@ export default function CEODashboard() {
     branch === 'all' ? arr : arr.filter(r => r[field] === branch);
 
   // ── Data Queries ─────────────────────────────────────────────────────────────
-  const { data: todaySales = [], isLoading: loadingTodaySales } = useQuery({
-    queryKey: ['ceo_sales_today', orgFilter, today, branch],
-    queryFn: () => base44.entities.DailySales.filter({ ...(orgFilter || {}), date: today }, '-date', 100),
+  const { data: todaySales = [], isLoading: loadingTodaySales, isError: todaySalesError } = useQuery({
+    queryKey: ['ceo_sales_today', orgFilter, today, today],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, today, today),
     staleTime: 15000, enabled,
   });
 
-  const { data: monthSales = [], isLoading: loadingMonthSales } = useQuery({
-    queryKey: ['ceo_sales_month', orgFilter, monthStart, branch],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 1000),
+  const { data: monthSales = [], isLoading: loadingMonthSales, isError: monthSalesError } = useQuery({
+    queryKey: ['ceo_sales_month', orgFilter, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
     select: (data) => data.filter(s => s.date >= monthStart && s.date <= monthEnd),
   });
 
-  const { data: yearSales = [], isLoading: loadingYearSales } = useQuery({
-    queryKey: ['ceo_sales_year', orgFilter, yearStart, branch],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 5000),
+  const { data: yearSales = [], isLoading: loadingYearSales, isError: yearSalesError } = useQuery({
+    queryKey: ['ceo_sales_year', orgFilter, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
     select: (data) => data.filter(s => s.date >= yearStart && s.date <= yearEnd),
   });
 
-  const { data: monthPurchases = [], isLoading: loadingPurchases } = useQuery({
-    queryKey: ['ceo_purchases_month', activeRestaurant?.id, monthStart, branch],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .gte('date', monthStart)
-        .lte('date', monthEnd)
-        .order('date', { ascending: false })
-        .limit(1000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: monthPurchases = [], isLoading: loadingPurchases, isError: monthPurchasesError } = useQuery({
+    queryKey: ['ceo_purchases_month', activeRestaurant?.id, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
   });
 
-  const { data: yearPurchases = [] } = useQuery({
-    queryKey: ['ceo_purchases_year', activeRestaurant?.id, yearStart, branch],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .gte('date', yearStart)
-        .lte('date', yearEnd)
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: yearPurchases = [], isLoading: yearPurchasesLoading, isError: yearPurchasesError } = useQuery({
+    queryKey: ['ceo_purchases_year', activeRestaurant?.id, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
   });
 
-  const { data: allSupplierInvoices = [] } = useQuery({
+  const { data: allSupplierInvoices = [], isLoading: allSupplierInvoicesLoading, isError: allSupplierInvoicesError } = useQuery({
     queryKey: ['ceo_all_invoices', activeRestaurant?.id],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .order('date', { ascending: false })
-        .limit(2000);
-      if (error) return [];
-      return data || [];
-    },
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
-  const { data: monthExpenses = [] } = useQuery({
-    queryKey: ['ceo_expenses_month', orgFilter, monthStart, branch],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 500),
+  const { data: monthExpenses = [], isLoading: monthExpensesLoading, isError: monthExpensesError } = useQuery({
+    queryKey: ['ceo_expenses_month', orgFilter, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
     select: (data) => data.filter(e => e.date >= monthStart && e.date <= monthEnd),
   });
 
-  const { data: yearExpenses = [] } = useQuery({
-    queryKey: ['ceo_expenses_year', orgFilter, yearStart, branch],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 2000),
+  const { data: yearExpenses = [], isLoading: yearExpensesLoading, isError: yearExpensesError } = useQuery({
+    queryKey: ['ceo_expenses_year', orgFilter, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
     select: (data) => data.filter(e => e.date >= yearStart && e.date <= yearEnd),
   });
@@ -189,21 +156,21 @@ export default function CEODashboard() {
     staleTime: 300000, enabled,
   });
 
-  const { data: debtRecords = [] } = useQuery({
+  const { data: debtRecords = [], isLoading: debtRecordsLoading, isError: debtRecordsError } = useQuery({
     queryKey: ['ceo_debts', orgFilter],
-    queryFn: () => base44.entities.DebtRecord.filter(orgFilter || {}, '-date', 500),
+    queryFn: () => financialPortalRows(supabase, 'debt_records', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
-  const { data: inventory = [] } = useQuery({
+  const { data: inventory = [], isLoading: inventoryLoading, isError: inventoryError } = useQuery({
     queryKey: ['ceo_inventory', orgFilter],
-    queryFn: () => base44.entities.Inventory.filter(orgFilter || {}, 'product_name', 500),
+    queryFn: () => financialPortalRows(supabase, 'inventory', activeRestaurant.id),
     staleTime: 60000, enabled,
   });
 
-  const { data: walletTransactions = [] } = useQuery({
+  const { data: walletTransactions = [], isLoading: walletTransactionsLoading, isError: walletTransactionsError } = useQuery({
     queryKey: ['ceo_wallet', orgFilter],
-    queryFn: () => base44.entities.WalletTransaction.filter(orgFilter || {}, '-transaction_date', 1000),
+    queryFn: () => financialPortalRows(supabase, 'wallet_transactions', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
@@ -282,7 +249,10 @@ export default function CEODashboard() {
   }, [todaySales, monthSales, yearSales, monthPurchases, yearPurchases, monthExpenses, yearExpenses,
       expenseCategories, debtRecords, allSupplierInvoices, inventory, walletTransactions, branch, today]);
 
-  const isLoading = loadingTodaySales || loadingMonthSales || loadingYearSales || loadingPurchases;
+  const isLoading = loadingTodaySales || loadingMonthSales || loadingYearSales || loadingPurchases || yearPurchasesLoading || allSupplierInvoicesLoading || monthExpensesLoading || yearExpensesLoading || debtRecordsLoading || inventoryLoading || walletTransactionsLoading;
+  if (todaySalesError || monthSalesError || yearSalesError || monthPurchasesError || yearPurchasesError || allSupplierInvoicesError || monthExpensesError || yearExpensesError || debtRecordsError || inventoryError || walletTransactionsError) {
+    return <div role="alert" className="p-4">Financial data unavailable. <button onClick={() => window.location.reload()}>Retry</button></div>;
+  }
 
   return (
     <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">

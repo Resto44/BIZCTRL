@@ -34,6 +34,7 @@ async function check() {
       const browser = await engine.launch(options);
       try {
         await checkZoom(browser, fixture, name);
+        await checkPortalModules(browser, name);
         for (const width of [320, 390, 768, 1440]) {
           for (const rtl of [false, true]) {
             const page = await browser.newPage({viewport:{width, height:850}});
@@ -166,4 +167,25 @@ async function checkZoom(browser, fixture, name) {
     await page.close();
     console.log('PASS zoom',width,height,lang);
   }
+}
+
+async function checkPortalModules(browser, engine) {
+  const context = await browser.newContext({ viewport:{width:390,height:844}, serviceWorkers:'block' });
+  await context.route('**/*', route => new URL(route.request().url()).origin === 'http://127.0.0.1:4173'
+    ? route.continue() : route.abort());
+  const page = await context.newPage();
+  const fixture = mkdtempSync('./portal-modules-');
+  try {
+    writeFileSync(fixture+'/index.html','<meta charset="UTF-8"><main>Module checks</main>');
+    await page.goto('http://127.0.0.1:4173/'+basename(fixture)+'/index.html');
+    const modules = ['OwnerDashboard','ManagerDashboardERP','EmployeeDashboardERP','DriverDashboardERP',
+      'CustomerPortal','PartnerPortal','SupplierPortalERP','PlatformOwnerPortal','SalesDashboard',
+      'CEODashboard','BranchAnalytics','DebtManagement','Reports','retail/pos/RetailCashier',
+      'restaurant/RestaurantPOS','EnterprisePurchaseCommandCenter','InventoryCommandCenter','Payroll','Treasury'];
+    for (const path of modules) {
+      const kind=await page.evaluate(async key => typeof (await import('/src/pages/'+key+'.jsx')).default,path);
+      assert(['function','object'].includes(kind), path+' component missing');
+      console.log('PASS portal module',engine,path,kind);
+    }
+  } finally { await context.close(); rmSync(fixture,{recursive:true,force:true}); }
 }

@@ -1,3 +1,4 @@
+import { financialPortalRows } from '@/lib/financialPortalRows';
 import { postedClosings } from '@/lib/postedDrawerSummary';
 import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
 const recordedExpense = row => !['void','voided','cancelled','canceled','deleted','rejected','draft'].includes(String(row.status || '').toLowerCase());
@@ -72,37 +73,27 @@ export default function BranchAnalytics() {
   const { from: prevFrom, to: prevTo } = getPrevRange(rangeType);
 
   // ── Data Queries ─────────────────────────────────────────────────────────────
-  const { data: allSales = [], isLoading: loadingSales } = useQuery({
-    queryKey: ['ba_sales', orgFilter, rangeType],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 5000),
+  const { data: allSales = [], isLoading: loadingSales, isError: allSalesError } = useQuery({
+    queryKey: ['ba_sales', orgFilter, rangeType, prevFrom, to],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, prevFrom, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: allPurchases = [], isLoading: loadingPurchases } = useQuery({
-    queryKey: ['ba_purchases', activeRestaurant?.id, rangeType],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: allPurchases = [], isLoading: loadingPurchases, isError: allPurchasesError } = useQuery({
+    queryKey: ['ba_purchases', activeRestaurant?.id, rangeType, from, to],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, from, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: allExpenses = [] } = useQuery({
-    queryKey: ['ba_expenses', orgFilter, rangeType],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 5000),
+  const { data: allExpenses = [], isLoading: allExpensesLoading, isError: allExpensesError } = useQuery({
+    queryKey: ['ba_expenses', orgFilter, rangeType, from, to],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, from, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: employees = [] } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading, isError: employeesError } = useQuery({
     queryKey: ['ba_employees', orgFilter],
-    queryFn: () => base44.entities.Employee.filter(orgFilter || {}, 'name', 500),
+    queryFn: () => financialPortalRows(supabase, 'employees', activeRestaurant.id),
     staleTime: 300000, enabled,
   });
 
@@ -148,7 +139,10 @@ export default function BranchAnalytics() {
   const topBranch   = branchMetrics[0];
   const worstBranch = branchMetrics[branchMetrics.length - 1];
 
-  const isLoading = loadingSales || loadingPurchases;
+  const isLoading = loadingSales || loadingPurchases || allExpensesLoading || employeesLoading;
+  if (allSalesError || allPurchasesError || allExpensesError || employeesError) {
+    return <div role="alert" className="p-4">Financial data unavailable. <button onClick={() => window.location.reload()}>Retry</button></div>;
+  }
 
   const chartData = branchMetrics.map(b => ({
     name: b.name.length > 10 ? b.name.slice(0, 10) + '…' : b.name,

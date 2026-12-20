@@ -1,3 +1,6 @@
+import { financialPortalRows } from '../src/lib/financialPortalRows';
+import { supplierInvoiceTotals } from '../src/lib/portalReliability';
+import { supplierInvoicePaymentEvidence } from '../src/lib/supplierInvoicePaymentEvidence';
 import { historyPayments, debtNeedsReview } from '../src/lib/debtHistoryReview';
 import { describe, expect, it } from 'vitest';
 import { isRecognizedPurchase, supplierPaymentReview } from '../src/lib/purchaseRecognition';
@@ -90,4 +93,22 @@ it('distinguishes 50 legacy receivable markers from payments, refunds and other 
     expect(debtNeedsReview({...debt,paid_amount:i+1,remaining_amount:-1})).toBe(true);
     expect(debtNeedsReview({...debt,remaining_amount:0})).toBe(true);
   }
+});
+
+it('never offsets approved invoices with other credits or pending purchases',()=>{
+  const rows=[invoice,{...invoice,paid_amount:180},{...invoice,approval_status:'pending'}];
+  expect(supplierInvoiceTotals(rows)).toEqual({invoiced:240,paid:205,outstanding:95});
+  expect(supplierInvoicePaymentEvidence(rows[2]).posted).toBe(false);
+  expect(supplierInvoicePaymentEvidence(rows[1]).historyNeedsReview).toBe(true);
+  expect(supplierInvoicePaymentEvidence(invoice,[{id:'p',invoice_id:'i',amount:25.01}]).historyNeedsReview).toBe(true);
+});
+it('requires scope, reads all pages in stable order and fails on partial data', async()=>{
+  const rows=Array.from({length:1251},(_,id)=>({id}));
+  const db={from:()=>db,select:()=>db,eq:(k,v)=>{expect([k,v]).toEqual(['restaurant_id','r']);return db},
+    gte:()=>db,lte:()=>db,order:k=>{expect(k).toBe('id');return db},
+    range:(start,end)=>({data:rows.slice(start,end+1)})};
+  expect(()=>financialPortalRows(db,'daily_sales',null)).toThrow();
+  expect(await financialPortalRows(db,'daily_sales','r','2026-01-01','2026-12-31')).toEqual(rows);
+  db.range=start=>start?{error:new Error('offline')}:{data:rows.slice(0,500)};
+  await expect(financialPortalRows(db,'daily_sales','r')).rejects.toThrow('offline');
 });
