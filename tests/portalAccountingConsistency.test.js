@@ -1,3 +1,4 @@
+import { historyPayments, debtNeedsReview } from '../src/lib/debtHistoryReview';
 import { describe, expect, it } from 'vitest';
 import { isRecognizedPurchase, supplierPaymentReview } from '../src/lib/purchaseRecognition';
 import { supplierOutstandingAmount, canPaySupplierInvoice } from '../src/lib/supplierOpenPayables';
@@ -77,4 +78,16 @@ it('keeps a zero drawer distinct from sales, missing counts and draft amounts',(
   expect(latestPostedCount(rows)).toBe(0);
   expect(latestPostedCount([{closing_state:'finalized',cash:10}])).toBeNull();
   expect(latestPostedCount([])).toBeNull();
+});
+
+it('distinguishes 50 legacy receivable markers from payments, refunds and other branches',()=>{
+  for(let i=1;i<=50;i++) {
+    const debt={id:String(i),branch_id:'a',type:'receivable',party_type:'customer',total_amount:i,paid_amount:0,remaining_amount:i};
+    const marker={debt_id:debt.id,branch_id:'a',notes:'Credit sale',amount:-i};
+    const keep=[{...marker,amount:i},{...marker,notes:'Credit sale refund'},{...marker,branch_id:'b'},{...marker,receipt_number:'r'},{...marker,amount:-i-1}];
+    expect(historyPayments([debt],[marker,...keep])).toEqual(keep);
+    expect(debtNeedsReview(debt)).toBe(false);
+    expect(debtNeedsReview({...debt,paid_amount:i+1,remaining_amount:-1})).toBe(true);
+    expect(debtNeedsReview({...debt,remaining_amount:0})).toBe(true);
+  }
 });
