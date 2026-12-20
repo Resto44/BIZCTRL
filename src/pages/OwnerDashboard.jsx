@@ -6,7 +6,7 @@ import { isRecognizedPurchase, supplierPaymentReview } from '@/lib/purchaseRecog
  */
 import { supplierOutstandingAmount } from '@/lib/supplierOpenPayables';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth } from 'date-fns';
 import { AlertCircle, AlertTriangle, BarChart3, Building2, CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, FileDown, Loader2, Radio, ShoppingBasket, Target } from 'lucide-react';
@@ -565,6 +565,9 @@ function OwnerDashboardContent() {
           {lang === 'fa' ? `${paymentReviewCount} فاکتور تأمین‌کننده نیاز به بررسی پرداخت دارد. قبل از تسویه، مبالغ و وضعیت را در حساب تأمین‌کننده بررسی کنید.`
             : lang === 'ar' ? `تحتاج ${paymentReviewCount} من فواتير الموردين إلى مراجعة حالة الدفع والمبالغ في كشف المورد قبل السداد.`
               : `Supplier invoices requiring payment review: ${paymentReviewCount}. Check amounts and status in the supplier ledger before settlement.`}
+          {can.viewPurchases && <Link className="ms-2 inline-block underline" to="/purchases?payables=review">
+            {lang === 'fa' ? 'بررسی فاکتورها' : lang === 'ar' ? 'مراجعة الفواتير' : 'Review invoices'}
+          </Link>}
         </p>
       )}
       <OwnerReportCenter activePage={activePage} model={model} copy={copy} />

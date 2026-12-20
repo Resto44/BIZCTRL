@@ -3,7 +3,8 @@
 const cents = n => n == null || n === '' || !Number.isFinite(Number(n)) ? NaN : Math.round(Number(n)*100);
 export function debtNeedsReview(row) {
   const total = cents(row.total_amount), paid = cents(row.paid_amount), remaining = cents(row.remaining_amount);
-  return paid > total || remaining < 0 || total !== paid + remaining;
+  return total < 0 || paid < 0 || paid > total || remaining < 0 || total !== paid + remaining
+    || (row.status === 'paid' && remaining !== 0);
 }
 
 export function historyPayments(debts, payments) {

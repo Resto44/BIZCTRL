@@ -284,6 +284,7 @@ export default function DebtManagement() {
     return filteredByRole.filter(debt => {
       if (typeFilter !== 'all' && debt.type !== typeFilter) return false;
       if (partyFilter !== 'all' && debt.party_type !== partyFilter) return false;
+      if (statusFilter === 'review' && !debtNeedsReview(debt)) return false;
       if (statusFilter === 'open' && !isOpenDebtRecord(debt)) return false;
       if (statusFilter === 'overdue' && !isOverdueDebtRecord(debt)) return false;
       if (statusFilter === 'paid' && debt.status !== 'paid') return false;
@@ -341,7 +342,10 @@ export default function DebtManagement() {
 
   return (
     <div className="space-y-4 pb-8">
-      {reviewCount > 0 && <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{reviewLabel} · {reviewCount}</div>}
+      {reviewCount > 0 && <button type="button" className="w-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-start text-sm text-amber-950 underline"
+        onClick={() => {setTab('list'); setStatusFilter('review'); setPartyFilter('all'); setTypeFilter('all'); setSearch('');}}>
+        {reviewLabel} · {reviewCount}
+      </button>}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -431,6 +435,7 @@ export default function DebtManagement() {
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={d.filter_status} /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="review">{reviewLabel}</SelectItem>
                   <SelectItem value="open">{d.status_open}</SelectItem>
                   <SelectItem value="overdue">{d.status_overdue}</SelectItem>
                   <SelectItem value="paid">{d.status_paid}</SelectItem>

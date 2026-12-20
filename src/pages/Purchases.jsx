@@ -19,6 +19,7 @@ import PurchaseInvoiceList from '@/components/purchases/PurchaseInvoiceList';
 import OwnerPurchaseGoodsReceipt from '@/components/purchases/OwnerPurchaseGoodsReceipt';
 import SupplierWorkspacePayment from '@/components/suppliers/SupplierWorkspacePayment';
 import { supplierOutstandingAmount, isOpenSupplierPayable } from '@/lib/supplierOpenPayables';
+import { supplierPaymentReview } from '@/lib/purchaseRecognition';
 import { readAllPortalRows } from '@/lib/portalReliability';
 import { downloadPurchaseInvoicePDF, sharePurchaseInvoicePDF } from '@/lib/purchaseInvoicePdf';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { deletePurchaseInvoiceWithRollback, getOverdueInfo } from '@/lib/procurementEngine';
 import { totalUnallocatedSupplierOverpayments } from '@/lib/supplierPayablesIntegrity';
 
-const STATUS_FILTERS = ['all', 'outstanding', 'draft', 'pending', 'approved', 'paid', 'partial', 'unpaid', 'cancelled'];
+const STATUS_FILTERS = ['all', 'outstanding', 'review', 'draft', 'pending', 'approved', 'paid', 'partial', 'unpaid', 'cancelled'];
 
 const imageDataForPDF = async source => {
   if(typeof source!=='string'||!source)return null;
@@ -60,6 +61,8 @@ export default function Purchases() {
   const [searchParams, setSearchParams] = useSearchParams();
   const openPayablesLink = searchParams.get('payables') === 'open';
   const { currency, lang } = useLanguage();
+  const reviewLabel = lang === 'fa' ? 'بررسی پرداخت' : lang === 'ar' ? 'مراجعة الدفعات' : 'Payment review';
+  const reviewLink = searchParams.get('payables') === 'review';
   const { activeRestaurant, branches } = useTenant();
   const { selectedBranchId, selectedBranchKey, isAllBranches, setSelectedBranchId } = useBranchScope();
   const { role, can, user } = useRole();
@@ -97,12 +100,17 @@ export default function Purchases() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (reviewLink) {
+      setFilterStatus('review');
+      setSearchQuery('');
+      return;
+    }
     if (!openPayablesLink) return;
     setFilterStatus('outstanding');
     // Default to the full organization once; let the owner narrow by branch afterwards.
     // Branch-restricted users keep their authorized branch.
     if (isOwner) setSelectedBranchId('all');
-  }, [openPayablesLink, isOwner, setSelectedBranchId]);
+  }, [reviewLink, openPayablesLink, isOwner, setSelectedBranchId]);
 
   // ── Fetch invoices ─────────────────────────────────────────────────────
   // Scope every request by the authenticated restaurant. For a selected branch,
@@ -259,7 +267,8 @@ export default function Purchases() {
   // ── Filtered invoices ──────────────────────────────────────────────────
   const filtered = useMemo(() => {
     return invoices.filter(inv => {
-      const statusMatch = filterStatus === 'all' || (filterStatus === 'outstanding' ? isOpenSupplierPayable(inv) : inv.status === filterStatus);
+      const statusMatch = filterStatus === 'all' || (filterStatus === 'outstanding' ? isOpenSupplierPayable(inv) :
+        filterStatus === 'review' ? supplierPaymentReview(inv) : inv.status === filterStatus);
       const searchMatch = !searchQuery ||
         (inv.supplier_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (inv.invoice_number || '').toLowerCase().includes(searchQuery.toLowerCase());
@@ -372,7 +381,7 @@ export default function Purchases() {
             </SelectTrigger>
             <SelectContent>
               {STATUS_FILTERS.map(s => (
-                <SelectItem key={s} value={s}>{s === 'all' ? 'All Status' : s === 'outstanding' ? (lang==='fa'?'فاکتورهای باقی‌مانده':lang==='ar'?'الفواتير غير المسددة':'Outstanding invoices') : s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                <SelectItem key={s} value={s}>{s === 'review' ? reviewLabel : s === 'all' ? 'All Status' : s === 'outstanding' ? (lang==='fa'?'فاکتورهای باقی‌مانده':lang==='ar'?'الفواتير غير المسددة':'Outstanding invoices') : s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
               ))}
             </SelectContent>
           </Select>

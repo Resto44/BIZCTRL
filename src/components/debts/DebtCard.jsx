@@ -4,6 +4,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar, CreditCard, ChevronRight, AlertTriangle } from 'lucide-react';
 import { format, isPast, parseISO } from 'date-fns';
+import { debtNeedsReview } from '@/lib/debtHistoryReview';
+import { isOpenDebtRecord } from '@/lib/debtLedgerSummary';
 import { useDebtI18n } from '@/lib/debtI18n';
 
 const PARTY_ICONS = {
@@ -19,6 +21,7 @@ const PARTY_ICONS = {
 
 export default function DebtCard({ debt, onPay, onView, onEdit }) {
   const d = useDebtI18n();
+  const review = debtNeedsReview(debt);
 
   const STATUS_CONFIG = {
     open:        { label: d.status_open_label,        color: 'bg-blue-100 text-blue-700' },
@@ -61,6 +64,7 @@ export default function DebtCard({ debt, onPay, onView, onEdit }) {
           </div>
         </div>
 
+        {review && <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300">{d.review_balance}</p>}
         {/* Amounts */}
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="bg-slate-50 rounded-lg p-2">
@@ -98,7 +102,7 @@ export default function DebtCard({ debt, onPay, onView, onEdit }) {
 
         {/* Actions */}
         <div className="flex gap-2 pt-1">
-          {debt.status !== 'paid' && debt.status !== 'written_off' && (
+          {!review && isOpenDebtRecord(debt) && (
             <Button size="sm" className="flex-1 h-8 text-xs bg-green-600 hover:bg-green-700" onClick={() => onPay(debt)}>
               <CreditCard className="w-3 h-3 mr-1" /> {d.record_payment}
             </Button>
