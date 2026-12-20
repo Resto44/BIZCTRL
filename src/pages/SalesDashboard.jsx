@@ -1,3 +1,4 @@
+import { postedClosings } from '@/lib/postedDrawerSummary';
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -14,7 +15,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts';
 import { TrendingUp, TrendingDown, Calendar, Loader2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/helpers';
+import { calculateSalesRevenue, getSaleCash, getSaleNetwork, formatCurrency } from '@/lib/helpers';
 import {
   format, subDays, parseISO, getWeek
 } from 'date-fns';
@@ -53,51 +54,9 @@ function CustomTooltip({ active = false, payload = [], label = undefined, curren
   );
 }
 
-/**
- * Compute total revenue from a daily_sales record, respecting Sales Source configuration.
- * Falls back to legacy cash+network+credit for backward compatibility.
- */
+// Source JSON explains posted buckets. Never add it to the payment mix.
 function computeRecordRevenue(record, revenueSources) {
-  // Legacy columns always included (backward compat)
-  let total = 0;
-
-  // Check if cash source is configured to be included in revenue
-  const cashSrc = revenueSources.find(s => s.system_key === 'cash');
-  if (!cashSrc || cashSrc.included_in_revenue) {
-    total += Number(record.restaurant_cash) || Number(record.cash) || 0;
-  }
-
-  // Network/POS
-  const networkSrc = revenueSources.find(s => s.system_key === 'network');
-  if (!networkSrc || networkSrc.included_in_revenue) {
-    total += Number(record.restaurant_network) || Number(record.network) || 0;
-  }
-
-  // Credit
-  const creditSrc = revenueSources.find(s => s.system_key === 'credit');
-  if (!creditSrc || creditSrc.included_in_revenue) {
-    total += Number(record.credit) || 0;
-  }
-
-  // Custom sources from sales_sources_json
-  if (record.sales_sources_json) {
-    try {
-      const customEntries = JSON.parse(record.sales_sources_json);
-      customEntries.forEach(entry => {
-        const src = revenueSources.find(s => s.id === entry.source_id || s.system_key === entry.source_key);
-        if (!src || src.included_in_revenue) {
-          total += Number(entry.amount) || 0;
-        }
-      });
-    } catch { /* ignore */ }
-  }
-
-  // Also add custom_sources_total if no JSON breakdown available
-  if (!record.sales_sources_json && record.custom_sources_total) {
-    total += Number(record.custom_sources_total) || 0;
-  }
-
-  return total;
+  return calculateSalesRevenue(record, revenueSources).total;
 }
 
 export default function SalesDashboard() {
@@ -107,7 +66,7 @@ export default function SalesDashboard() {
   const [period, setPeriod] = useState('30d');
   const [branchFilter, setBranchFilter] = useState('all');
 
-  const { sources: salesSources, revenueSources, kpiSources, isLoading: sourcesLoading } = useSalesSources();
+  const { sources: salesSources, revenueSources, isLoading: sourcesLoading } = useSalesSources();
 
   const { data: sales = [], isLoading } = useQuery({
     queryKey: ['sales-dashboard', activeRestaurant?.id],
@@ -121,11 +80,12 @@ export default function SalesDashboard() {
   });
 
   // Date range
-  const { from, fromPrev } = useMemo(() => {
+  const { from, fromPrev, through } = useMemo(() => {
     const days = period === '7d' ? 7 : period === '30d' ? 30 : 90;
     return {
-      from: format(subDays(new Date(), days), 'yyyy-MM-dd'),
-      fromPrev: format(subDays(new Date(), days * 2), 'yyyy-MM-dd'),
+      through: format(new Date(), 'yyyy-MM-dd'),
+      from: format(subDays(new Date(), days - 1), 'yyyy-MM-dd'),
+      fromPrev: format(subDays(new Date(), days * 2 - 1), 'yyyy-MM-dd'),
     };
   }, [period]);
 
@@ -136,12 +96,12 @@ export default function SalesDashboard() {
   const matchesSelectedBranch = (sale) => branchFilter === 'all' || saleMatchesBranch(sale, selectedBranch);
 
   const filtered = useMemo(() =>
-    sales.filter((sale) => sale.date >= from && matchesSelectedBranch(sale)),
-    [sales, from, branchFilter, selectedBranch]
+    postedClosings(sales).filter((sale) => sale.date >= from && sale.date <= through && matchesSelectedBranch(sale)),
+    [sales, from, through, branchFilter, selectedBranch]
   );
 
   const prevPeriod = useMemo(() =>
-    sales.filter((sale) => sale.date >= fromPrev && sale.date < from && matchesSelectedBranch(sale)),
+    postedClosings(sales).filter((sale) => sale.date >= fromPrev && sale.date < from && matchesSelectedBranch(sale)),
     [sales, from, fromPrev, branchFilter, selectedBranch]
   );
 
@@ -156,8 +116,8 @@ export default function SalesDashboard() {
   );
 
   // Legacy breakdown totals (for KPI cards)
-  const cashTotal    = filtered.reduce((s, r) => s + (Number(r.restaurant_cash) || Number(r.cash) || 0), 0);
-  const networkTotal = filtered.reduce((s, r) => s + (Number(r.restaurant_network) || Number(r.network) || 0), 0);
+  const cashTotal    = filtered.reduce((s, r) => s + (getSaleCash(r)), 0);
+  const networkTotal = filtered.reduce((s, r) => s + (getSaleNetwork(r)), 0);
   const creditTotal  = filtered.reduce((s, r) => s + (Number(r.credit) || 0), 0);
 
   // Custom source totals from sales_sources_json
@@ -166,7 +126,7 @@ export default function SalesDashboard() {
     filtered.forEach(record => {
       if (record.sales_sources_json) {
         try {
-          const entries = JSON.parse(record.sales_sources_json);
+          const entries = Array.isArray(record.sales_sources_json) ? record.sales_sources_json : JSON.parse(record.sales_sources_json);
           entries.forEach(e => {
             const key = e.source_id || e.source_key;
             map[key] = (map[key] || 0) + (Number(e.amount) || 0);
@@ -185,29 +145,18 @@ export default function SalesDashboard() {
       if (!map[d]) map[d] = { date: d, Total: 0, Cash: 0, Network: 0, Credit: 0 };
       const rev = computeRecordRevenue(s, revenueSources);
       map[d].Total += rev;
-      map[d].Cash += Number(s.restaurant_cash) || Number(s.cash) || 0;
-      map[d].Network += Number(s.restaurant_network) || Number(s.network) || 0;
+      map[d].Cash += getSaleCash(s);
+      map[d].Network += getSaleNetwork(s);
       map[d].Credit += Number(s.credit) || 0;
 
-      // Add custom source columns
-      if (s.sales_sources_json) {
-        try {
-          const entries = JSON.parse(s.sales_sources_json);
-          entries.forEach(e => {
-            const src = salesSources.find(ss => ss.id === e.source_id || ss.system_key === e.source_key);
-            if (src && src.included_in_dashboard_kpi) {
-              const colName = src.name_en;
-              map[d][colName] = (map[d][colName] || 0) + (Number(e.amount) || 0);
-            }
-          });
-        } catch { /* ignore */ }
-      }
+      const other = calculateSalesRevenue(s, revenueSources).customSources;
+      if (other > 0) map[d].Other = (map[d].Other || 0) + other;
     });
     return Object.values(map).sort((a, b) => a.date.localeCompare(b.date)).map(d => ({
       ...d,
       label: format(parseISO(d.date), period === '7d' ? 'EEE' : 'MMM d'),
     }));
-  }, [filtered, period, revenueSources, salesSources]);
+  }, [filtered, period, revenueSources]);
 
   // Weekly aggregated
   const weeklyData = useMemo(() => {
@@ -238,30 +187,23 @@ export default function SalesDashboard() {
       const bl = salesDashboardBranchLabel(s, branches);
       if (!map[bl]) map[bl] = { branch: bl, Total: 0, Cash: 0, Network: 0 };
       map[bl].Total += computeRecordRevenue(s, revenueSources);
-      map[bl].Cash += Number(s.restaurant_cash) || Number(s.cash) || 0;
-      map[bl].Network += Number(s.restaurant_network) || Number(s.network) || 0;
+      map[bl].Cash += getSaleCash(s);
+      map[bl].Network += getSaleNetwork(s);
     });
     return Object.values(map).sort((a, b) => b.Total - a.Total);
   }, [filtered, branches, revenueSources]);
 
-  // Payment mix for pie — dynamic based on kpiSources
+  // Payment mix for pie — posted payment buckets
   const paymentMix = useMemo(() => {
     const mix = [];
     // Legacy sources
     if (cashTotal > 0) mix.push({ name: 'Cash', value: cashTotal });
     if (networkTotal > 0) mix.push({ name: 'Network / POS', value: networkTotal });
     if (creditTotal > 0) mix.push({ name: 'Customer Credit', value: creditTotal });
-    // Custom sources
-    Object.entries(customSourceTotals).forEach(([key, val]) => {
-      if (val > 0) {
-        const src = salesSources.find(s => s.id === key || s.system_key === key);
-        if (src && src.included_in_dashboard_kpi) {
-          mix.push({ name: src.name_en, value: val });
-        }
-      }
-    });
+    const other = filtered.reduce((sum, row) => sum + calculateSalesRevenue(row, revenueSources).customSources, 0);
+    if (other > 0) mix.push({ name: 'Other', value: other });
     return mix.filter(x => x.value > 0);
-  }, [cashTotal, networkTotal, creditTotal, customSourceTotals, salesSources]);
+  }, [cashTotal, networkTotal, creditTotal, filtered, revenueSources]);
 
   // Top performing day
   const topDay = dailyData.reduce((best, d) => (!best || d.Total > best.Total) ? d : best, null);

@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
 import HelpLink from '@/components/help/HelpLink';
 import {portalTreasuryMovement, readAllPortalRows} from '@/lib/portalReliability';
 import PortalDataState from '@/components/shared/PortalDataState';
@@ -173,7 +174,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
   const { data: todaySales = [], isLoading: loadingSales, isError: todaySalesError, refetch: retryTodaySales } = useQuery({
     queryKey: ['mgr-today-sales', branchId, today],
     queryFn: async () => {
-      const { data, error } = await supabase.from('daily_sales').select('*').eq('date', today).eq('branch_id', branchId);
+      const { data, error } = await supabase.from('daily_sales').select('*').in('closing_state', ['finalized','locked']).eq('date', today).eq('branch_id', branchId);
       if (error) throw error;
       return data || [];
     },
@@ -184,7 +185,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
   const { data: yesterdaySales = [], isError: yesterdaySalesError, refetch: retryYesterdaySales, isLoading: yesterdaySalesLoading } = useQuery({
     queryKey: ['mgr-yesterday-sales', branchId, yesterday],
     queryFn: async () => {
-      const { data, error } = await supabase.from('daily_sales').select('total, custom_sources_total').eq('date', yesterday).eq('branch_id', branchId);
+      const { data, error } = await supabase.from('daily_sales').select('total, custom_sources_total').in('closing_state', ['finalized','locked']).eq('date', yesterday).eq('branch_id', branchId);
       if (error) throw error;
       return data || [];
     },
@@ -215,7 +216,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
   const { data: todayPurchases = [], isLoading: loadingPurchases, isError: todayPurchasesError, refetch: retryTodayPurchases } = useQuery({
     queryKey: ['mgr-today-purchases', branchId, today],
     queryFn: async () => {
-      const { data, error } = await supabase.from('supplier_invoices').select('id, total_amount, status').eq('branch_id', branchId).eq('date', today);
+      const { data, error } = await supabase.from('supplier_invoices').select('id, total_amount, status, approval_status').eq('branch_id', branchId).eq('date', today);
       if (error) throw error;
       return data || [];
     },
@@ -228,7 +229,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
   // Use the canonical branch key returned by TenantContext, with a database
   // lookup fallback for older expense rows that only retained branch_key.
   const { data: todayExpenses = [], isLoading: loadingExpenses, isError: todayExpensesError, refetch: retryTodayExpenses } = useQuery({
-    queryKey: ['mgr-today-expenses', branchId, branchKey, today],
+    queryKey: ['mgr-today-expenses', restaurantId, branchId, branchKey, today],
     queryFn: async () => {
       let resolvedKey = branchKey;
       // Resolve a missing legacy key from the authorized branch UUID.
@@ -244,18 +245,19 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
       // Query expenses by branch_key (primary) OR branch_id (fallback)
       let q = supabase
         .from('expenses')
-        .select('id, amount, description, category_id')
+        .select('id, amount, description, category_id, status')
+        .eq('restaurant_id', restaurantId)
         .eq('date', today);
       if (resolvedKey) {
-        q = q.or(`branch_key.eq.${resolvedKey},branch_id.eq.${branchId}`);
+        q = q.or(`and(branch_id.is.null,branch_key.eq.${JSON.stringify(resolvedKey)}),branch_id.eq.${branchId}`);
       } else {
         q = q.eq('branch_id', branchId);
       }
       const { data, error } = await q;
       if (error) throw error;
-      return data || [];
+      return (data || []).filter(row => !['draft','rejected','cancelled','canceled','deleted','void','voided'].includes(row.status));
     },
-    enabled: !!branchId,
+    enabled: !!branchId && !!restaurantId,
     refetchInterval: 60000,
   });
 
@@ -304,7 +306,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
     queryKey: ['mgr-recent-activity', branchId],
     queryFn: async () => {
       const [s, p, e] = await Promise.all([
-        supabase.from('daily_sales').select('id, total, custom_sources_total, created_date').eq('branch_id', branchId).order('created_date', { ascending: false }).limit(5),
+        supabase.from('daily_sales').select('id, total, custom_sources_total, created_date').in('closing_state', ['finalized','locked']).eq('branch_id', branchId).order('created_date', { ascending: false }).limit(5),
         supabase.from('supplier_invoices').select('id, total_amount, created_date').eq('branch_id', branchId).order('created_date', { ascending: false }).limit(5),
         supabase.from('expenses').select('id, amount, description, created_date').eq('branch_id', branchId).order('created_date', { ascending: false }).limit(5),
       ]);
@@ -323,7 +325,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
     queryKey: ['mgr-sales-trend', branchId, today],
     queryFn: async () => {
       const days = Array.from({ length: 7 }, (_, i) => format(subDays(new Date(), 6 - i), 'yyyy-MM-dd'));
-      const { data, error } = await supabase.from('daily_sales').select('date, total, custom_sources_total, restaurant_cash, restaurant_network').eq('branch_id', branchId).in('date', days);
+      const { data, error } = await supabase.from('daily_sales').select('date, total, custom_sources_total, restaurant_cash, restaurant_network').in('closing_state', ['finalized','locked']).eq('branch_id', branchId).in('date', days);
       if (error) throw error;
       const map = {};
       (data || []).forEach(r => { const row=map[r.date] ||= {total:0,custom_sources_total:0,restaurant_cash:0,restaurant_network:0}; for(const key of Object.keys(row))row[key]+=Number(r[key])||0; });
@@ -342,7 +344,7 @@ function ManagerContent({ branchId, branchName, branchKey, restaurantId, busines
     const cashTotal    = todaySales.reduce((s, r) => s + (Number(r.restaurant_cash) || 0), 0);
     const posTotal     = todaySales.reduce((s, r) => s + (Number(r.restaurant_network) || 0), 0);
     const creditTotal  = todaySales.reduce((s, r) => s + (Number(r.credit) || 0), 0);
-    const purchTotal   = todayPurchases.reduce((s, r) => s + (Number(r.total_amount) || 0), 0);
+    const purchTotal   = todayPurchases.filter(isRecognizedPurchase).reduce((s, r) => s + (Number(r.total_amount) || 0), 0);
     const expTotal     = todayExpenses.reduce((s, r) => s + (Number(r.amount) || 0), 0);
     const grossProfit  = todayTotal - purchTotal;
     const netProfit    = grossProfit - expTotal;

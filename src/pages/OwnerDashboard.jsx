@@ -1,3 +1,4 @@
+import { isRecognizedPurchase, supplierPaymentReview } from '@/lib/purchaseRecognition.js';
 /**
  * OwnerDashboard — Four-page ERP Owner Report Center.
  * Financial values use the shared ERP accounting engine; consumption and rate
@@ -105,7 +106,7 @@ const COPY = {
   ar: { ...EN, netProfit: 'تقدير النتيجة التشغيلية', netMargin: 'هامش تقديري', grossProfit: 'المبيعات ناقص المشتريات', operatingExpense: 'المصروفات المسجلة', register: 'آخر جرد للصندوق', operatingCash: 'مبيعات الشبكة (ليست رصيداً بنكياً)', liquidityNote: 'جرد الصندوق رصيد عند آخر إقفال. مبيعات الشبكة ليست مبلغاً محصلاً في البنك؛ التقدير التشغيلي يطرح المشتريات لا تكلفة المخزون المستهلك.', accountingProvisionalLabel: 'تقدير إداري · مصروفات بانتظار الموافقة', performanceOverview: 'ملخص الأداء الرئيسي', verifiedSalesHint: 'المبيعات المعتمدة من جميع طرق الدفع', profitHint: 'تقدير تشغيلي بعد المشتريات والمصروفات المسجلة، وليس ربح COGS النهائي', marginHint: 'هامش النتيجة التشغيلية التقديرية', moreTrendData: 'يظهر الاتجاه بعد توفر مبيعات بتاريخين', paymentMix: 'المبيعات حسب طريقة الدفع', otherPaymentMethods: 'طرق دفع أخرى', recordedSalesSources: 'مصادر الطلبات والمبيعات المسجلة', sourceBreakdownHint: 'تفصيل للمبيعات المحتسبة أعلاه وليس إيراداً إضافياً.', viewRecordedSources: 'عرض مصادر المبيعات', cashSales: 'مبيعات نقدية', cashMixNote: 'رصيد الصندوق الفعلي مستقل عن المبيعات', viewDetails: 'عرض التفاصيل', mixMismatch: 'إجمالي طرق الدفع لا يساوي المبيعات؛ راجع الإقفالات.', cashDrawerWarning: 'المبيعات النقدية ليست النقد المتبقي في الصندوق.', relatedFinancials: 'المؤشرات المالية المرتبطة', relatedFinancialsHint: 'المشتريات والذمم والمخاطر', purchasesHint: 'المشتريات المعتمدة في الفترة', receivablesHint: 'الذمم المدينة الحالية للعملاء', payablesHint: 'الذمم الدائنة الحالية للموردين', risksHint: 'تنبيهات تحتاج إلى متابعة', businessHealthHint: 'راجع المخاطر الفعالة والأرصدة المتأخرة باستمرار.', drawerCash: 'آخر جرد للصندوق', drawerCashHint: 'آخر إقفال معدود ومعتمد؛ ليس النقد المباشر', drawerCashMissing: 'غير مسجل', paymentOverview: 'النقد المتبقي والمدفوعات', paymentOverviewHint: 'رصيد الصندوق مستقل عن المبيعات ولا يشمل النقد المُسلّم', partialDrawerCash: 'جرد النقد غير مكتمل في بعض الفروع', title: 'مركز تقارير مالك ERP', subtitle: 'التقارير المالية والتشغيلية والاستهلاك والتحكم بالأسعار', executive: 'تنفيذي', finance: 'مالي', operations: 'العمليات والاستهلاك', priceControl: 'التحكم بالأسعار', allBranches: 'جميع الفروع', live: 'مباشر', syncing: 'جارٍ التزامن', today: 'التقرير اليومي', thisWeek: 'الأسبوع حتى اليوم', thisMonth: 'الشهر حتى اليوم', threeMonths: 'فترة ٣ أشهر', sixMonths: 'فترة ٦ أشهر', nineMonths: 'فترة ٩ أشهر', thisYear: 'السنة حتى اليوم', choosePeriod: 'فترة التقرير', selectedPeriod: 'الفترة المحددة', vsPreviousPeriod: 'مقارنة بالفترة السابقة', periodSales: 'مبيعات الفترة', previousPeriodSales: 'مبيعات الفترة السابقة', previousPeriodProfit: 'ربح الفترة السابقة', periodConsumption: 'استهلاك المواد', syncRequired: 'يلزم التزامن' },
 };
 
-const approvedPurchase = (record) => ['approved', 'auto_approved'].includes(record?.approval_status) || ['approved', 'paid', 'partial'].includes(record?.status);
+const approvedPurchase = isRecognizedPurchase;
 const numeric = (value) => reportNumber(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const recordDate = (record) => String(record?.date || record?.created_date || record?.created_at || '').slice(0, 10);
@@ -272,7 +273,7 @@ function OwnerDashboardContent() {
         let query = supabase.from(table).select('*').eq('restaurant_id', activeRestaurant.id);
         if (dateColumn && dateFrom) query = query.gte(dateColumn, dateFrom);
         if (dateColumn && dateTo) query = query.lte(dateColumn, dateTo);
-        Object.entries(filters).forEach(([column, value]) => { query = query.eq(column, value); });
+        Object.entries(filters).forEach(([column, value]) => { query = Array.isArray(value) ? query.in(column, value) : query.eq(column, value); });
         if (orderColumn) query = query.order(orderColumn, { ascending });
         if (orderColumn !== 'id') query = query.order('id', { ascending: true });
         const batchSize = Math.min(pageSize, limit - offset);
@@ -313,8 +314,8 @@ function OwnerDashboardContent() {
     return uniqueRecords([...(canonical.data || []), ...(legacy.data || [])]);
   }, [activeRestaurant?.id, isAllBranches, period.currentEndIso, period.currentStartIso, selectedBranchId, selectedBranchKey]);
 
-  const periodSalesQuery = useQuery({ queryKey: ['sales_report_period', activeRestaurant?.id, selectedBranchId, period.currentStart, period.currentEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.currentStart, dateTo: period.currentEnd, filters: { closing_state: 'finalized' }, limit: 10000 }), staleTime: 15000, enabled });
-  const previousPeriodSalesQuery = useQuery({ queryKey: ['sales_report_previous_period', activeRestaurant?.id, selectedBranchId, period.previousStart, period.previousEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.previousStart, dateTo: period.previousEnd, filters: { closing_state: 'finalized' }, limit: 10000 }), staleTime: 60000, enabled });
+  const periodSalesQuery = useQuery({ queryKey: ['sales_report_period', activeRestaurant?.id, selectedBranchId, period.currentStart, period.currentEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.currentStart, dateTo: period.currentEnd, filters: { closing_state: ['finalized', 'locked'] }, limit: 10000 }), staleTime: 15000, enabled });
+  const previousPeriodSalesQuery = useQuery({ queryKey: ['sales_report_previous_period', activeRestaurant?.id, selectedBranchId, period.previousStart, period.previousEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.previousStart, dateTo: period.previousEnd, filters: { closing_state: ['finalized', 'locked'] }, limit: 10000 }), staleTime: 60000, enabled });
   // Physical drawer cash is a point-in-time balance, NOT a sum of sales in the
   // selected reporting period. The scoped database view returns only the most
   // recent count per permitted branch and marks ambiguous/legacy draws unknown.
@@ -464,6 +465,7 @@ function OwnerDashboardContent() {
     complete: !customerDebtsQuery.isError && !periodSalesQuery.isError &&
       (isAllBranches || Boolean(selectedBranchId && selectedBranchKey)),
   }), [periodSales, customerDebts, customerDebtsQuery.isError, periodSalesQuery.isError, isAllBranches, selectedBranchId, selectedBranchKey]);
+  const paymentReviewCount = supplierInvoices.filter(supplierPaymentReview).length;
   const payables = supplierInvoices.reduce((sum, invoice) => sum + supplierOutstandingAmount(invoice), 0);
   const drawerCash = useMemo(
     () => normalizeDrawerCashAsOf(drawerCashQuery.data, {
@@ -558,6 +560,13 @@ function OwnerDashboardContent() {
         </div>
       </nav>
 
+      {paymentReviewCount > 0 && !supplierInvoicesQuery.isError && (
+        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {lang === 'fa' ? `${paymentReviewCount} فاکتور تأمین‌کننده نیاز به بررسی پرداخت دارد. قبل از تسویه، مبالغ و وضعیت را در حساب تأمین‌کننده بررسی کنید.`
+            : lang === 'ar' ? `تحتاج ${paymentReviewCount} من فواتير الموردين إلى مراجعة حالة الدفع والمبالغ في كشف المورد قبل السداد.`
+              : `Supplier invoices requiring payment review: ${paymentReviewCount}. Check amounts and status in the supplier ledger before settlement.`}
+        </p>
+      )}
       <OwnerReportCenter activePage={activePage} model={model} copy={copy} />
 
       {role === 'owner' && activePage === 'executive' && isSupermarketProductPortal(activeRestaurant) && (

@@ -79,7 +79,7 @@
         {
           "type": "header",
           "key": "host",
-          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
+          "value": "^base44-rest-ctrl-git-(?:stabilizat-6f08a6|audit-port-2fda79)-resto44vercel-s-projects\\.vercel\\.app$"
         }
       ]
     },
@@ -98,7 +98,7 @@
         {
           "type": "header",
           "key": "host",
-          "value": "^base44-rest-ctrl-git-stabilizat-6f08a6-resto44vercel-s-projects\\.vercel\\.app$"
+          "value": "^base44-rest-ctrl-git-(?:stabilizat-6f08a6|audit-port-2fda79)-resto44vercel-s-projects\\.vercel\\.app$"
         }
       ]
     }

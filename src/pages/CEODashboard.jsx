@@ -1,9 +1,14 @@
+import { financialPortalRows } from '@/lib/financialPortalRows';
+import { postedClosings, latestPostedCount } from '@/lib/postedDrawerSummary';
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
+import { isOpenDebtRecord } from '@/lib/debtLedgerSummary';
+const recordedExpense = row => !['void','voided','cancelled','canceled','deleted','rejected','draft'].includes(String(row.status || '').toLowerCase());
 /**
  * CEODashboard — Executive CEO Dashboard
- * Shows: Today's Revenue, Today's Purchases, Today's Gross Profit, Today's Net Profit,
- *        Monthly Revenue, Monthly Profit, Year Revenue, Year Profit,
+ * Shows: Today's Revenue, Today's Purchases, Sales less purchases, Today's estimate,
+ *        Monthly Revenue, Monthly estimate, Year Revenue, Year estimate,
  *        Receivable, Payable, Cash Register, Treasury, Inventory Value,
- *        Profit Margin, Expense Ratio, Purchase Ratio
+ *        Estimated margin, Expense Ratio, Purchase Ratio
  */
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -74,7 +79,7 @@ export default function CEODashboard() {
   const { activeRestaurant } = useTenant();
   const [branch, setBranch] = useState('all');
 
-  const fmt = (n) => `${currency}${(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  const fmt = (n) => `${currency}${(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   const fmtPct = (n) => `${(n || 0).toFixed(1)}%`;
 
   const today      = format(new Date(), 'yyyy-MM-dd');
@@ -90,90 +95,54 @@ export default function CEODashboard() {
     branch === 'all' ? arr : arr.filter(r => r[field] === branch);
 
   // ── Data Queries ─────────────────────────────────────────────────────────────
-  const { data: todaySales = [], isLoading: loadingTodaySales } = useQuery({
-    queryKey: ['ceo_sales_today', orgFilter, today, branch],
-    queryFn: () => base44.entities.DailySales.filter({ ...(orgFilter || {}), date: today }, '-date', 100),
+  const { data: todaySales = [], isLoading: loadingTodaySales, isError: todaySalesError } = useQuery({
+    queryKey: ['ceo_sales_today', orgFilter, today, today],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, today, today),
     staleTime: 15000, enabled,
   });
 
-  const { data: monthSales = [], isLoading: loadingMonthSales } = useQuery({
-    queryKey: ['ceo_sales_month', orgFilter, monthStart, branch],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 1000),
+  const { data: monthSales = [], isLoading: loadingMonthSales, isError: monthSalesError } = useQuery({
+    queryKey: ['ceo_sales_month', orgFilter, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
     select: (data) => data.filter(s => s.date >= monthStart && s.date <= monthEnd),
   });
 
-  const { data: yearSales = [], isLoading: loadingYearSales } = useQuery({
-    queryKey: ['ceo_sales_year', orgFilter, yearStart, branch],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 5000),
+  const { data: yearSales = [], isLoading: loadingYearSales, isError: yearSalesError } = useQuery({
+    queryKey: ['ceo_sales_year', orgFilter, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
     select: (data) => data.filter(s => s.date >= yearStart && s.date <= yearEnd),
   });
 
-  const { data: monthPurchases = [], isLoading: loadingPurchases } = useQuery({
-    queryKey: ['ceo_purchases_month', activeRestaurant?.id, monthStart, branch],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .gte('date', monthStart)
-        .lte('date', monthEnd)
-        .in('approval_status', ['approved', 'auto_approved'])
-        .order('date', { ascending: false })
-        .limit(1000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: monthPurchases = [], isLoading: loadingPurchases, isError: monthPurchasesError } = useQuery({
+    queryKey: ['ceo_purchases_month', activeRestaurant?.id, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
   });
 
-  const { data: yearPurchases = [] } = useQuery({
-    queryKey: ['ceo_purchases_year', activeRestaurant?.id, yearStart, branch],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .gte('date', yearStart)
-        .lte('date', yearEnd)
-        .in('approval_status', ['approved', 'auto_approved'])
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: yearPurchases = [], isLoading: yearPurchasesLoading, isError: yearPurchasesError } = useQuery({
+    queryKey: ['ceo_purchases_year', activeRestaurant?.id, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
   });
 
-  const { data: allSupplierInvoices = [] } = useQuery({
+  const { data: allSupplierInvoices = [], isLoading: allSupplierInvoicesLoading, isError: allSupplierInvoicesError } = useQuery({
     queryKey: ['ceo_all_invoices', activeRestaurant?.id],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .order('date', { ascending: false })
-        .limit(2000);
-      if (error) return [];
-      return data || [];
-    },
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
-  const { data: monthExpenses = [] } = useQuery({
-    queryKey: ['ceo_expenses_month', orgFilter, monthStart, branch],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 500),
+  const { data: monthExpenses = [], isLoading: monthExpensesLoading, isError: monthExpensesError } = useQuery({
+    queryKey: ['ceo_expenses_month', orgFilter, monthStart, monthEnd],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, monthStart, monthEnd),
     staleTime: 60000, enabled,
     select: (data) => data.filter(e => e.date >= monthStart && e.date <= monthEnd),
   });
 
-  const { data: yearExpenses = [] } = useQuery({
-    queryKey: ['ceo_expenses_year', orgFilter, yearStart, branch],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 2000),
+  const { data: yearExpenses = [], isLoading: yearExpensesLoading, isError: yearExpensesError } = useQuery({
+    queryKey: ['ceo_expenses_year', orgFilter, yearStart, yearEnd],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, yearStart, yearEnd),
     staleTime: 120000, enabled,
     select: (data) => data.filter(e => e.date >= yearStart && e.date <= yearEnd),
   });
@@ -187,33 +156,33 @@ export default function CEODashboard() {
     staleTime: 300000, enabled,
   });
 
-  const { data: debtRecords = [] } = useQuery({
+  const { data: debtRecords = [], isLoading: debtRecordsLoading, isError: debtRecordsError } = useQuery({
     queryKey: ['ceo_debts', orgFilter],
-    queryFn: () => base44.entities.DebtRecord.filter(orgFilter || {}, '-date', 500),
+    queryFn: () => financialPortalRows(supabase, 'debt_records', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
-  const { data: inventory = [] } = useQuery({
+  const { data: inventory = [], isLoading: inventoryLoading, isError: inventoryError } = useQuery({
     queryKey: ['ceo_inventory', orgFilter],
-    queryFn: () => base44.entities.Inventory.filter(orgFilter || {}, 'product_name', 500),
+    queryFn: () => financialPortalRows(supabase, 'inventory', activeRestaurant.id),
     staleTime: 60000, enabled,
   });
 
-  const { data: walletTransactions = [] } = useQuery({
+  const { data: walletTransactions = [], isLoading: walletTransactionsLoading, isError: walletTransactionsError } = useQuery({
     queryKey: ['ceo_wallet', orgFilter],
-    queryFn: () => base44.entities.WalletTransaction.filter(orgFilter || {}, '-transaction_date', 1000),
+    queryFn: () => financialPortalRows(supabase, 'wallet_transactions', activeRestaurant.id),
     staleTime: 30000, enabled,
   });
 
   // ── Calculations ─────────────────────────────────────────────────────────────
   const kpis = useMemo(() => {
-    const bTodaySales  = branchFilter(todaySales);
-    const bMonthSales  = branchFilter(monthSales);
-    const bYearSales   = branchFilter(yearSales);
-    const bMonthPurch  = branchFilter(monthPurchases);
-    const bYearPurch   = branchFilter(yearPurchases);
-    const bMonthExp    = branchFilter(monthExpenses, 'branch_key');
-    const bYearExp     = branchFilter(yearExpenses, 'branch_key');
+    const bTodaySales  = branchFilter(postedClosings(todaySales));
+    const bMonthSales  = branchFilter(postedClosings(monthSales));
+    const bYearSales   = branchFilter(postedClosings(yearSales));
+    const bMonthPurch  = branchFilter(monthPurchases.filter(isRecognizedPurchase));
+    const bYearPurch   = branchFilter(yearPurchases.filter(isRecognizedPurchase));
+    const bMonthExp    = branchFilter(monthExpenses.filter(recordedExpense), 'branch_key');
+    const bYearExp     = branchFilter(yearExpenses.filter(recordedExpense), 'branch_key');
     const bInvoices    = branchFilter(allSupplierInvoices);
     const bInventory   = branchFilter(inventory);
     const bWallet      = branchFilter(walletTransactions);
@@ -224,20 +193,13 @@ export default function CEODashboard() {
     const todayPurchases = bMonthPurch.filter(p => p.date === today).reduce((s, p) => s + (Number(p.total_amount) || 0), 0);
     const todayGrossProfit = todayRevenue - todayPurchases;
     const taggedTodayExp = tagExpensesWithCategories(
-      branchFilter(monthExpenses.filter(e => e.date === today), 'branch_key'),
+      bMonthExp.filter(e => e.date === today),
       expenseCategories
     );
     const todayExpTotal = taggedTodayExp.reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const todayNetProfit = todayGrossProfit - todayExpTotal;
 
-    // Latest sale for cash register
-    const latestSale = bTodaySales.length > 0
-      ? bTodaySales.reduce((latest, s) =>
-          (!latest || (s.created_date || s.date) > (latest.created_date || latest.date)) ? s : latest, null)
-      : null;
-    const cashRegister = latestSale
-      ? (Number(latestSale.closing_cash) || Number(latestSale.restaurant_cash) || Number(latestSale.cash) || 0)
-      : 0;
+    const cashRegister = latestPostedCount(bTodaySales);
 
     // Monthly
     const monthlyRevenue = bMonthSales.reduce((s, r) => s + (calculateSalesRevenue(r, [])?.total || 0), 0);
@@ -262,7 +224,7 @@ export default function CEODashboard() {
 
     // Receivable / Payable
     const receivable = bDebts
-      .filter(d => d.type === 'receivable' && d.status !== 'paid' && d.status !== 'written_off')
+      .filter(d => d.type === 'receivable' && isOpenDebtRecord(d))
       .reduce((s, d) => s + (Number(d.remaining_amount) || 0), 0);
 
     const payableKpis = computeProcurementKPIs(bInvoices);
@@ -275,7 +237,7 @@ export default function CEODashboard() {
 
     // Inventory value
     const inventoryValue = bInventory.reduce((s, item) =>
-      s + ((item.quantity || 0) * (item.unit_cost || item.avg_cost || item.cost_price || 0)), 0);
+      s + Number(item.total_value ?? ((item.quantity ?? 0) * (item.average_cost ?? item.unit_cost ?? item.avg_cost ?? item.cost_price ?? 0))), 0);
 
     return {
       todayRevenue, todayPurchases, todayGrossProfit, todayNetProfit,
@@ -287,7 +249,10 @@ export default function CEODashboard() {
   }, [todaySales, monthSales, yearSales, monthPurchases, yearPurchases, monthExpenses, yearExpenses,
       expenseCategories, debtRecords, allSupplierInvoices, inventory, walletTransactions, branch, today]);
 
-  const isLoading = loadingTodaySales || loadingMonthSales || loadingYearSales || loadingPurchases;
+  const isLoading = loadingTodaySales || loadingMonthSales || loadingYearSales || loadingPurchases || yearPurchasesLoading || allSupplierInvoicesLoading || monthExpensesLoading || yearExpensesLoading || debtRecordsLoading || inventoryLoading || walletTransactionsLoading;
+  if (todaySalesError || monthSalesError || yearSalesError || monthPurchasesError || yearPurchasesError || allSupplierInvoicesError || monthExpensesError || yearExpensesError || debtRecordsError || inventoryError || walletTransactionsError) {
+    return <div role="alert" className="p-4">Financial data unavailable. <button onClick={() => window.location.reload()}>Retry</button></div>;
+  }
 
   return (
     <div className="min-w-0 space-y-3 pb-4 sm:space-y-4">
@@ -313,36 +278,36 @@ export default function CEODashboard() {
           <div className="owner-kpi-grid">
             <KpiCard title="Today's Revenue" value={fmt(kpis.todayRevenue)} icon={DollarSign} color="blue" subtitle="All sales today" />
             <KpiCard title="Today's Purchases" value={fmt(kpis.todayPurchases)} icon={ShoppingCart} color="amber" subtitle="Approved invoices" />
-            <KpiCard title="Today's Gross Profit" value={fmt(kpis.todayGrossProfit)} icon={TrendingUp} color={kpis.todayGrossProfit >= 0 ? 'green' : 'red'} subtitle="Revenue − Purchases" />
-            <KpiCard title="Today's Net Profit" value={fmt(kpis.todayNetProfit)} icon={Activity} color={kpis.todayNetProfit >= 0 ? 'purple' : 'red'} subtitle="Gross − Expenses" />
+            <KpiCard title="Sales less purchases" value={fmt(kpis.todayGrossProfit)} icon={TrendingUp} color={kpis.todayGrossProfit >= 0 ? 'green' : 'red'} subtitle="Revenue − Purchases" />
+            <KpiCard title="Today's estimate" value={fmt(kpis.todayNetProfit)} icon={Activity} color={kpis.todayNetProfit >= 0 ? 'purple' : 'red'} subtitle="Sales − purchases − expenses" />
           </div>
 
           <SectionTitle>Monthly</SectionTitle>
           <div className="owner-kpi-grid">
             <KpiCard title="Monthly Revenue" value={fmt(kpis.monthlyRevenue)} icon={DollarSign} color="blue" subtitle="This month" />
-            <KpiCard title="Monthly Profit" value={fmt(kpis.monthlyProfit)} icon={TrendingUp} color={kpis.monthlyProfit >= 0 ? 'green' : 'red'} subtitle="Net this month" />
+            <KpiCard title="Monthly estimate" value={fmt(kpis.monthlyProfit)} icon={TrendingUp} color={kpis.monthlyProfit >= 0 ? 'green' : 'red'} subtitle="Purchase basis" />
           </div>
 
           <SectionTitle>Year to Date</SectionTitle>
           <div className="owner-kpi-grid">
             <KpiCard title="Year Revenue" value={fmt(kpis.yearRevenue)} icon={DollarSign} color="indigo" subtitle="YTD" />
-            <KpiCard title="Year Profit" value={fmt(kpis.yearProfit)} icon={TrendingUp} color={kpis.yearProfit >= 0 ? 'green' : 'red'} subtitle="YTD net profit" />
+            <KpiCard title="Year estimate" value={fmt(kpis.yearProfit)} icon={TrendingUp} color={kpis.yearProfit >= 0 ? 'green' : 'red'} subtitle="Purchase basis" />
           </div>
 
           <SectionTitle>Financial Position</SectionTitle>
           <div className="owner-kpi-grid">
             <KpiCard title="Receivable" value={fmt(kpis.receivable)} icon={CreditCard} color="cyan" subtitle="Open customer debts" />
             <KpiCard title="Payable" value={fmt(kpis.payable)} icon={Banknote} color="orange" subtitle="Outstanding to suppliers" />
-            <KpiCard title="Cash Register" value={fmt(kpis.cashRegister)} icon={Wallet} color="green" subtitle="Latest closing cash" />
+            <KpiCard title="Cash Register" value={kpis.cashRegister == null ? "—" : fmt(kpis.cashRegister)} icon={Wallet} color="green" subtitle="Latest single closing today" />
             <KpiCard title="Treasury" value={fmt(kpis.treasury)} icon={Wallet} color="blue" subtitle="Wallet balance" />
             <KpiCard title="Inventory Value" value={fmt(kpis.inventoryValue)} icon={Package} color="amber" subtitle="Cost × quantity" />
           </div>
 
           <SectionTitle>Ratios (Monthly)</SectionTitle>
           <div className="owner-kpi-grid">
-            <KpiCard title="Profit Margin" value={`${kpis.profitMargin.toFixed(1)}%`} icon={BarChart3} color="purple" subtitle="Net / Sales" />
-            <KpiCard title="Expense Ratio" value={`${kpis.expenseRatio.toFixed(1)}%`} icon={Target} color="orange" subtitle="Exp / Sales" />
-            <KpiCard title="Purchase Ratio" value={`${kpis.purchaseRatio.toFixed(1)}%`} icon={Zap} color="red" subtitle="Purch / Sales" />
+            <KpiCard title="Estimated margin" value={kpis.monthlyRevenue > 0 ? fmtPct(kpis.profitMargin) : "—"} icon={BarChart3} color="purple" subtitle="Estimate / Sales" />
+            <KpiCard title="Expense Ratio" value={kpis.monthlyRevenue > 0 ? fmtPct(kpis.expenseRatio) : "—"} icon={Target} color="orange" subtitle="Exp / Sales" />
+            <KpiCard title="Purchase Ratio" value={kpis.monthlyRevenue > 0 ? fmtPct(kpis.purchaseRatio) : "—"} icon={Zap} color="red" subtitle="Purch / Sales" />
           </div>
         </>
       )}

@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from './purchaseRecognition.js';
 import {calculateSalesRevenue} from './helpers';
 import {buildERPFinancialPaymentAnalytics} from './erpPaymentAnalytics';
 import {buildPdfConsumptionCostControl} from './reportConsumptionCostControl';
@@ -5,7 +6,7 @@ import {buildPdfNetworkBranchInsights} from './pdfNetworkBranchInsights';
 import {buildPdfDriverSalesInsights} from './pdfDriverSalesInsights';
 const number=v=>Number.isFinite(Number(v))?Number(v):0;
 const active=r=>!['cancelled','canceled','void','voided','deleted','rejected'].includes(String(r.status||'').toLowerCase());
-const approved=r=>['approved','auto_approved'].includes(r.approval_status)||(!r.approval_status&&['approved','paid','partial'].includes(r.status));
+const approved = isRecognizedPurchase;
 const within=(d,range)=>d>=range.from&&d<=range.to;
 // Shared product aggregation for the on-screen table and complete PDF.
 export function buildReportPurchasedProducts(purchases,range){

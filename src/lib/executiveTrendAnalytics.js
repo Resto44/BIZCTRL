@@ -48,7 +48,7 @@ function bucketed({sales,purchases,revenueSources,from,to,granularity}) {
     map.set(key,row);
   };
   for(const sale of records(sales)) {
-    if(sale.closing_state !== 'finalized') continue;
+    if(!['finalized', 'locked'].includes(sale.closing_state)) continue;
     add(sale,'sales',calculateSalesRevenue(sale,revenueSources).total);
   }
   for(const invoice of records(purchases)) add(invoice,'purchases',purchaseAmount(invoice));
@@ -105,7 +105,7 @@ export function executiveOperationalInsights({periodMetrics=/** @type {Partial<R
   const daily=new Map();
   let postedClosings=0;
   for(const item of records(sales)){
-    if(item.closing_state!=='finalized')continue;
+    if(!['finalized', 'locked'].includes(item.closing_state))continue;
     const date=dateOf(item);
     if(!date||date<from||date>to)continue;
     postedClosings++;

@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
 /**
  * EnterprisePurchaseCommandCenter
  * ─────────────────────────────────────────────────────────────────────────────
@@ -87,23 +88,23 @@ const STATUS_FILTERS = [
 // ── Analytics data builders ───────────────────────────────────────────────────
 function buildMonthlySpend(invoices) {
   const map = {};
-  invoices.forEach(inv => {
+  invoices.filter(isRecognizedPurchase).forEach(inv => {
     if (!inv.date) return;
     const month = inv.date.substring(0, 7);
-    if (!map[month]) map[month] = { month: month.slice(5) + '/' + month.slice(2, 4), total: 0, paid: 0 };
-    map[month].total += inv.total_amount || 0;
-    map[month].paid += inv.paid_amount || 0;
+    if (!map[month]) map[month] = { month, total: 0, paid: 0 };
+    map[month].total += Number(inv.total_amount) || 0;
+    map[month].paid += Number(inv.paid_amount) || 0;
   });
   return Object.values(map)
     .sort((a, b) => a.month.localeCompare(b.month))
-    .slice(-6);
+    .slice(-6).map(row => ({...row, month: row.month.slice(5) + '/' + row.month.slice(2, 4)}));
 }
 
 function buildSupplierSpend(invoices) {
-  const map = {};
-  invoices.forEach(inv => {
-    const name = (inv.supplier_name || 'Unknown').slice(0, 14);
-    map[name] = (map[name] || 0) + (inv.total_amount || 0);
+  const map = Object.create(null);
+  invoices.filter(isRecognizedPurchase).forEach(inv => {
+    const name = inv.supplier_name || 'Unknown';
+    map[name] = (map[name] || 0) + (Number(inv.total_amount) || 0);
   });
   return Object.entries(map)
     .sort((a, b) => b[1] - a[1])

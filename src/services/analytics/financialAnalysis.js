@@ -94,6 +94,7 @@ function isCancelled(record = {}) {
 function isApprovedPurchase(record = {}) {
   const approval = normal(record.approval_status);
   const status = normal(record.status);
+  if (isCancelled(record) || status === 'deleted') return false;
   if (approval) return ['approved', 'auto_approved'].includes(approval);
   if (status) return ['approved', 'paid', 'partial', 'received', 'complete', 'completed'].includes(status);
   return true;

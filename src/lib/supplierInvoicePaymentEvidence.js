@@ -3,7 +3,8 @@
  * supplier_invoices.paid_amount is canonical; payment rows explain its audit
  * trail but are NEVER added again as an invoice payment or financial posting.
  */
-const excluded=new Set(['draft','cancelled','canceled','void','voided','deleted','rejected']);
+import { supplierPortalPosted } from './portalReliability.js';
+import { supplierPaymentReview } from './purchaseRecognition.js';
 const toCents=value=>{
   if(value==null||value==='')return null;
   const n=Number(value);
@@ -13,7 +14,7 @@ const fromCents=value=>value==null?null:value/100;
 export function supplierInvoicePaymentEvidence(invoice={},payments=[],historyLoaded=true){
   const totalCents=toCents(invoice.total_amount);
   const paidCents=toCents(invoice.paid_amount);
-  const posted=!excluded.has(String(invoice.status||'').toLowerCase());
+  const posted=supplierPortalPosted(invoice);
   const validRows=Array.isArray(payments)?payments.filter(p=>p&&String(p.invoice_id)===String(invoice.id)):[];
   const seen=new Set();
   const rows=validRows.filter(p=>{
@@ -29,7 +30,7 @@ export function supplierInvoicePaymentEvidence(invoice={},payments=[],historyLoa
   const remainingCents=totalCents!=null&&paidCents!=null?
     Math.max(0,totalCents-paidCents):null;
   const mismatch=historyLoaded&&rows.length>0&&(!rowsValid||paidCents==null||
-    Math.abs(historyCents-paidCents)>1);
+    historyCents!==paidCents);
   const paidPercent=totalCents>0&&paidCents!=null?
     Math.max(0,Math.min(100,Math.round(paidCents*100/totalCents))):null;
   return {
@@ -38,7 +39,7 @@ export function supplierInvoicePaymentEvidence(invoice={},payments=[],historyLoa
     remaining:fromCents(remainingCents),paidPercent,
     paymentHistory:rows,paymentCount:rows.length,
     historyAmount:fromCents(historyCents),
-    historyLoaded,historyNeedsReview:mismatch,
+    historyLoaded,historyNeedsReview:mismatch || supplierPaymentReview(invoice),
     legacyHistoryMissing:historyLoaded&&rows.length===0&&paidCents>0,
     paidFull:posted&&totalCents!=null&&totalCents>0&&paidCents!=null&&paidCents>=totalCents,
     paidPartial:posted&&totalCents!=null&&paidCents!=null&&paidCents>0&&paidCents<totalCents,

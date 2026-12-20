@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from './purchaseRecognition.js';
 import { allocateReportExpenses } from './reportExpenseAllocation';
 import { subDays, subWeeks, subMonths, subYears, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, format } from 'date-fns';
 
@@ -229,7 +230,7 @@ export function calculateSalesRevenue(record, revenueSources = []) {
   // Once a Closing is finalized, its persisted payment buckets are an
   // immutable posting snapshot. Changing Sales Source settings next week
   // cannot retroactively remove a historical cash/card/credit sale.
-  const posted = record?.closing_state === 'finalized';
+  const posted = record?.closing_state === 'finalized' || record?.closing_state === 'locked';
   const cashIncluded = posted || !revenueSources.length || revenueSources.find(s => s.system_key === 'cash')?.included_in_revenue !== false;
   const networkIncluded = posted || !revenueSources.length || revenueSources.find(s => s.system_key === 'network')?.included_in_revenue !== false;
   const creditIncluded = posted || !revenueSources.length || revenueSources.find(s => s.system_key === 'credit')?.included_in_revenue !== false;
@@ -311,8 +312,7 @@ export function tagExpensesWithCategories(expenses = [], categories = []) {
  */
 export function computePurchaseKPIs(invoices = [], branchKey = 'all', todayStr = '', monthStartStr = '') {
   const approved = invoices.filter(inv => {
-    const isApproved = ['approved', 'auto_approved'].includes(inv.approval_status)
-      || ['approved', 'paid', 'partial'].includes(inv.status);
+    const isApproved = isRecognizedPurchase(inv);
     const isBranchMatch = branchKey === 'all' || inv.branch === branchKey;
     return isApproved && isBranchMatch;
   });

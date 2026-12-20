@@ -1,3 +1,4 @@
+import { historyPayments, debtNeedsReview } from '@/lib/debtHistoryReview';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { readDebtPortalRows } from '@/lib/debtPortalData';
@@ -94,16 +95,17 @@ function DebtHistory({ debts, payments, currency }) {
   const [filter, setFilter] = React.useState('all');
   const allTransactions = React.useMemo(() => {
     const debtTx = debts.map(d => ({ id: d.id, type: 'debt', date: d.date || d.created_date, party: d.party_name, amount: d.total_amount, invoice: d.invoice_auto_number || d.invoice_number, status: d.status, description: d.description }));
-    const payTx = payments.map(p => ({ id: p.id, type: 'payment', date: p.date || p.created_date, party: p.party_name, amount: p.amount, receipt: p.receipt_number, method: p.payment_method }));
+    const settlements = new Set(historyPayments(debts, payments));
+    const payTx = payments.map(p => ({ id: p.id, type: settlements.has(p) ? 'payment' : 'marker', date: p.date || p.created_date, party: p.party_name, amount: p.amount, receipt: p.receipt_number, method: p.payment_method }));
     return [...debtTx, ...payTx].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [debts, payments]);
   const filtered = React.useMemo(() => filter === 'all' ? allTransactions : allTransactions.filter(t => t.type === filter), [allTransactions, filter]);
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        {['all', 'debt', 'payment'].map(f => (
+        {['all', 'debt', 'payment', 'marker'].map(f => (
           <button key={f} className={`text-xs px-3 py-1 rounded-full border ${filter === f ? 'bg-primary text-primary-foreground' : 'bg-white'}`} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'All' : f === 'debt' ? 'Debts' : 'Payments'}
+            {f === 'all' ? 'All' : f === 'debt' ? 'Debts' : f === 'marker' ? 'Credit sale references' : 'Payments'}
           </button>
         ))}
       </div>
@@ -112,14 +114,14 @@ function DebtHistory({ debts, payments, currency }) {
       ) : (
         <div className="space-y-2">
           {filtered.map(tx => (
-            <div key={tx.id} className={`rounded-lg p-3 border ${tx.type === 'debt' ? 'bg-blue-50 border-blue-200' : 'bg-green-50 border-green-200'}`}>
+            <div key={`${tx.type}:${tx.id}`} className={`rounded-lg p-3 border ${tx.type === 'marker' ? 'bg-slate-50 border-slate-200' : tx.type === 'debt' ? 'bg-blue-50 border-blue-200' : 'bg-green-50 border-green-200'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-sm">{tx.party || 'Unknown'}</div>
-                  <div className="text-[10px] text-muted-foreground">{tx.type === 'debt' ? (tx.invoice || 'No invoice') : (tx.receipt || 'No receipt')}</div>
+                  <div className="text-[10px] text-muted-foreground">{tx.type === 'debt' ? (tx.invoice || 'No invoice') : tx.type === 'marker' ? 'Credit sale reference · no payment' : (tx.receipt || 'No receipt')}</div>
                 </div>
                 <div className="text-right">
-                  <div className={`font-bold text-sm ${tx.type === 'debt' ? 'text-blue-700' : 'text-green-700'}`}>{tx.type === 'debt' ? '-' : '+'}{currency}{Number(tx.amount || 0).toLocaleString()}</div>
+                  <div className={`font-bold text-sm ${tx.type === 'marker' ? 'text-slate-600' : tx.type === 'debt' ? 'text-blue-700' : 'text-green-700'}`}><bdi dir="ltr">{tx.type === 'marker' ? '' : tx.type === 'debt' ? (Number(tx.amount) < 0 ? '+' : '-') : (Number(tx.amount) < 0 ? '-' : '+')}{currency}{Math.abs(Number(tx.amount || 0)).toLocaleString()}</bdi></div>
                   <div className="text-[10px] text-muted-foreground">{tx.date ? format(new Date(tx.date), 'dd MMM yyyy') : '-'}</div>
                 </div>
               </div>
@@ -248,7 +250,8 @@ export default function DebtManagement() {
   const tenant = useTenant();
   const qc = useQueryClient();
   const d = useDebtI18n();
-  const { currency } = useLanguage();
+  const { currency, lang } = useLanguage();
+  const reviewLabel = lang === 'ar' ? 'أرصدة تحتاج إلى مطابقة مع المستندات' : lang === 'fa' ? 'مانده‌های نیازمند تطبیق با اسناد' : 'Balances requiring document review';
 
   const [tab, setTab] = useState('dashboard');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -329,7 +332,8 @@ export default function DebtManagement() {
     { value: 'driver', label: d.party_driver },
   ];
 
-  const remainingTotal = filtered.reduce((s, debt) => s + (Number(debt.remaining_amount) || 0), 0);
+  const reviewCount = filteredByRole.filter(debtNeedsReview).length;
+  const remainingTotal = filtered.filter(isOpenDebtRecord).reduce((s, debt) => s + (Number(debt.remaining_amount) || 0), 0);
 
   if (debtsError || paymentsError) return <PortalDataState onRetry={() => { retryDebts(); retryPayments(); }} />;
   if (restaurantId && restricted && !branchId) return <PortalDataState missing />;
@@ -337,6 +341,7 @@ export default function DebtManagement() {
 
   return (
     <div className="space-y-4 pb-8">
+      {reviewCount > 0 && <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{reviewLabel} · {reviewCount}</div>}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

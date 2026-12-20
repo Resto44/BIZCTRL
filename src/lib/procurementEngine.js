@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from './purchaseRecognition.js';
 /**
  * Procurement Engine — Phase 7
  * Enterprise Accounts Payable & Inventory Integration Logic
@@ -370,11 +371,7 @@ export function computeProcurementKPIs(invoices = []) {
   const thisMonthStart = today.substring(0, 7) + '-01';
 
   // KPI must include Approved supplier invoices only
-  const approvedInvoices = invoices.filter(i =>
-    !['draft', 'cancelled', 'canceled', 'void', 'voided', 'deleted', 'rejected'].includes(i.status) &&
-    i.approval_status !== 'rejected' &&
-    (['approved', 'auto_approved'].includes(i.approval_status) || ['approved', 'paid', 'partial'].includes(i.status))
-  );
+  const approvedInvoices = invoices.filter(isRecognizedPurchase);
 
   // Use invoice transaction date (purchase date), never created_at
   const purchasesToday = approvedInvoices

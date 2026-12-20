@@ -1,3 +1,7 @@
+import { financialPortalRows } from '@/lib/financialPortalRows';
+import { postedClosings } from '@/lib/postedDrawerSummary';
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
+const recordedExpense = row => !['void','voided','cancelled','canceled','deleted','rejected','draft'].includes(String(row.status || '').toLowerCase());
 /**
  * BranchAnalytics — Enterprise Branch Analytics Dashboard
  * Owner can compare every branch: Sales, Purchases, Expenses, Profit,
@@ -61,7 +65,7 @@ export default function BranchAnalytics() {
   const { activeRestaurant, branches } = useTenant();
   const [rangeType, setRangeType] = useState('month');
 
-  const fmt = (n) => `${currency}${(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  const fmt = (n) => `${currency}${(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   const enabled = !!activeRestaurant?.id;
   const orgFilter = activeRestaurant?.id ? { restaurant_id: activeRestaurant.id } : null;
 
@@ -69,38 +73,27 @@ export default function BranchAnalytics() {
   const { from: prevFrom, to: prevTo } = getPrevRange(rangeType);
 
   // ── Data Queries ─────────────────────────────────────────────────────────────
-  const { data: allSales = [], isLoading: loadingSales } = useQuery({
-    queryKey: ['ba_sales', orgFilter, rangeType],
-    queryFn: () => base44.entities.DailySales.filter(orgFilter || {}, '-date', 5000),
+  const { data: allSales = [], isLoading: loadingSales, isError: allSalesError } = useQuery({
+    queryKey: ['ba_sales', orgFilter, rangeType, prevFrom, to],
+    queryFn: () => financialPortalRows(supabase, 'daily_sales', activeRestaurant.id, prevFrom, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: allPurchases = [], isLoading: loadingPurchases } = useQuery({
-    queryKey: ['ba_purchases', activeRestaurant?.id, rangeType],
-    queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
-        .from('supplier_invoices')
-        .select('*')
-        .eq('restaurant_id', activeRestaurant.id)
-        .in('approval_status', ['approved', 'auto_approved'])
-        .order('date', { ascending: false })
-        .limit(5000);
-      if (error) return [];
-      return data || [];
-    },
+  const { data: allPurchases = [], isLoading: loadingPurchases, isError: allPurchasesError } = useQuery({
+    queryKey: ['ba_purchases', activeRestaurant?.id, rangeType, from, to],
+    queryFn: () => financialPortalRows(supabase, 'supplier_invoices', activeRestaurant.id, from, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: allExpenses = [] } = useQuery({
-    queryKey: ['ba_expenses', orgFilter, rangeType],
-    queryFn: () => base44.entities.Expense.filter(orgFilter || {}, '-date', 5000),
+  const { data: allExpenses = [], isLoading: allExpensesLoading, isError: allExpensesError } = useQuery({
+    queryKey: ['ba_expenses', orgFilter, rangeType, from, to],
+    queryFn: () => financialPortalRows(supabase, 'expenses', activeRestaurant.id, from, to),
     staleTime: 60000, enabled,
   });
 
-  const { data: employees = [] } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading, isError: employeesError } = useQuery({
     queryKey: ['ba_employees', orgFilter],
-    queryFn: () => base44.entities.Employee.filter(orgFilter || {}, 'name', 500),
+    queryFn: () => financialPortalRows(supabase, 'employees', activeRestaurant.id),
     staleTime: 300000, enabled,
   });
 
@@ -118,14 +111,15 @@ export default function BranchAnalytics() {
     const branchList = (branches || []);
     if (!branchList.length) return [];
 
+    const posted = postedClosings(allSales);
     return branchList.map(br => {
       const key = br.key || br.id;
       const name = br.name || key;
 
-      const bSales     = allSales.filter(s => s.branch === key && s.date >= from && s.date <= to);
-      const bPrevSales = allSales.filter(s => s.branch === key && s.date >= prevFrom && s.date <= prevTo);
-      const bPurch     = allPurchases.filter(p => p.branch === key && p.date >= from && p.date <= to);
-      const bExp       = allExpenses.filter(e => (e.branch === key || e.branch_key === key) && e.date >= from && e.date <= to);
+      const bSales     = posted.filter(s => s.branch === key && s.date >= from && s.date <= to);
+      const bPrevSales = posted.filter(s => s.branch === key && s.date >= prevFrom && s.date <= prevTo);
+      const bPurch     = allPurchases.filter(p => isRecognizedPurchase(p) && p.branch === key && p.date >= from && p.date <= to);
+      const bExp       = allExpenses.filter(e => recordedExpense(e) && (e.branch === key || e.branch_key === key) && e.date >= from && e.date <= to);
       const bEmployees = employees.filter(e => e.branch === key || e.branch_key === key);
       const taggedExp  = tagExpensesWithCategories(bExp, expenseCategories);
 
@@ -145,7 +139,10 @@ export default function BranchAnalytics() {
   const topBranch   = branchMetrics[0];
   const worstBranch = branchMetrics[branchMetrics.length - 1];
 
-  const isLoading = loadingSales || loadingPurchases;
+  const isLoading = loadingSales || loadingPurchases || allExpensesLoading || employeesLoading;
+  if (allSalesError || allPurchasesError || allExpensesError || employeesError) {
+    return <div role="alert" className="p-4">Financial data unavailable. <button onClick={() => window.location.reload()}>Retry</button></div>;
+  }
 
   const chartData = branchMetrics.map(b => ({
     name: b.name.length > 10 ? b.name.slice(0, 10) + '…' : b.name,
@@ -194,7 +191,7 @@ export default function BranchAnalytics() {
                     </div>
                     <p className="text-sm font-black text-foreground">{topBranch.name}</p>
                     <p className="text-xs text-emerald-600 font-semibold">{fmt(topBranch.sales)}</p>
-                    <p className="text-[10px] text-muted-foreground">Net: {fmt(topBranch.netProfit)}</p>
+                    <p className="text-[10px] text-muted-foreground">Estimate: {fmt(topBranch.netProfit)}</p>
                   </CardContent>
                 </Card>
               )}
@@ -207,7 +204,7 @@ export default function BranchAnalytics() {
                     </div>
                     <p className="text-sm font-black text-foreground">{worstBranch.name}</p>
                     <p className="text-xs text-red-600 font-semibold">{fmt(worstBranch.sales)}</p>
-                    <p className="text-[10px] text-muted-foreground">Net: {fmt(worstBranch.netProfit)}</p>
+                    <p className="text-[10px] text-muted-foreground">Estimate: {fmt(worstBranch.netProfit)}</p>
                   </CardContent>
                 </Card>
               )}
@@ -230,7 +227,7 @@ export default function BranchAnalytics() {
                       <Bar dataKey="Sales" fill="#3b82f6" radius={[3, 3, 0, 0]} />
                       <Bar dataKey="Purchases" fill="#f59e0b" radius={[3, 3, 0, 0]} />
                       <Bar dataKey="Expenses" fill="#ef4444" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="NetProfit" fill="#22c55e" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="NetProfit" name="Operating estimate" fill="#22c55e" radius={[3, 3, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </Suspense>
@@ -297,8 +294,8 @@ export default function BranchAnalytics() {
                     { label: 'Sales', value: fmt(b.sales), color: 'text-blue-600' },
                     { label: 'Purchases', value: fmt(b.purchases), color: 'text-amber-600' },
                     { label: 'Expenses', value: fmt(b.expenses), color: 'text-red-600' },
-                    { label: 'Gross Profit', value: fmt(b.grossProfit), color: b.grossProfit >= 0 ? 'text-emerald-600' : 'text-red-600' },
-                    { label: 'Net Profit', value: fmt(b.netProfit), color: b.netProfit >= 0 ? 'text-purple-600' : 'text-red-600' },
+                    { label: 'Sales less purchases', value: fmt(b.grossProfit), color: b.grossProfit >= 0 ? 'text-emerald-600' : 'text-red-600' },
+                    { label: 'Operating estimate (purchase basis)', value: fmt(b.netProfit), color: b.netProfit >= 0 ? 'text-purple-600' : 'text-red-600' },
                     { label: 'Employees', value: b.empCount, color: 'text-cyan-600' },
                   ].map(kpi => (
                     <div key={kpi.label} className="text-center p-2 rounded-lg bg-muted/30">

@@ -1,3 +1,10 @@
+import { supplierOutstandingAmount } from './supplierOpenPayables.js';
+import { isRecognizedPurchase } from './purchaseRecognition.js';
+
+export function supplierPortalPosted(row) {
+  // Reports can receive projected rows with neither status field.
+  return (!row.status && !row.approval_status) || isRecognizedPurchase(row);
+}
 export function portalAccountState(user) {
   if (!user) return 'signed-out';
   const states=[user.status,user.approval_status].map(value=>String(value||'').toLowerCase());
@@ -13,11 +20,15 @@ export function portalTreasuryMovement(rows) {
   },{inflow:0,outflow:0,net:0});
 }
 export function supplierInvoiceTotals(rows) {
-  return rows.filter(row=>!['rejected','cancelled','canceled','void','voided','deleted'].includes(String(row.status).toLowerCase())).reduce((result,row)=>{
-    const total=Number(row.total_amount)||0;
-    const paid=row.paid_amount==null?(row.status==='paid'?total:0):(Number(row.paid_amount)||0);
-    result.invoiced+=total;result.paid+=paid;result.outstanding+=total-paid;return result;
-  },{invoiced:0,paid:0,outstanding:0});
+  let invoiced=0, paid=0, outstanding=0;
+  for (const row of rows.filter(supplierPortalPosted)) {
+    const face=Math.round((Number(row.total_amount)||0)*100);
+    const payment=row.paid_amount==null && row.status==='paid' ? face : Math.round((Number(row.paid_amount)||0)*100);
+    invoiced+=face;
+    paid+=payment;
+    outstanding+=Math.max(0,face-payment);
+  }
+  return {invoiced:invoiced/100,paid:paid/100,outstanding:outstanding/100};
 }
 export async function readAllPortalRows(queryFactory,pageSize=500) {
   if (!Number.isInteger(pageSize) || pageSize < 1) throw new Error('Invalid page size');
@@ -39,5 +50,17 @@ export function supplierInvoiceCurrencyTotals(rows) {
     if (!groups.has(currency)) groups.set(currency, []);
     groups.get(currency).push(row);
   }
-  return [...groups].map(([currency, invoices]) => ({currency, ...supplierInvoiceTotals(invoices)}));
+  return [...groups].map(([currency, invoices]) => {
+    const totals = supplierInvoiceTotals(invoices);
+    // A paid flag with a short receipt requires reconciliation, never another payment.
+    // Keep projected rows without status fields on the legacy reporting path.
+    const openCents = invoices.reduce((sum, row) => {
+      const amount = row.status || row.approval_status
+        ? supplierOutstandingAmount(row) : supplierInvoiceTotals([row]).outstanding;
+      return sum + Math.round(amount * 100);
+    }, 0);
+    const gap = Math.round(totals.outstanding * 100) - openCents;
+    return {currency, ...totals, outstanding: openCents / 100,
+      ...(gap > 0 ? {reviewAmount: gap / 100} : {})};
+  });
 }
