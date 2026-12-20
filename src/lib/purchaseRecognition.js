@@ -13,13 +13,20 @@ export function purchaseDecision(invoice) {
 }
 export const isRecognizedPurchase = invoice => purchaseDecision(invoice) === 'approved';
 
-export function supplierPaymentReview(invoice) {
-  if (!isRecognizedPurchase(invoice)) return false;
+export function supplierReviewReason(invoice) {
+  if (!isRecognizedPurchase(invoice)) return null;
   const total = Number(invoice.total_amount);
   const paid = Number(invoice.paid_amount ?? invoice.amount_paid ?? 0);
-  if (invoice.total_amount == null || invoice.total_amount === '' || !Number.isFinite(total) || !Number.isFinite(paid)) return true;
+  if (invoice.total_amount == null || String(invoice.total_amount).trim() === '' ||
+      !Number.isFinite(total) || !Number.isFinite(paid) || total < 0 || paid < 0) return 'invalid';
   const balance = Math.round(total * 100) - Math.round(paid * 100);
   const status = key(invoice.status);
-  return paid < 0 || balance < 0 || (status === 'paid' && balance !== 0)
-    || (status === 'partial' && (balance === 0 || paid === 0));
+  if (balance < 0) return 'overpaid';
+  if (status === 'paid' && balance !== 0) return 'short';
+  if (status === 'partial' && (balance === 0 || paid === 0)) return 'partial';
+  return null;
+}
+
+export function supplierPaymentReview(invoice) {
+  return supplierReviewReason(invoice) !== null;
 }

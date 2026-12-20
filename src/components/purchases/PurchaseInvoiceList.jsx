@@ -12,6 +12,7 @@ import { useLanguage } from '@/lib/LanguageContext';
 import { treasuryBranchDisplayName } from '@/lib/treasuryBranchDisplay';
 import { Pencil, Trash2, CheckCircle2, Clock, AlertCircle, Eye, FileDown, Share2, Square, CheckSquare } from 'lucide-react';
 import { getOverdueInfo } from '@/lib/procurementEngine';
+import { supplierReviewReason } from '@/lib/purchaseRecognition';
 import { supplierOutstandingAmount, canPaySupplierInvoice } from '@/lib/supplierOpenPayables';
 import { approveInvoice } from '@/lib/procurementEngine';
 import { useQueryClient } from '@tanstack/react-query';
@@ -33,6 +34,12 @@ const OVERDUE_COLORS = {
   yellow: 'border-l-4 border-l-yellow-400 bg-yellow-50/30',
   orange: 'border-l-4 border-l-orange-400 bg-orange-50/30',
   red:    'border-l-4 border-l-red-500 bg-red-50/30',
+};
+
+const reviewReasons = {
+  en: {overpaid:'Payment exceeds invoice total', short:'Marked paid with a lower recorded payment', partial:'Partial status conflicts with payment', invalid:'Check invoice and payment amounts'},
+  ar: {overpaid:'المدفوع يتجاوز قيمة الفاتورة', short:'الفاتورة مسددة لكن المدفوع أقل من قيمتها', partial:'السداد الجزئي لا يطابق المبلغ المدفوع', invalid:'راجع قيمة الفاتورة والدفعة'},
+  fa: {overpaid:'پرداخت بیشتر از مبلغ فاکتور است', short:'وضعیت پرداخت کامل است اما مبلغ ثبت‌شده کمتر است', partial:'وضعیت پرداخت جزئی با مبلغ سازگار نیست', invalid:'مبلغ فاکتور و پرداخت را بررسی کنید'},
 };
 
 const isMutableDraft = (invoice) =>
@@ -121,6 +128,9 @@ export default function PurchaseInvoiceList({ invoices = [], branches = [], onEd
         const statusCfg = STATUS_CONFIG[inv.status] || STATUS_CONFIG.draft;
         const StatusIcon = statusCfg.Icon;
         const remaining = supplierOutstandingAmount(inv);
+        const reason = supplierReviewReason(inv);
+        const money = amount => amount == null || String(amount).trim() === '' || !Number.isFinite(Number(amount))
+          ? '—' : (inv.currency || currency || '') + ' ' + Number(amount).toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2});
         const deliveryReceipt=receiptByInvoice.get(String(inv.id));
         const branchDisplayName = treasuryBranchDisplayName(inv, branches, lang);
 
@@ -166,14 +176,17 @@ export default function PurchaseInvoiceList({ invoices = [], branches = [], onEd
                   {inv.due_date && <span>Due: {inv.due_date}</span>}
                 </div>
 
+                {reason && <p className="mt-1 break-words text-xs font-semibold text-amber-800 dark:text-amber-300" data-testid="invoice-review-reason">
+                  {(reviewReasons[lang] || reviewReasons.en)[reason]}
+                </p>}
                 {/* Amounts */}
                 <div className="flex items-center gap-3 mt-1.5 text-xs flex-wrap">
-                  <span className="font-semibold text-sm">{currency}{(inv.total_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                  {inv.paid_amount > 0 && (
-                    <span className="text-emerald-600">Paid: {currency}{(inv.paid_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  <span className="font-semibold text-sm">{money(inv.total_amount)}</span>
+                  {(reason || inv.paid_amount > 0) && (
+                    <span className="text-emerald-600">{lang==='ar'?'المدفوع':lang==='fa'?'پرداخت‌شده':'Paid'} {money(inv.paid_amount ?? inv.amount_paid)}</span>
                   )}
-                  {remaining > 0.01 && (
-                    <span className="text-red-600 font-medium">Remaining: {currency}{remaining.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  {remaining > 0 && (
+                    <span className="text-red-600 font-medium">{lang==='ar'?'المتبقي':lang==='fa'?'باقی‌مانده':'Remaining'} {money(remaining)}</span>
                   )}
                 </div>
 
