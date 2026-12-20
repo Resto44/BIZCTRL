@@ -316,6 +316,8 @@ export default function SupplierPortalERP() {
   const recentPayments=payments.filter(p=>availableInvoiceIds.has(String(p.invoice_id)))
     .slice(0,5).map(p=>({payment:p,invoice:invoices.find(i=>String(i.id)===String(p.invoice_id))}));
   const currencyTotals = supplierInvoiceCurrencyTotals(invoices);
+  const reviewAmounts = currencyTotals.filter(row => row.reviewAmount > 0)
+    .map(row => `${row.currency} ${row.reviewAmount.toLocaleString()}`).join(' · ');
   const showTotal = field => currencyTotals.length ? currencyTotals.map(row => `${row.currency} ${row[field].toLocaleString()}`).join(' · ') : '—';
 
   const tabs = [
@@ -376,6 +378,12 @@ export default function SupplierPortalERP() {
         </nav>
 
         <main className="space-y-4">
+          {!invoicesLoading && reviewAmounts && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            {lang === 'ar' ? 'فروقات تحتاج للمراجعة، غير مشمولة في المستحقات' :
+              lang === 'fa' ? 'اختلاف نیازمند بررسی، جدا از مطالبات' :
+                'Amounts requiring review, excluded from outstanding balances'}{' '}
+            <bdi dir="ltr">{reviewAmounts}</bdi>
+          </div>}
           {paymentsError && <div role="alert" data-testid="supplier-payment-history-error"
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
             <span className="min-w-0 flex-1">{copy.noPaymentFeed}</span>

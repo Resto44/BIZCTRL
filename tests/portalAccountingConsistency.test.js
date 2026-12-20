@@ -1,5 +1,5 @@
 import { financialPortalRows } from '../src/lib/financialPortalRows';
-import { supplierInvoiceTotals } from '../src/lib/portalReliability';
+import { supplierInvoiceTotals, supplierInvoiceCurrencyTotals } from '../src/lib/portalReliability';
 import { supplierInvoicePaymentEvidence } from '../src/lib/supplierInvoicePaymentEvidence';
 import { historyPayments, debtNeedsReview } from '../src/lib/debtHistoryReview';
 import { describe, expect, it } from 'vitest';
@@ -111,4 +111,19 @@ it('requires scope, reads all pages in stable order and fails on partial data', 
   expect(await financialPortalRows(db,'daily_sales','r','2026-01-01','2026-12-31')).toEqual(rows);
   db.range=start=>start?{error:new Error('offline')}:{data:rows.slice(0,500)};
   await expect(financialPortalRows(db,'daily_sales','r')).rejects.toThrow('offline');
+});
+
+it('matches owner open balances and isolates disputed paid invoices by currency', () => {
+  const rows = [
+    {...invoice, currency:'SAR'},
+    {...invoice, currency:'SAR', status:'paid', paid_amount:0},
+    {...invoice, currency:'SAR', status:'paid', paid_amount:130},
+    {...invoice, currency:'USD', status:'paid', paid_amount:119.99},
+    {...invoice, currency:'USD', approval_status:'pending'},
+  ];
+  expect(supplierInvoiceCurrencyTotals(rows)).toEqual([
+    {currency:'SAR', invoiced:360, paid:155, outstanding:95, reviewAmount:120},
+    {currency:'USD', invoiced:120, paid:119.99, outstanding:0, reviewAmount:0.01},
+  ]);
+  expect(rows.slice(1).some(canPaySupplierInvoice)).toBe(false);
 });

@@ -1,3 +1,4 @@
+import { supplierOutstandingAmount } from './supplierOpenPayables.js';
 import { isRecognizedPurchase } from './purchaseRecognition.js';
 
 export function supplierPortalPosted(row) {
@@ -49,5 +50,17 @@ export function supplierInvoiceCurrencyTotals(rows) {
     if (!groups.has(currency)) groups.set(currency, []);
     groups.get(currency).push(row);
   }
-  return [...groups].map(([currency, invoices]) => ({currency, ...supplierInvoiceTotals(invoices)}));
+  return [...groups].map(([currency, invoices]) => {
+    const totals = supplierInvoiceTotals(invoices);
+    // A paid flag with a short receipt requires reconciliation, never another payment.
+    // Keep projected rows without status fields on the legacy reporting path.
+    const openCents = invoices.reduce((sum, row) => {
+      const amount = row.status || row.approval_status
+        ? supplierOutstandingAmount(row) : supplierInvoiceTotals([row]).outstanding;
+      return sum + Math.round(amount * 100);
+    }, 0);
+    const gap = Math.round(totals.outstanding * 100) - openCents;
+    return {currency, ...totals, outstanding: openCents / 100,
+      ...(gap > 0 ? {reviewAmount: gap / 100} : {})};
+  });
 }
