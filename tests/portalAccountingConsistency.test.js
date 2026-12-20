@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isRecognizedPurchase, supplierPaymentReview } from '../src/lib/purchaseRecognition';
 import { supplierOutstandingAmount, canPaySupplierInvoice } from '../src/lib/supplierOpenPayables';
-import { postedClosings, postedDrawerSummary } from '../src/lib/postedDrawerSummary';
+import { latestPostedCount, postedClosings, postedDrawerSummary } from '../src/lib/postedDrawerSummary';
 import { computePurchaseKPIs, calculateSalesRevenue } from '../src/lib/helpers';
 import { buildPurchaseInvoiceDocument } from '../src/lib/purchaseInvoicePdf';
 
@@ -66,4 +66,15 @@ describe('Cross-report regression matrix with isolated records', () => {
       expect(result.cashOverage).toBe(Math.max(0,n)/100);
     }
   });
+});
+
+it('keeps a zero drawer distinct from sales, missing counts and draft amounts',()=>{
+  const rows = [
+    { closing_state:'finalized', date:'2026-12-01', closing_cash:40 },
+    { closing_state:'locked', date:'2026-12-02', closing_cash:0, restaurant_cash:120 },
+    { closing_state:'draft', date:'2026-12-03', closing_cash:100 },
+  ];
+  expect(latestPostedCount(rows)).toBe(0);
+  expect(latestPostedCount([{closing_state:'finalized',cash:10}])).toBeNull();
+  expect(latestPostedCount([])).toBeNull();
 });

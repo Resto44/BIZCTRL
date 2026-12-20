@@ -329,7 +329,7 @@ export default function DebtManagement() {
     { value: 'driver', label: d.party_driver },
   ];
 
-  const remainingTotal = filtered.reduce((s, debt) => s + (Number(debt.remaining_amount) || 0), 0);
+  const remainingTotal = filtered.filter(isOpenDebtRecord).reduce((s, debt) => s + (Number(debt.remaining_amount) || 0), 0);
 
   if (debtsError || paymentsError) return <PortalDataState onRetry={() => { retryDebts(); retryPayments(); }} />;
   if (restaurantId && restricted && !branchId) return <PortalDataState missing />;

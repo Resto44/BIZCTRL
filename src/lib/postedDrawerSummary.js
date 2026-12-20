@@ -29,3 +29,10 @@ export function postedDrawerSummary(rows) {
       : shortage ? 'Shortage' : overage ? 'Overage' : 'Balanced',
   };
 }
+
+export function latestPostedCount(rows) {
+  const timestamp = row => Date.parse(row.session_closed_at || row.finalized_at || row.created_date || row.date) || 0;
+  const latest = postedClosings(rows).reduce((last, row) =>
+    !last || timestamp(row) > timestamp(last) ? row : last, null);
+  return latest ? postedDrawerSummary([latest]).actualCash : null;
+}
