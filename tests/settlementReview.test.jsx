@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -42,6 +43,9 @@ describe('Settlement review',()=>{
     const blocked=renderToStaticMarkup(<DebtCard debt={{...debt,remaining_amount:75}}/>);
     expect(blocked).toContain('Check the principal');
     expect(blocked).not.toContain('Record Payment');
+    const missing=renderToStaticMarkup(<DebtCard debt={{...debt,remaining_amount:null,due_date:'invalid'}}/>);
+    expect(missing).toContain('—');
+    expect(missing).not.toContain('Record Payment');
     expect(debtNeedsReview({...debt,status:'paid'})).toBe(true);
     expect(debtNeedsReview({...debt,paid_amount:-1,remaining_amount:101})).toBe(true);
   });

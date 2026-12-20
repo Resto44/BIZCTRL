@@ -3,10 +3,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar, CreditCard, ChevronRight, AlertTriangle } from 'lucide-react';
-import { format, isPast, parseISO } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { debtNeedsReview } from '@/lib/debtHistoryReview';
-import { isOpenDebtRecord } from '@/lib/debtLedgerSummary';
+import { isOpenDebtRecord, isOverdueDebtRecord } from '@/lib/debtLedgerSummary';
 import { useDebtI18n } from '@/lib/debtI18n';
+
+const displayAmount = value => value == null || String(value).trim() === '' || !Number.isFinite(Number(value))
+  ? '—' : Number(value).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
 
 const PARTY_ICONS = {
   customer: '👤',
@@ -37,7 +40,7 @@ export default function DebtCard({ debt, onPay, onView, onEdit }) {
     high:   { label: d.risk_high,   color: 'bg-red-100 text-red-700' },
   };
 
-  const isOverdue = debt.due_date && debt.status !== 'paid' && isPast(parseISO(debt.due_date));
+  const isOverdue = isOverdueDebtRecord(debt);
   const pct = debt.total_amount > 0 ? Math.min(100, ((debt.paid_amount || 0) / debt.total_amount) * 100) : 0;
   const statusKey = isOverdue && debt.status !== 'paid' ? 'overdue' : debt.status;
   const cfg = STATUS_CONFIG[statusKey] || STATUS_CONFIG.open;
@@ -69,16 +72,16 @@ export default function DebtCard({ debt, onPay, onView, onEdit }) {
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="bg-slate-50 rounded-lg p-2">
             <div className="text-[10px] text-muted-foreground">{d.total}</div>
-            <div className="text-sm font-bold">{(debt.total_amount || 0).toLocaleString()}</div>
+            <div className="text-sm font-bold">{displayAmount(debt.total_amount)}</div>
           </div>
           <div className="bg-green-50 rounded-lg p-2">
             <div className="text-[10px] text-muted-foreground">{d.paid}</div>
-            <div className="text-sm font-bold text-green-700">{(debt.paid_amount || 0).toLocaleString()}</div>
+            <div className="text-sm font-bold text-green-700">{displayAmount(debt.paid_amount)}</div>
           </div>
           <div className={`rounded-lg p-2 ${isOverdue ? 'bg-red-50' : 'bg-amber-50'}`}>
             <div className="text-[10px] text-muted-foreground">{d.remaining}</div>
             <div className={`text-sm font-bold ${isOverdue ? 'text-red-700' : 'text-amber-700'}`}>
-              {(debt.remaining_amount ?? debt.total_amount - (debt.paid_amount || 0)).toLocaleString()}
+              {displayAmount(debt.remaining_amount)}
             </div>
           </div>
         </div>
@@ -90,7 +93,7 @@ export default function DebtCard({ debt, onPay, onView, onEdit }) {
           </div>
           <div className="flex justify-between text-[10px] text-muted-foreground">
             <span>{d.paid_pct(pct.toFixed(0))}</span>
-            {debt.due_date && (
+            {debt.due_date && isValid(parseISO(debt.due_date)) && (
               <span className={`flex items-center gap-1 ${isOverdue ? 'text-red-600 font-semibold' : ''}`}>
                 {isOverdue && <AlertTriangle className="w-3 h-3" />}
                 <Calendar className="w-3 h-3" />
