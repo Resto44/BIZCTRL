@@ -273,7 +273,7 @@ function OwnerDashboardContent() {
         let query = supabase.from(table).select('*').eq('restaurant_id', activeRestaurant.id);
         if (dateColumn && dateFrom) query = query.gte(dateColumn, dateFrom);
         if (dateColumn && dateTo) query = query.lte(dateColumn, dateTo);
-        Object.entries(filters).forEach(([column, value]) => { query = query.eq(column, value); });
+        Object.entries(filters).forEach(([column, value]) => { query = Array.isArray(value) ? query.in(column, value) : query.eq(column, value); });
         if (orderColumn) query = query.order(orderColumn, { ascending });
         if (orderColumn !== 'id') query = query.order('id', { ascending: true });
         const batchSize = Math.min(pageSize, limit - offset);
@@ -314,8 +314,8 @@ function OwnerDashboardContent() {
     return uniqueRecords([...(canonical.data || []), ...(legacy.data || [])]);
   }, [activeRestaurant?.id, isAllBranches, period.currentEndIso, period.currentStartIso, selectedBranchId, selectedBranchKey]);
 
-  const periodSalesQuery = useQuery({ queryKey: ['sales_report_period', activeRestaurant?.id, selectedBranchId, period.currentStart, period.currentEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.currentStart, dateTo: period.currentEnd, filters: { closing_state: 'finalized' }, limit: 10000 }), staleTime: 15000, enabled });
-  const previousPeriodSalesQuery = useQuery({ queryKey: ['sales_report_previous_period', activeRestaurant?.id, selectedBranchId, period.previousStart, period.previousEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.previousStart, dateTo: period.previousEnd, filters: { closing_state: 'finalized' }, limit: 10000 }), staleTime: 60000, enabled });
+  const periodSalesQuery = useQuery({ queryKey: ['sales_report_period', activeRestaurant?.id, selectedBranchId, period.currentStart, period.currentEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.currentStart, dateTo: period.currentEnd, filters: { closing_state: ['finalized', 'locked'] }, limit: 10000 }), staleTime: 15000, enabled });
+  const previousPeriodSalesQuery = useQuery({ queryKey: ['sales_report_previous_period', activeRestaurant?.id, selectedBranchId, period.previousStart, period.previousEnd], queryFn: () => fetchBranchScopedRows('daily_sales', { dateColumn: 'date', dateFrom: period.previousStart, dateTo: period.previousEnd, filters: { closing_state: ['finalized', 'locked'] }, limit: 10000 }), staleTime: 60000, enabled });
   // Physical drawer cash is a point-in-time balance, NOT a sum of sales in the
   // selected reporting period. The scoped database view returns only the most
   // recent count per permitted branch and marks ambiguous/legacy draws unknown.

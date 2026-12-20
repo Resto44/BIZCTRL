@@ -13,7 +13,7 @@ export function latestFinalizedDrawerCash(records = [], businessDate) {
   const today = String(businessDate || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return { amount: null, date: null, measuredAt: null, reason: 'invalid_date' };
   const rows = (Array.isArray(records) ? records : [])
-    .filter(r => r?.closing_state === 'finalized' && /^\d{4}-\d{2}-\d{2}$/.test(dayValue(r)) && dayValue(r) <= today)
+    .filter(r => ['finalized', 'locked'].includes(r?.closing_state) && /^\d{4}-\d{2}-\d{2}$/.test(dayValue(r)) && dayValue(r) <= today)
     .sort((a, b) => dayValue(b).localeCompare(dayValue(a)) || timeValue(b) - timeValue(a));
   const latest = rows[0];
   if (!latest) return { amount: null, date: null, measuredAt: null, reason: 'no_finalized_count' };

@@ -40,7 +40,7 @@ export function enteredDrawerCash(record) {
 export function summarizeDrawerCash(sales = []) {
   const latest = new Map();
   for (const record of Array.isArray(sales) ? sales : []) {
-    if (record?.closing_state !== 'finalized') continue;
+    if (!['finalized', 'locked'].includes(record?.closing_state)) continue;
     const key = branchKey(record);
     const rank = [businessTime(record), savedTime(record)];
     const prior = latest.get(key);

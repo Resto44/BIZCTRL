@@ -1,3 +1,6 @@
+import { buildExecutiveMultiMetricTrend } from '../src/lib/executiveTrendAnalytics';
+import { summarizeDrawerCash } from '../src/lib/executiveDrawerCash';
+import { latestFinalizedDrawerCash } from '../src/lib/managerDrawerCash';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { calculateERPAccounting, calculateSalesRevenue } from '../src/lib/helpers.js';
@@ -95,14 +98,14 @@ describe('Executive snapshot canonical finalized Sales Closing accounting', () =
     expect(calculateSalesRevenue(sale).total).toBe(885);
   });
 
-  it('scopes both comparison periods to finalized rows and uses live ERP metrics in the card', async () => {
+  it('scopes both comparison periods to finalized and locked rows and uses live ERP metrics in the card', async () => {
     const [dashboard, card, snapshot] = await Promise.all([
       source('../src/pages/OwnerDashboard.jsx'),
       source('../src/components/dashboard/OwnerReportCenter.jsx'),
       source('../src/components/dashboard/ExecutiveSnapshotV2.jsx'),
     ]);
-    expect(dashboard).toContain("filters: { closing_state: 'finalized' }");
-    expect(dashboard.match(/filters: \{ closing_state: 'finalized' \}/g)).toHaveLength(2);
+    expect(dashboard).toContain("filters: { closing_state: ['finalized', 'locked'] }");
+    expect(dashboard.match(/filters: \{ closing_state: \['finalized', 'locked'\] \}/g)).toHaveLength(2);
     expect(card).toContain('<ExecutiveSnapshotV2 model={model} copy={copy} />');
     expect(snapshot).toContain('testId="snapshot-sales"');
     expect(snapshot).toContain('testId="snapshot-profit"');
@@ -112,4 +115,16 @@ describe('Executive snapshot canonical finalized Sales Closing accounting', () =
     expect(snapshot).not.toContain('drawerCash.amount / presentation.sales');
     expect(card).not.toContain('SAR 885');
   });
+});
+
+it('keeps locked closings in both periods and preserves a measured zero in both dashboards', () => {
+  const row = { date:'2026-12-20', closing_state:'locked', restaurant_cash:75, actual_cash:0 };
+  const draft = { ...row, closing_state:'draft', restaurant_cash:500, actual_cash:500 };
+  const previous = { ...row, date:'2026-12-19', restaurant_cash:50 };
+  const sales = [row, draft];
+  const period = {currentStart:row.date,currentEnd:row.date,previousStart:previous.date,previousEnd:previous.date};
+  expect(buildExecutiveMultiMetricTrend({sales,previousSales:[previous],period})[0])
+    .toMatchObject({sales:75,prevSales:50,closings:1});
+  expect(summarizeDrawerCash(sales).amount).toBe(0);
+  expect(latestFinalizedDrawerCash(sales,row.date).amount).toBe(0);
 });

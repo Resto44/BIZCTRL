@@ -46,6 +46,6 @@ describe('Owner dashboard business-first priority (mobile and desktop)',()=>{
     expect(css).toContain('grid-template-rows: subgrid');
     expect(snapshot).toContain('buildExecutiveSnapshotPresentation');
     expect(owner).toContain('calculateERPAccounting');
-    expect(owner).toContain("filters: { closing_state: 'finalized' }");
+    expect(owner).toContain("filters: { closing_state: ['finalized', 'locked'] }");
   });
 });
