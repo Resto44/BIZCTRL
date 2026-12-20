@@ -40,3 +40,30 @@ describe('Portal recognition contracts', () => {
     expect(postedDrawerSummary([{actual_cash:10.21,expected_cash:10.20}]).cashDiff).toBe(0.01);
   });
 });
+
+describe('Cross-report regression matrix with isolated records', () => {
+  it('reconciles 1,000 posted sales without re-adding source detail or reviving a zero cash bucket', () => {
+    const rows = Array.from({length:1000},(_,i)=>({
+      closing_state:'finalized', restaurant_cash:i%10, cash:1000, restaurant_network:25,
+      credit:5, custom_sources_total:2, sales_sources_json:JSON.stringify([{amount:25}]),
+    }));
+    const total = postedClosings([...rows,{closing_state:'draft',cash:500}])
+      .reduce((sum,row)=>sum+calculateSalesRevenue(row).total,0);
+    expect(total).toBe(36500);
+  });
+  it('keeps 100 invoice approvals and payables consistent across two branches', () => {
+    const rows=Array.from({length:100},(_,i)=>({...invoice,branch:i%2?'a':'b',
+      id:String(i),approval_status:i%4===0?'pending':'approved'}));
+    expect(computePurchaseKPIs(rows,'a',invoice.date,invoice.date).todayAmt).toBe(6000);
+    expect(computePurchaseKPIs(rows,'b',invoice.date,invoice.date).todayAmt).toBe(3000);
+    expect(rows.reduce((s,r)=>s+supplierOutstandingAmount(r),0)).toBe(7125);
+  });
+  it('checks 50 positive, negative and zero drawer differences in cents',()=>{
+    for(let n=-25;n<25;n++){
+      const result=postedDrawerSummary([{expected_cash:50,actual_cash:(5000+n)/100}]);
+      expect(result.cashDiff).toBe(n/100);
+      expect(result.cashShortage).toBe(Math.max(0,-n)/100);
+      expect(result.cashOverage).toBe(Math.max(0,n)/100);
+    }
+  });
+});
