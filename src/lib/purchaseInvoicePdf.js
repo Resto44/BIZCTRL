@@ -1,3 +1,4 @@
+import { purchaseDecision } from './purchaseRecognition.js';
 import { needsPurchasePreview, previewPurchasePdf } from './purchasePdfPreview';
 import jsPDF from 'jspdf';
 import { calcInvoiceTotals } from './procurementEngine';
@@ -62,12 +63,7 @@ const wrapItem=(value,max=26)=>{
  return rows.length?rows:['—'];
 };
 
-const statusOf=invoice=>{
-  if(invoice.status==='cancelled')return 'cancelled';
-  if(['approved','auto_approved'].includes(invoice.approval_status)||['approved','paid','partial'].includes(invoice.status))return 'approved';
-  if(invoice.approval_status==='pending'||invoice.status==='pending')return 'pending';
-  return 'draft';
-};
+const statusOf = purchaseDecision;
 export function buildPurchaseInvoiceDocument(invoice,options={}){
   if(!invoice?.id && !invoice?.invoice_number)throw new Error('A saved purchase invoice is required');
   const items=arr(invoice.items);

@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition.js';
 import { buildReportPurchasedProducts } from '@/lib/fullSalesAnalyticsReport';
 import { fetchReportStockConsumption } from '@/lib/reportStockConsumption';
 /**
@@ -238,10 +239,7 @@ export default function Reports() {
     queryKey: ['purchases_erp', activeRestaurant?.id, selectedBranchId],
     queryFn: async () => {
       if (!activeRestaurant?.id) return [];
-      return (await fetchReportRows('supplier_invoices')).filter(invoice =>
-        ['approved','auto_approved'].includes(invoice.approval_status)
-          || (!invoice.approval_status && ['approved','paid','partial'].includes(invoice.status))
-      );
+      return (await fetchReportRows('supplier_invoices')).filter(isRecognizedPurchase);
     },
     staleTime: 120000,
     enabled: readEnabled,

@@ -1,3 +1,6 @@
+import { postedClosings, postedDrawerSummary } from '@/lib/postedDrawerSummary';
+import { isRecognizedPurchase } from '@/lib/purchaseRecognition';
+import { supplierOutstandingAmount } from '@/lib/supplierOpenPayables';
 import { closingSourceBreakdown } from '@/lib/closingSourceBreakdown';
 /**
  * FinancialKPIs — ERP Dashboard.
@@ -247,10 +250,10 @@ export default function FinancialKPIs({ branch }) {
         .select('id, total_amount, approval_status, status, branch, date')
         .eq('created_by', ownerFilter.created_by)
         .eq('date', todayStr)
-        .or(`approval_status.in.(approved,auto_approved),status.eq.approved`)
+        .or('approval_status.in.(approved,auto_approved),and(approval_status.is.null,status.in.(approved,paid,partial))')
         .limit(200);
       if (error) return [];
-      return data || [];
+      return (data || []).filter(isRecognizedPurchase);
     },
     enabled: !!ownerFilter?.created_by,
     staleTime: 15000,
@@ -279,8 +282,8 @@ export default function FinancialKPIs({ branch }) {
   });
 
   const metrics = useMemo(() => {
-    const daySales  = filterBranch(todaySales);
-    const prevSales = filterBranch(yesterdaySales);
+    const daySales  = postedClosings(filterBranch(todaySales));
+    const prevSales = postedClosings(filterBranch(yesterdaySales));
 
         // ── Card A: Sales Summary ─────────────────────────────────────────────────
     // Total Sales = Cash + Network + Credit + Custom Sources.
@@ -309,18 +312,8 @@ export default function FinancialKPIs({ branch }) {
     // ── Card B: Cash Reconciliation ───────────────────────────────────────────
     // Read reconciliation fields saved by SalesForm (separate from sales revenue)
     const openingCash    = daySales.reduce((s, r) => s + (Number(r.opening_cash) || 0), 0);
-    const expectedCash   = daySales.reduce((s, r) => s + (Number(r.expected_cash) || 0), 0);
-    const actualCash     = daySales.reduce((s, r) => s + (Number(r.actual_cash_count) || Number(r.closing_cash) || 0), 0);
-    const cashShortage   = daySales.reduce((s, r) => s + (Number(r.cash_shortage_amount) || 0), 0);
-    const cashOverage    = daySales.reduce((s, r) => s + (Number(r.cash_overage_amount) || 0), 0);
+    const { expectedCash, actualCash, cashDiff, cashShortage, cashOverage, reconcStatus } = postedDrawerSummary(daySales);
     const ownerCashContrib = daySales.reduce((s, r) => s + (Number(r.owner_cash_injection) || 0), 0);
-
-    // Overall reconciliation status for today
-    const cashDiff = actualCash - expectedCash;
-    const reconcStatus = daySales.length === 0 ? null
-      : cashDiff === 0 ? 'Balanced'
-      : cashDiff < 0   ? 'Shortage'
-      : 'Overage';
 
     // ── Card C: Purchases (Approved) ──────────────────────────────────────────
     const purchasesToday = filterBranch(todayApprovedPurchases).reduce(
@@ -335,27 +328,25 @@ export default function FinancialKPIs({ branch }) {
     const ownerCapitalPurchases = Math.max(0, purchasesToday - totalSalesToday);
 
     // ── Secondary KPIs ────────────────────────────────────────────────────────
-    const customerReceivables = customerDebts
+    const customerReceivables = filterBranch(customerDebts)
       .filter(d => d.status !== 'paid' && d.status !== 'written_off')
       .reduce((s, d) => s + (Number(d.remaining_amount) || 0), 0);
 
-    const supplierPayables = allInvoices
-      .filter(inv => inv.status !== 'paid')
-      .reduce((s, inv) => s + Math.max(0, (inv.amount || 0) - (inv.paid_amount || 0)), 0);
+    const supplierPayables = filterBranch(allInvoices).reduce((s, inv) => s + supplierOutstandingAmount(inv), 0);
 
     const inventoryValue = inventory.reduce((s, item) =>
       s + ((item.quantity || 0) * (item.unit_cost || item.avg_cost || 0)), 0);
 
     // ── Smart Alerts ──────────────────────────────────────────────────────────
     const alerts = [];
-    const overdueCustomers = customerDebts.filter(d =>
+    const overdueCustomers = filterBranch(customerDebts).filter(d =>
       d.status !== 'paid' && d.status !== 'written_off' && d.due_date && d.due_date < todayStr
     );
     if (overdueCustomers.length > 0)
       alerts.push({ icon: Users, text: `${overdueCustomers.length} ${lbl.overdue_customers}`, severity: 'error' });
 
-    const overdueSuppliers = allInvoices.filter(inv =>
-      inv.status !== 'paid' && inv.due_date && inv.due_date < todayStr
+    const overdueSuppliers = filterBranch(allInvoices).filter(inv =>
+      supplierOutstandingAmount(inv) > 0 && inv.due_date && inv.due_date < todayStr
     );
     if (overdueSuppliers.length > 0)
       alerts.push({ icon: Truck, text: `${overdueSuppliers.length} ${lbl.overdue_suppliers}`, severity: 'error' });
@@ -438,14 +429,14 @@ export default function FinancialKPIs({ branch }) {
         badge={metrics.reconcStatus && <StatusPill status={metrics.reconcStatus} lbl={lbl} />}
       >
         <Row label={lbl.opening_cash}  value={fmt(metrics.openingCash)}  indent />
-        <Row label={lbl.expected_cash} value={fmt(metrics.expectedCash)} indent />
-        <Row label={lbl.actual_cash}   value={fmt(metrics.actualCash)}   indent />
+        <Row label={lbl.expected_cash} value={metrics.expectedCash == null ? '—' : fmt(metrics.expectedCash)} indent />
+        <Row label={lbl.actual_cash}   value={metrics.actualCash == null ? '—' : fmt(metrics.actualCash)}   indent />
         <Separator className="my-1" />
         <Row
           label={lbl.cash_difference}
-          value={`${metrics.cashDiff >= 0 ? '+' : ''}${fmt(metrics.cashDiff)}`}
+          value={metrics.cashDiff == null ? '—' : `${metrics.cashDiff >= 0 ? '+' : ''}${fmt(metrics.cashDiff)}`}
           highlight
-          valueColor={metrics.cashDiff < 0 ? 'text-red-600' : metrics.cashDiff > 0 ? 'text-amber-600' : 'text-emerald-600'}
+          valueColor={metrics.cashDiff == null ? "text-muted-foreground" : metrics.cashDiff < 0 ? 'text-red-600' : metrics.cashDiff > 0 ? 'text-amber-600' : 'text-emerald-600'}
         />
         {metrics.cashShortage > 0 && (
           <Row label={lbl.cash_shortage} value={fmt(metrics.cashShortage)} valueColor="text-red-600" indent />

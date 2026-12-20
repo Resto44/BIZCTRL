@@ -1,3 +1,4 @@
+import { isRecognizedPurchase } from './purchaseRecognition.js';
 import {
   format, startOfWeek, startOfMonth, startOfYear, subDays, subWeeks, subMonths, subYears,
   differenceInCalendarDays, addDays,
@@ -10,8 +11,7 @@ const dateString = date => format(date, 'yyyy-MM-dd');
 const parseDate = value => new Date(`${value}T12:00:00`);
 const validNumber = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const validDate = (row, from, to) => !!row?.date && row.date >= from && row.date <= to;
-const approved = row => ['approved', 'auto_approved'].includes(row?.approval_status)
-  || (!row?.approval_status && ['approved', 'paid', 'partial'].includes(row?.status));
+const approved = isRecognizedPurchase;
 const postedClosing = row => ['finalized', 'locked'].includes(row?.closing_state);
 
 /** Calendar-aware KSA workweek (Saturday), current periods end today. */
