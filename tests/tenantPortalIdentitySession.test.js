@@ -58,7 +58,11 @@ vi.mock('@/api/supabaseClient', () => ({
       };
       return query;
     },
-    rpc: async (_name, { p_restaurant_id }) => {
+    rpc: async (_name, { p_restaurant_id } = {}) => {
+      if (_name === 'erp_owner_restaurants') {
+        if (fixture.ownerError) return { error: fixture.ownerError };
+        return { data: Object.values(fixture.organizations).filter(item => item.email === fixture.auth.user?.email), error: null };
+      }
       const organization = Object.values(fixture.organizations).find((item) => item.id === p_restaurant_id);
       return {
         data: organization ? [{
@@ -195,6 +199,25 @@ describe('server assigned branches', () => {
       client.clear();
       delete org.branches;
       delete fixture.rows;
+    }
+  });
+});
+
+describe('owner branch metadata rollout', () => {
+  it.each([['PGRST202','restaurant-a'],['42501','none'],['503','none']])('checks %s before using the previous owner path', async (code, expected) => {
+    installLocalStorage();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    fixture.auth = { user: { id: 'owner-a', email: 'owner-a@example.test', role: 'owner' }, isLoadingAuth: false };
+    fixture.ownerError = { code };
+    let tree;
+    try {
+      await act(async () => { tree = TestRenderer.create(renderTenantTree(client)); });
+      await flush();
+      expect(tree.toJSON().children.join('').split('|')[0]).toBe(expected);
+    } finally {
+      await act(async () => tree?.unmount());
+      delete fixture.ownerError;
+      client.clear();
     }
   });
 });

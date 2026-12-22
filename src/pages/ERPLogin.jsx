@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { withStartupDeadline } from '@/lib/startupReadDeadline';
 import { safeInternalReturnTo } from '@/lib/publicPlanCheckout';
 
+const LoginInstallBanner = React.lazy(() => import('@/components/pwa/PWAInstallBanner'));
+
 const ROLE_CONFIG = [
   {
     role: ROLES.OWNER,
@@ -287,6 +289,8 @@ export default function ERPLogin() {
                 </button>
               );
             })}
+            {/* Never cover a role or a credential input with an install prompt. */}
+            <React.Suspense fallback={null}><LoginInstallBanner inline /></React.Suspense>
           </div>
         ) : (
           <div className={`bg-white/5 border ${roleConfig?.border} rounded-2xl p-6`}>

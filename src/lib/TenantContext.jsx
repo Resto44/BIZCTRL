@@ -1,3 +1,4 @@
+import { RESTAURANT_FIELDS } from '@/lib/restaurantFields';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/api/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
@@ -9,7 +10,7 @@ const asRecordArray = (value) => Array.isArray(value) ? value.filter(Boolean) : 
 
 const TenantContext = createContext({
   restaurants: [], loadingRestaurants: false, activeRestaurant: null, activeRestaurantId: null,
-  setActiveRestaurant: (_id) => {}, branches: [], allBranches: [], createRestaurant: async (_data) => {},
+  setActiveRestaurant: (_id) => {}, branches: [], allBranches: [], createRestaurant: async (_data) => /** @type {{id:string,name:string}|null} */ (null),
   updateRestaurant: async (_id, _data) => /** @type {{id:string,name:string}|null} */ (null), updateRestaurantBranches: async (_branches) => {}, refetchRestaurants: () => {},
   orgId: '', orgFilter: {}, restaurantFilter: null, ownerFilter: null, restaurantLoadError: null,
   isEmployee: false, isCustomer: false, isSponsor: false,
@@ -49,6 +50,11 @@ export function TenantProvider({ children }) {
       // tenant switcher membership-backed if multi-store ownership is enabled
       // later, without recovering scope from email or browser storage.
       if (isOwner) {
+        // The RPC derives ownership from auth.uid() and approved membership.
+        // During the phased rollout only a missing RPC uses the old RLS path.
+        const owned = await supabase.rpc('erp_owner_restaurants');
+        if (!owned.error) return asRecordArray(owned.data);
+        if (owned.error.code !== 'PGRST202') throw owned.error;
         const { data: memberships, error: membershipError } = await supabase
           .from('erp_memberships')
           .select('restaurant_id')
@@ -227,7 +233,7 @@ export function TenantProvider({ children }) {
     const { data: r, error } = await supabase
       .from('restaurants')
       .insert({ ...data, org_id: user.email, created_by: user.email })
-      .select()
+      .select(RESTAURANT_FIELDS)
       .single();
     if (error) throw error;
     refetchRestaurants();
@@ -239,7 +245,7 @@ export function TenantProvider({ children }) {
       .from('restaurants')
       .update({ ...data, updated_date: new Date().toISOString() })
       .eq('id', id)
-      .select()
+      .select(RESTAURANT_FIELDS)
       .single();
     if (error) throw error;
     refetchRestaurants();

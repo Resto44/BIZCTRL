@@ -22,12 +22,13 @@ describe('BizCTRL install experience on iPhone Safari/Chrome and Android', () =>
     expect(isInstalledWebApp({matchMedia: () => ({matches: false}),navigator:{standalone:true}})).toBe(true);
     expect(isInstalledWebApp({matchMedia: () => ({matches: false}),navigator:{standalone:false}})).toBe(false);
   });
-  it('mounts the automatic invitation on real public landing and login, not preboot or sensitive invite routes', () => {
-    expect(entry).toContain('function PublicInstallEntry()');
-    expect(entry).toContain("pathname !== '/erp-login'");
+  it('keeps the login invitation inline and opens the install guide only on request', () => {
+    const login = readFileSync('src/pages/ERPLogin.jsx', 'utf8');
+    expect(entry).not.toContain('<PublicInstallEntry />');
     expect(publicLayout).toContain('<PublicPWAInstallBanner autoOpen />');
-    expect(entry).toContain('<PublicPWAInstallBanner autoOpen />');
-    expect(entry).toContain('<PublicInstallEntry />');
+    expect(login).toContain('<LoginInstallBanner inline />');
+    expect(login).not.toContain('autoOpen');
+    expect(banner).toContain('if (inline || !autoOpen ||');
     expect(layout).toContain('!tourOpen && !isNewSaaSUser(user?.created_at) && <PWAInstallBanner />');
     expect(banner).toContain('bizctrl:install-popup-shown:20261116');
   });

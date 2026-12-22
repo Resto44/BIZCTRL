@@ -1,3 +1,4 @@
+import { RESTAURANT_FIELDS } from '@/lib/restaurantFields';
 /**
  * Supabase client + Base44-compatible entity/auth wrapper.
  * Uses the SDK query interface; unavailable initialization fails closed.
@@ -119,10 +120,13 @@ function mapCategoryPayload(record) {
 }
 
 function createEntity(tableName) {
+  const readRows = () => tableName === 'restaurants'
+    ? supabase.from(tableName).select(RESTAURANT_FIELDS)
+    : supabase.from(tableName).select('*');
   return {
     async list(sortParam = '-created_date', limit = 100) {
       const { column, ascending } = parseSortParam(sortParam);
-      const { data, error } = await supabase.from(tableName).select('*').order(column, { ascending }).limit(limit);
+      const { data, error } = await readRows().order(column, { ascending }).limit(limit);
       if (error) { console.warn(`[entity:${tableName}] list error:`, error.message); return []; }
       const _listData = data || [];
       return tableName === 'categories' ? normalizeCategoryRows(_listData) : _listData;
@@ -130,7 +134,7 @@ function createEntity(tableName) {
 
     async filter(filterObj = {}, sortParam = '-created_date', limit = 100) {
       const { column, ascending } = parseSortParam(sortParam);
-      let q = supabase.from(tableName).select('*');
+      let q = readRows();
       q = applyFilter(q, filterObj);
       q = q.order(column, { ascending }).limit(limit);
       const { data, error } = await q;
@@ -140,7 +144,7 @@ function createEntity(tableName) {
     },
 
     async get(id) {
-      const { data, error } = await supabase.from(tableName).select('*').eq('id', id).single();
+      const { data, error } = await readRows().eq('id', id).single();
       if (error) throw error;
       return data;
     },
@@ -184,7 +188,10 @@ function createEntity(tableName) {
           payload[col] = null;
         }
       });
-      const { data, error } = await supabase.from(tableName).insert(payload).select().single();
+      const request = supabase.from(tableName).insert(payload);
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS).single()
+        : await request.select().single();
       if (error) {
         console.error(`[entity:${tableName}] INSERT ERROR:`, error.code, error.message, error.details, error.hint);
         throw error;
@@ -196,7 +203,7 @@ function createEntity(tableName) {
       const email = await getCurrentUserEmail();
       const now = new Date().toISOString();
       const GENERATED_COLS = ['total'];
-      const { data, error } = await supabase.from(tableName).insert(
+      const request = supabase.from(tableName).insert(
         records.map(r => {
           const safe = Object.fromEntries(Object.entries(r).filter(([k]) => !GENERATED_COLS.includes(k)));
           const payload = { ...safe };
@@ -207,7 +214,10 @@ function createEntity(tableName) {
           }
           return payload;
         })
-      ).select();
+      );
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS)
+        : await request.select();
       if (error) throw error;
       return data || [];
     },
@@ -227,7 +237,10 @@ function createEntity(tableName) {
       const updatePayload = { ...safe };
       // All tables have updated_date column
       updatePayload.updated_date = new Date().toISOString();
-      const { data, error } = await supabase.from(tableName).update(updatePayload).eq('id', id).select().single();
+      const request = supabase.from(tableName).update(updatePayload).eq('id', id);
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS).single()
+        : await request.select().single();
       if (error) throw error;
       return data;
     },
