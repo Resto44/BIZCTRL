@@ -76,6 +76,7 @@ describe('session verification recovery', () => {
   expect(mock.signOut).not.toHaveBeenCalled();
   expect(mock.rpc).toHaveBeenCalledTimes(1);
   expect(tree.root.findByProps({role:'alert'})).toBeTruthy();
+  expect(tree.root.findAllByType('button').some(b=>b.children.includes('Try Again'))).toBe(true);
  });
  it('ignores a session restored after an explicit sign-in attempt',async()=>{
   let finish;

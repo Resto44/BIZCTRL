@@ -154,7 +154,10 @@ export default function ERPLogin() {
       // authorization sources.
       const { data: context, error: contextError } = await withStartupDeadline(supabase.rpc('erp_get_session_context'));
       if (request !== generation.current) return;
-      if (contextError && contextError.code !== '42501') throw contextError;
+      if (contextError && contextError.code !== '42501') {
+        setUnavailable(true);
+        return;
+      }
 
       if (context?.id && context.id !== data.user.id) throw new Error('ERP_IDENTITY_CHANGED');
       if (contextError || !context) {
@@ -206,7 +209,7 @@ export default function ERPLogin() {
       navigate(postAuthenticationDestination || home, { replace: true });
     } catch (error) {
       if (request !== generation.current) return;
-      if (error?.message === 'ERP_STARTUP_TIMEOUT') {
+      if (error?.message === 'ERP_STARTUP_TIMEOUT' || navigator.onLine === false) {
         setUnavailable(true);
         return;
       }
