@@ -62,7 +62,7 @@ describe('subscription UI and plan-change contract', () => {
     ]);
     expect(context).toContain('const { activeRestaurant, loadingRestaurants } = useTenant();');
     expect(context).toContain('// Authorization is enforced by the server subscription snapshot RPC.');
-    expect(context).toContain("supabase.rpc('erp_subscription_snapshot')");
+    expect(context).toContain("supabase.rpc('erp_subscription_snapshot', { p_restaurant_id: activeRestaurant.id })");
     expect(context).not.toContain("if (isLoadingAuth || loadingRestaurants || loadingPortalIdentity) return null;");
     expect(context).toContain('if (isLoadingAuth || loadingRestaurants) return null;');
     expect(context).toContain('const tenantReady = !isLoadingAuth && !loadingRestaurants');

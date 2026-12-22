@@ -21,10 +21,17 @@ export default function WalletPushSettings({restaurantId,lang='en'}){
  const t=copy[lang]||copy.en,s=stages[lang]||stages.en,c=compact[lang]||compact.en,supported=pushSupported();
  const [languageReady,setLanguageReady]=useState(false);
  const [key,setKey]=useState(null),[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[version,setVersion]=useState(0);
+ // Only enrollment needs the public key. Existing subscriptions still sync on mount.
+ const [expanded,setExpanded]=useState(false);
+ useEffect(()=>{
+  if(!expanded||!supported||!restaurantId)return;
+  let live=true;
+  pushRequest('config',undefined,'wallet-push').then(data=>{if(live)setKey(data.publicKey);}).catch(()=>{if(live)setMessage(t.error);});
+  return()=>{live=false;};
+ },[expanded,restaurantId,lang,supported,version,t.error]);
  useEffect(()=>{
   let live=true;setLanguageReady(false);setEnabled(false);setMessage('');setKey(null);
   if(supported&&restaurantId){
-   pushRequest('config',undefined,'wallet-push').then(data=>{if(live)setKey(data.publicKey);}).catch(()=>{if(live)setMessage(t.error);});
    currentPushSubscription().then(async sub=>{if(!sub)return;const data=await pushRequest('status',{restaurantId,endpoint:sub.endpoint},'wallet-push');if(live)setEnabled(data.enabled&&Notification.permission==='granted');if(data.enabled&&live){await syncWalletPushLanguage(sub.endpoint,lang);if(live)setLanguageReady(true);}}).catch(()=>{if(live)setMessage(t.error);});
   }
   return()=>{live=false;};
@@ -46,7 +53,7 @@ export default function WalletPushSettings({restaurantId,lang='en'}){
    if(test)setMessage(t.sent);else setEnabled(false);
   }catch{setMessage(t.error);}finally{setBusy(false);}
  }
- return <details dir={lang==='en'?'ltr':'rtl'} aria-label={t.title} className="group min-w-0 rounded-xl border border-blue-100 bg-white text-sm">
+ return <details onToggle={event=>setExpanded(event.currentTarget.open)} dir={lang==='en'?'ltr':'rtl'} aria-label={t.title} className="group min-w-0 rounded-xl border border-blue-100 bg-white text-sm">
   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
    <BellRing aria-hidden="true" className="size-4 shrink-0 text-blue-800"/>
    <span className="min-w-0 flex-1 text-sm font-bold text-slate-900">{c.title}</span>

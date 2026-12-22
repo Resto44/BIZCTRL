@@ -531,6 +531,7 @@ function LegacyInvitationRedirect() {
 // is normalized. Only the server-authorized Platform Owner session is moved to
 // the password-setup route; ordinary users remain on their own recovery flow.
 function PlatformOwnerRecoveryCallbackRouter() {
+  const platformUser = React.useRef(/** @type {string|null|undefined} */ (undefined));
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -558,6 +559,18 @@ function PlatformOwnerRecoveryCallbackRouter() {
     }
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      // The platform route has no ERP provider. Drop its private queries on
+      // logout or account switch, including changes made in another tab.
+      const id = session?.user?.id || null;
+      const switched = platformUser.current !== undefined && platformUser.current !== id;
+      platformUser.current = id;
+      if (event === 'SIGNED_OUT' || switched) {
+        queryClientInstance.removeQueries({ queryKey: ['platform-owner'] });
+        if (/^\/platform-owner(?:\/|$)/.test(location.pathname) &&
+            !/^\/platform-owner\/(login|recover|new-owner-setup)(?:\/|$)/.test(location.pathname)) {
+          navigate('/platform-owner/login', { replace: true });
+        }
+      }
       if (event === 'PASSWORD_RECOVERY') setTimeout(() => { if (!cancelled) void routeAuthorizedOwnerRecovery(session); }, 0);
     });
 
@@ -565,7 +578,7 @@ function PlatformOwnerRecoveryCallbackRouter() {
       cancelled = true;
       listener.subscription.unsubscribe();
     };
-  }, [location.hash, location.search, navigate]);
+  }, [location.hash, location.search, location.pathname, navigate]);
 
   return null;
 }
@@ -757,7 +770,9 @@ function StandaloneCustomerAuthBoundary({ children }) {
   // These exact public routes resolve their own sessions. A protected
   // destination always mounts a fresh AuthProvider before rendering its guards.
   const path = pathname.replace(/\/+$/, '');
-  if (pathname === '/' || ['/erp-login', '/wallet-portal', '/partner-portal', '/platform-owner/login'].includes(path)) return children;
+  // The platform console verifies its own session and MFA independently.
+  if (path === '/platform-owner' || path.startsWith('/platform-owner/')) return children;
+  if (pathname === '/' || ['/erp-login', '/wallet-portal', '/partner-portal'].includes(path)) return children;
   return pathname.replace(/\/+$/, '') === '/customer-portal'
     ? children
     : <AuthProvider>{children}</AuthProvider>;
