@@ -47,7 +47,7 @@ vi.mock('@/api/supabaseClient', () => ({
           }
           return { data: [], error: null };
         },
-        order: async () => ({ data: [], error: null }),
+        order: async () => ({ data: fixture.rows || [], error: null }),
         single: async () => {
           if (table === 'erp_memberships') {
             const organization = fixture.organizations[filters.user_id];
@@ -169,6 +169,32 @@ describe('TenantProvider portal identity session transitions', () => {
     if (portalType === 'pharmacy') {
       expect(output).not.toContain('restaurant|');
       expect(output).not.toContain('retail|');
+    }
+  });
+});
+
+describe('server assigned branches', () => {
+  it.each(['manager', 'employee', 'supplier', 'driver'])('keeps unassigned rows and legacy JSON out of %s selectors', async role => {
+    installLocalStorage();
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const org = fixture.organizations['owner-a'];
+    org.branches = [{id:'legacy',key:'legacy',name:'Legacy'}];
+    fixture.rows = [{id:'allowed',branch_key:'one',name:'One'}, {id:'other',branch_key:'two',name:'Two'}];
+    fixture.auth = { user: { id:role, email:role+'@example.test',role,restaurant_id:org.id,branch_id:'allowed' },isLoadingAuth:false };
+    function Probe() {
+      const {branches,allBranches} = useTenant();
+      return React.createElement('output',null,JSON.stringify([branches,allBranches].map(rows=>rows.map(row=>row.id))));
+    }
+    let renderer;
+    try {
+      await act(async()=>{renderer=TestRenderer.create(React.createElement(QueryClientProvider,{client},React.createElement(TenantProvider,null,React.createElement(Probe))));});
+      await flush(8);
+      expect(JSON.parse(renderer.toJSON().children[0])).toEqual([['allowed'],['allowed']]);
+    } finally {
+      await act(async()=>renderer?.unmount());
+      client.clear();
+      delete org.branches;
+      delete fixture.rows;
     }
   });
 });

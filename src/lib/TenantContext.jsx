@@ -66,11 +66,12 @@ export function TenantProvider({ children }) {
       // Every non-owner portal resolves one approved canonical membership.
       const restaurantId = user?.restaurant_id;
       if (restaurantId) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('restaurants')
-          .select('*')
+          .select('id,org_id,name,logo_url,address,currency,timezone,is_active,created_by,business_mode,business_type,org_code,subscription_plan,is_initialized')
           .eq('id', restaurantId)
           .limit(1);
+        if (error) throw error;
         return data || [];
       }
 
@@ -122,14 +123,15 @@ export function TenantProvider({ children }) {
 
   // Load branches from the branches table (not from JSON column)
   const { data: branchesFromDBData } = useQuery({
-    queryKey: ['branches', activeRestaurant?.id],
+    queryKey: ['branches', activeRestaurant?.id, user?.id, isOwner, user?.branch_id],
     queryFn: async () => {
-      if (!activeRestaurant?.id) return [];
-      const { data, error } = await supabase
+      if (!activeRestaurant?.id || (!isOwner && !user?.branch_id)) return [];
+      let request = supabase
         .from('branches')
         .select('id, name, branch_key, location, city, phone, manager_name, is_active, restaurant_id')
-        .eq('restaurant_id', activeRestaurant.id)
-        .order('name');
+        .eq('restaurant_id', activeRestaurant.id);
+      if (!isOwner) request = request.eq('id', user.branch_id);
+      const { data, error } = await withPortalReadDeadline(request.order('name'), 9000, 'ERP_BRANCHES_TIMEOUT');
       if (error) return [];
       return asRecordArray(data).map(b => ({
         ...b,
@@ -144,18 +146,21 @@ export function TenantProvider({ children }) {
 
   // Also parse branches from active restaurant JSON column (for backward compat)
   const branchesFromJSON = React.useMemo(() => {
-    if (!activeRestaurant?.branches) return [];
+    if (!isOwner || !activeRestaurant?.branches) return [];
     try {
       const parsed = typeof activeRestaurant.branches === 'string'
         ? JSON.parse(activeRestaurant.branches)
         : activeRestaurant.branches;
       return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
-  }, [activeRestaurant]);
+  }, [activeRestaurant, isOwner]);
 
   // Merge canonical database branches with legacy JSON metadata. Database rows remain
   // authoritative for identity and active status, while legacy metadata stays available.
   const allBranches = React.useMemo(() => {
+    // A legacy label is never authority for access to an unassigned branch.
+    if (!isOwner) return branchesFromDB.filter(row => user?.branch_id && row.id === user.branch_id)
+      .map(row => ({ ...row, key: row.branch_key, label: row.name }));
     const legacyByKey = new Map(
       branchesFromJSON
         .filter(branch => branch?.key || branch?.branch_key)
@@ -193,7 +198,7 @@ export function TenantProvider({ children }) {
       return true;
     });
     return [...databaseBranches, ...legacyOnly];
-  }, [branchesFromDB, branchesFromJSON]);
+  }, [branchesFromDB, branchesFromJSON, isOwner, user?.branch_id]);
   const branches = allBranches.filter(b => b.is_active !== false);
 
   // Keep branch selectors, dashboards, and invitation flows synchronized when a

@@ -757,7 +757,7 @@ function StandaloneCustomerAuthBoundary({ children }) {
   // These exact public routes resolve their own sessions. A protected
   // destination always mounts a fresh AuthProvider before rendering its guards.
   const path = pathname.replace(/\/+$/, '');
-  if (pathname === '/' || ['/erp-login', '/wallet-portal', '/partner-portal'].includes(path)) return children;
+  if (pathname === '/' || ['/erp-login', '/wallet-portal', '/partner-portal', '/platform-owner/login'].includes(path)) return children;
   return pathname.replace(/\/+$/, '') === '/customer-portal'
     ? children
     : <AuthProvider>{children}</AuthProvider>;
