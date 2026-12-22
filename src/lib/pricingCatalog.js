@@ -1,5 +1,5 @@
 import { translateInterface } from './translateInterface.js';
-export const PUBLIC_PLAN_FIELDS = 'id, display_name, monthly_price_cents, original_price_cents, discount_percent, discount_active, discount_label, trial_days, billing_period_months, billing_product_key, paddle_price_id, paddle_annual_price_id, max_restaurants, max_branches, max_employees, max_users, max_storage_mb, max_pdf_exports, max_ocr_scans, feature_flags, sort_order';
+export { PUBLIC_PLAN_FIELDS } from './publicPlanFields.js';
 
 export const PLAN_FEATURE_LABELS = {
   sales: 'Sales management',

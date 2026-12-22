@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/api/supabaseClient';
-import { PUBLIC_PLAN_FIELDS } from '@/lib/pricingCatalog';
+import { PUBLIC_PLAN_FIELDS } from '@/lib/publicPlanFields';
 import { withPortalReadDeadline } from '@/lib/portalReadDeadline';
 
 export function usePublicPlanCatalog() {

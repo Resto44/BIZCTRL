@@ -270,6 +270,10 @@ function createEntity(tableName) {
 const auth = {
   async me() {
     try {
+      // Missing local credentials can rule out a session, never grant one.
+      const restored = await supabase.auth.getSession();
+      if (restored.error) throw restored.error;
+      if (!restored.data.session) return null;
       // These independent server checks used to run in sequence, making every
       // portal entry wait for two full network round trips. Run them together.
       // A session is accepted ONLY when both a verified auth user and the
@@ -279,13 +283,18 @@ const auth = {
         supabase.rpc('erp_get_session_context'),
       ]);
       const { data: { user } = {}, error } = verifiedUserResult || {};
+      if (error && error.name !== 'AuthSessionMissingError' && ![401, 403].includes(error.status)) throw error;
       if (error || !user) return null;
       // The DB membership remains the sole authority for role, tenant, branch,
       // account status and effective permissions. No client-side role fallback.
       const { data: sessionContext, error: contextError } = contextResult || {};
       if (contextError || !sessionContext) {
-        if (contextError) console.warn('[auth.me] ERP session rejected:', contextError.message);
+        if (contextError && ![401, 403].includes(contextResult.status)) throw contextError;
         return null;
+      }
+      // The session can change in a different tab between the two reads.
+      if (sessionContext.id !== user.id || user.id !== restored.data.session.user?.id) {
+        throw new Error('ERP_IDENTITY_CHANGED');
       }
       return {
         id: user.id,
@@ -295,8 +304,8 @@ const auth = {
         created_at: user.created_at,
       };
     } catch (e) {
-      console.warn('[auth.me] error:', e.message);
-      return null;
+      // Transport failures must reach the retry screen without exposing SDK details.
+      throw new Error('ERP_VERIFICATION_UNAVAILABLE');
     }
   },
 

@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
     if (!currentUser) { clearPortalCache(); return; }
     const scope = JSON.stringify([currentUser.id, currentUser.restaurant_id,
       currentUser.branch_id, currentUser.role, currentUser.linked_entity_id,
-      currentUser.permissions, currentUser.data_scope, currentUser.selected_branches]);
+      currentUser.permissions, currentUser.data_scope, currentUser.selected_branch_ids, currentUser.selected_branches]);
     if (scope !== verifiedScope.current) queryClientInstance.clear();
     verifiedScope.current = scope;
     verifiedIdentity.current = currentUser.id;
@@ -83,7 +83,7 @@ export const AuthProvider = ({ children }) => {
         }
       }
     });
-    return () => { clearTimeout(authRefreshTimer); mounted.current = false; authRequestVersion.current += 1; subscription.unsubscribe(); };
+    return () => { clearTimeout(authRefreshTimer); mounted.current = false; authRequestVersion.current += 1; subscription.unsubscribe(); clearPortalCache(); };
   }, []);
 
   const checkAppState = async () => {
@@ -113,6 +113,7 @@ export const AuthProvider = ({ children }) => {
         // instead of redirecting a valid ERP user to the sign-in page.
         setUser(null);
         setIsAuthenticated(false);
+        clearPortalCache();
         if (e.status === 401 || e.status === 403) {
           setAuthError({ type: 'auth_required', message: 'Authentication required' });
         } else {
@@ -121,7 +122,7 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       if (!mounted.current || version !== authRequestVersion.current) return;
-      console.error('[AuthContext] Unexpected error:', error);
+      setAuthError({ type: 'network_unavailable' });
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -148,6 +149,7 @@ export const AuthProvider = ({ children }) => {
       if (!mounted.current || version !== authRequestVersion.current) return;
       setUser(null);
       setIsAuthenticated(false);
+      clearPortalCache();
       setAuthError(error?.status === 401 || error?.status === 403
         ? { type: 'auth_required', message: 'Authentication required' }
         : { type: 'network_unavailable', message: 'Unable to verify the current session.' });
