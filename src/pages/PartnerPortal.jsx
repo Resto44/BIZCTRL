@@ -4,11 +4,11 @@ import {withPortalReadDeadline} from '@/lib/portalReadDeadline';
 import {supabase} from '@/api/supabaseClient';
 import {useLanguage} from '@/lib/LanguageContext';
 import {peopleText} from '@/lib/peopleAccounts';
-import PeopleMemberships from '@/components/settlement/PeopleMemberships';
-import WalletBankingCenter from '@/components/wallet-banking/WalletBankingCenter';
+const PeopleMemberships = React.lazy(() => import('@/components/settlement/PeopleMemberships'));
+const WalletBankingCenter = React.lazy(() => import('@/components/wallet-banking/WalletBankingCenter'));
 import {accountRowsUnique} from '@/lib/walletPersonalActivity';
 import {Button} from '@/components/ui/button';
-import WalletPushSettings from '@/components/wallet-banking/WalletPushSettings';
+const WalletPushSettings = React.lazy(() => import('@/components/wallet-banking/WalletPushSettings'));
 import {walletRequestId,walletPushRecord} from '@/lib/walletPushLink';
 import {disableDevicePush} from '@/lib/ownerPush';
 import {Input} from '@/components/ui/input';
@@ -41,14 +41,18 @@ export default function PartnerPortal(){
  const [error,setError]=useState(''),[notice,setNotice]=useState('');
  const lock=useRef(false);
  useEffect(()=>{
-  let live=true;
+  let live=true, observed=false, identity=null;
   withPortalReadDeadline(supabase.auth.getSession(),8000,'WALLET_SESSION_TIMEOUT').then(({data,error})=>{
-   if(live){setSession(data?.session||null);setAuthLoading(false);if(error)setError(t.failed);}
-  }).catch(()=>{if(live){setAuthLoading(false);setError(t.failed);}});
+   if(live&&!observed){identity=data?.session?.user?.id;setSession(data?.session||null);setAuthLoading(false);if(error)setError(t.failed);}
+  }).catch(()=>{if(live&&!observed){setAuthLoading(false);setError(t.failed);}});
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{
-   if(live){setSession(next);setAuthLoading(false);}
+   if(!live)return;
+   observed=true;
+   if(identity && identity!==next?.user?.id){client.clear();setSelected('');}
+   identity=next?.user?.id;
+   setSession(next);setAuthLoading(false);
   });
-  return()=>{live=false;subscription.unsubscribe();};
+  return()=>{live=false;subscription.unsubscribe();client.clear();};
  },[]);
  useEffect(()=>{setSelected('');},[session?.user?.id]);
  // The most recently opened URL is authoritative. Older sessionStorage
@@ -88,7 +92,7 @@ export default function PartnerPortal(){
   },refetchInterval:20000,staleTime:12000
  });
  const deepLinkId=walletRequestId();
- const deepLink=useQuery({queryKey:['erp-wallet-push-record',deepLinkId],queryFn:()=>walletPushRecord(deepLinkId),enabled:!!session?.user?.id&&!!deepLinkId,retry:false});
+ const deepLink=useQuery({queryKey:['erp-wallet-push-record',session?.user?.id,deepLinkId],queryFn:()=>walletPushRecord(deepLinkId),enabled:!!session?.user?.id&&!!deepLinkId,retry:false});
  useEffect(()=>{if(deepLink.data&&!deepLink.data.is_owner)setSelected(deepLink.data.person_id);},[deepLink.data]);
  const verified=accountRowsUnique(accounts.data||[]);
  const conflict=!!accounts.data&&verified.length!==accounts.data.length;

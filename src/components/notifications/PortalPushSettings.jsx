@@ -52,12 +52,19 @@ export default function PortalPushSettings({role,restaurantId=null,customerId=nu
  const [key,setKey]=useState(null),[enabled,setEnabled]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [refresh,setRefresh]=useState(0);
+ // Only enrollment needs the public key. Existing subscriptions still sync on mount.
+ const [expanded,setExpanded]=useState(false);
  useEffect(()=>{
-  let active=true;setEnabled(false);setMessage('');setKey(null);
-  if(!supported||!ready)return undefined;
+  if(!expanded||!supported||!ready)return;
+  let active=true;
   pushRequest('config',undefined,'erp-portal-push').then(r=>{
    if(active)setKey(r.publicKey);
   }).catch(()=>{if(active)setMessage(t.error);});
+  return()=>{active=false;};
+ },[expanded,role,restaurantId,customerId,supported,ready,refresh,t.error]);
+ useEffect(()=>{
+  let active=true;setEnabled(false);setMessage('');setKey(null);
+  if(!supported||!ready)return undefined;
   currentPushSubscription().then(async sub=>{
    if(!sub)return;
    const data=await pushRequest('status',{...payload,endpoint:sub.endpoint},'erp-portal-push');
@@ -109,7 +116,7 @@ export default function PortalPushSettings({role,restaurantId=null,customerId=nu
   }catch{setMessage(t.error);}finally{setBusy(false);}
  }
  if(!ready)return null;
- return <details dir={language==='en'?'ltr':'rtl'} className="group w-full min-w-0 max-w-full rounded-xl border border-teal-100 bg-white text-sm print:hidden" aria-label={t.title}>
+ return <details onToggle={event=>setExpanded(event.currentTarget.open)} dir={language==='en'?'ltr':'rtl'} className="group w-full min-w-0 max-w-full rounded-xl border border-teal-100 bg-white text-sm print:hidden" aria-label={t.title}>
   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 [&::-webkit-details-marker]:hidden">
    <BellRing aria-hidden="true" className="size-4 shrink-0 text-teal-700"/>
    <span className="min-w-0 flex-1 font-semibold text-slate-900">{t.title}</span>

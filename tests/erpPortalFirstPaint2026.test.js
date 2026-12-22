@@ -19,7 +19,7 @@ describe('Enterprise portal first paint without prematurely granting access',()=
     expect(start).not.toContain('user.user_metadata.role');
   });
   it('never uses secondary UI identity load as subscription entitlement authority',()=>{
-    expect(subscriptions).toContain("supabase.rpc('erp_subscription_snapshot')");
+    expect(subscriptions).toContain("supabase.rpc('erp_subscription_snapshot', { p_restaurant_id: activeRestaurant.id })");
     expect(subscriptions).toContain('const tenantReady = !isLoadingAuth && !loadingRestaurants;');
     expect(subscriptions).toContain('if (snapshotResult.error) throw snapshotResult.error;');
     expect(subscriptions).not.toContain('loadingPortalIdentity');

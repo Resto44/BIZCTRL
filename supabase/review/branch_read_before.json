@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-22",
+  "scope": "Only authorization metadata affected by the proposed branch read changes. No user or financial data.",
+  "policies": [
+    {
+      "table": "branches",
+      "name": "branches_member_read",
+      "cmd": "SELECT",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "(restaurant_id = auth_user_org_id())",
+      "check": null
+    },
+    {
+      "table": "branches",
+      "name": "branches_member_select",
+      "cmd": "SELECT",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "erp_can_access_scope(restaurant_id, id)",
+      "check": null
+    },
+    {
+      "table": "branches",
+      "name": "branches_owner_access",
+      "cmd": "ALL",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "(is_owner_or_gm() AND (restaurant_id = auth_user_org_id()))",
+      "check": null
+    },
+    {
+      "table": "branches",
+      "name": "branches_owner_delete",
+      "cmd": "DELETE",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "using": "erp_is_approved_owner(restaurant_id)",
+      "check": null
+    },
+    {
+      "table": "branches",
+      "name": "branches_owner_insert",
+      "cmd": "INSERT",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "using": null,
+      "check": "erp_is_approved_owner(restaurant_id)"
+    },
+    {
+      "table": "branches",
+      "name": "branches_owner_update",
+      "cmd": "UPDATE",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "using": "erp_is_approved_owner(restaurant_id)",
+      "check": "erp_is_approved_owner(restaurant_id)"
+    },
+    {
+      "table": "restaurants",
+      "name": "restaurants_member_read",
+      "cmd": "SELECT",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "(id = auth_user_org_id())",
+      "check": null
+    },
+    {
+      "table": "restaurants",
+      "name": "restaurants_member_select",
+      "cmd": "SELECT",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "erp_can_access_scope(id, NULL::uuid)",
+      "check": null
+    },
+    {
+      "table": "restaurants",
+      "name": "restaurants_owner_access",
+      "cmd": "ALL",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "using": "(is_owner() AND (id = auth_user_org_id()))",
+      "check": null
+    },
+    {
+      "table": "restaurants",
+      "name": "restaurants_owner_update",
+      "cmd": "UPDATE",
+      "mode": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "using": "erp_is_approved_owner(id)",
+      "check": "erp_is_approved_owner(id)"
+    }
+  ],
+  "helpers": [
+    [
+      "auth_user_org_id",
+      "ebbf6b1444bbdf69d510351f7048d349"
+    ],
+    [
+      "erp_can_access_scope",
+      "e39febf7f114bb1505547a4d58632c37"
+    ],
+    [
+      "erp_is_approved_owner",
+      "0abfda5da087bf73572b8fe38d37ffd2"
+    ],
+    [
+      "erp_subscription_has_erp_access",
+      "bb4ce6004f16821b86b249591f352de2"
+    ],
+    [
+      "is_owner_or_gm",
+      "1d83780a501827f5624de31133de589e"
+    ]
+  ],
+  "legacy": true,
+  "roleGrantsBefore": {
+    "restaurants": {
+      "authenticated": "SELECT on table",
+      "anon": "SELECT on table",
+      "columnGrants": []
+    }
+  },
+  "newFunctionsAbsent": [
+    "public.erp_owner_restaurants()"
+  ],
+  "rollbackDeployment": "dpl_HtvRQF5W2WBmfszjn5bDGtfmffmj",
+  "rollbackCommit": "af88188fdd864a28f597784b240191c2f69c878d"
+}

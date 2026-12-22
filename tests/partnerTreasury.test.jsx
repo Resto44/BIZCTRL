@@ -44,9 +44,9 @@ beforeEach(()=>{
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();client.clear();});
 const mount=async()=>{
- await act(async()=>root.render(<QueryClientProvider client={client}><PartnerPortal/></QueryClientProvider>));
+ await act(async()=>root.render(<QueryClientProvider client={client}><React.Suspense fallback={<p role="status">Loading wallet</p>}><PartnerPortal/></React.Suspense></QueryClientProvider>));
  for(let i=0;i<10;i++){
-  await act(async()=>{await new Promise(r=>setTimeout(r,10));});
+  await act(async()=>{await new Promise(r=>setTimeout(r,10));await vi.dynamicImportSettled();});
   if(host.textContent.includes('100.00')||host.textContent.includes('۱۰۰'))break;
  }
 };
@@ -88,7 +88,7 @@ describe('personal Banking Wallet replaces old partner loan portal',()=>{
  });
  it('keeps the wallet usable when category data is null',async()=>{
   state.lang='en';await mount();
-  for(let i=0;i<10;i++)await act(async()=>{await new Promise(r=>setTimeout(r,10));});
+  for(let i=0;i<10;i++)await act(async()=>{await new Promise(r=>setTimeout(r,10));await vi.dynamicImportSettled();});
   expect(host.textContent).toContain('Personal categories');
   expect(host.textContent).toContain('Unable to load or save');
   expect(host.textContent).toContain('Available Wallet Balance');

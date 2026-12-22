@@ -14,7 +14,10 @@ import {
   Eye, EyeOff, Loader2, ArrowLeft, ShieldCheck, LogIn, Wallet
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { withStartupDeadline } from '@/lib/startupReadDeadline';
 import { safeInternalReturnTo } from '@/lib/publicPlanCheckout';
+
+const LoginInstallBanner = React.lazy(() => import('@/components/pwa/PWAInstallBanner'));
 
 const ROLE_CONFIG = [
   {
@@ -73,7 +76,8 @@ export default function ERPLogin() {
   const navigate = useNavigate();
   const {lang}=useLanguage(); const partnerLabels=peopleText(lang);
   const [searchParams] = useSearchParams();
-  const postAuthenticationDestination = safeInternalReturnTo(searchParams.get('returnTo') || searchParams.get('next'), '');
+  const requestedPath = safeInternalReturnTo(searchParams.get('returnTo') || searchParams.get('next'), '');
+  const postAuthenticationDestination = /^\/(erp-login|auth)(?:[/?#]|$)/i.test(requestedPath) ? '' : requestedPath;
   const ownerRegistrationPath = `/erp-register?owner=1${postAuthenticationDestination ? `&returnTo=${encodeURIComponent(postAuthenticationDestination)}` : ''}`;
   const [selectedRole, setSelectedRole] = useState(null);
   const [email, setEmail] = useState('');
@@ -93,23 +97,33 @@ export default function ERPLogin() {
     }
   }, []);
 
-  // Redirect if already authenticated
+  const generation = React.useRef(0);
+  const [retry, setRetry] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  // A late restore must never override a newer sign-in or route change.
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        try {
-          const { data: context, error } = await supabase.rpc('erp_get_session_context');
-          if (!error && context?.role) {
-            const home = context.home_path || ROLE_HOME[context.role] || '/owner-command-center';
-            navigate(postAuthenticationDestination || home, { replace: true });
-          } else {
-            const {data:partners}=await supabase.rpc('erp_partner_portal_accounts');
-            if(partners?.length) navigate('/wallet-portal',{replace:true});
-          }
-        } catch {}
+    const request = ++generation.current;
+    const current = () => request === generation.current;
+    async function restore() {
+      const { data, error } = await withStartupDeadline(supabase.auth.getSession());
+      if (error) throw error;
+      if (!current() || !data?.session) return;
+      const { data: context, error: failure } = await withStartupDeadline(supabase.rpc('erp_get_session_context'));
+      if (!current()) return;
+      if (failure && failure.code !== '42501') throw failure;
+      if (context?.id && context.id !== data.session.user?.id) throw new Error('ERP_IDENTITY_CHANGED');
+      if (!failure && context?.role) {
+        const home = context.home_path || ROLE_HOME[context.role] || '/owner-command-center';
+        navigate(postAuthenticationDestination || home, { replace: true });
+        return;
       }
-    });
-  }, [navigate, postAuthenticationDestination]);
+      const partners = await withStartupDeadline(supabase.rpc('erp_partner_portal_accounts'));
+      if (partners.error) throw partners.error;
+      if (current() && partners.data?.length) navigate('/wallet-portal', {replace:true});
+    }
+    restore().catch(() => { if (current()) setUnavailable(true); });
+    return () => { generation.current += 1; };
+  }, [navigate, postAuthenticationDestination, retry]);
 
   const handleRoleSelect = (roleConfig) => {
     setLoginError('');
@@ -119,6 +133,9 @@ export default function ERPLogin() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    const request = ++generation.current;
+    setUnavailable(false);
     setLoginError('');
     if (!email || !password) {
       reportLoginError('Please enter your email and password');
@@ -126,7 +143,8 @@ export default function ERPLogin() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await withStartupDeadline(supabase.auth.signInWithPassword({ email, password }), 15000);
+      if (request !== generation.current) return;
       if (error) {
         reportLoginError(error.message);
         setLoading(false);
@@ -136,36 +154,46 @@ export default function ERPLogin() {
       // Resolve the complete role, store, branch, status and effective permissions
       // from one canonical database function. Profiles and user metadata are not
       // authorization sources.
-      const { data: context, error: contextError } = await supabase.rpc('erp_get_session_context');
+      const { data: context, error: contextError } = await withStartupDeadline(supabase.rpc('erp_get_session_context'));
+      if (request !== generation.current) return;
+      if (contextError && contextError.code !== '42501') {
+        setUnavailable(true);
+        return;
+      }
 
+      if (context?.id && context.id !== data.user.id) throw new Error('ERP_IDENTITY_CHANGED');
       if (contextError || !context) {
-        const {data:partners}=await supabase.rpc('erp_partner_portal_accounts');
+        const {data:partners,error:walletError}=await withStartupDeadline(supabase.rpc('erp_partner_portal_accounts'));
+        if (request !== generation.current) return;
+        if (walletError && walletError.code !== '42501') throw walletError;
         if(partners?.length){navigate('/wallet-portal',{replace:true});return;}
-        const { data: mem } = await supabase
+        const { data: mem, error: membershipError } = await withStartupDeadline(supabase
           .from('erp_memberships')
           .select('status, role')
           .eq('user_id', data.user.id)
-          .maybeSingle();
+          .maybeSingle());
+        if (request !== generation.current) return;
+        if (membershipError) throw membershipError;
 
         if (mem?.status === 'pending') {
           reportLoginError('Your registration is pending approval. Please wait for the Owner to approve your account.');
-          await supabase.auth.signOut();
+          await withStartupDeadline(supabase.auth.signOut());
           setLoading(false);
           return;
         }
         if (mem?.status === 'rejected') {
           reportLoginError('Your account registration was rejected. Please contact the Owner.');
-          await supabase.auth.signOut();
+          await withStartupDeadline(supabase.auth.signOut());
           setLoading(false);
           return;
         }
         if (mem?.status === 'suspended') {
           reportLoginError('Your account has been suspended. Please contact the Owner.');
-          await supabase.auth.signOut();
+          await withStartupDeadline(supabase.auth.signOut());
           setLoading(false);
           return;
         }
-        await supabase.auth.signOut();
+        await withStartupDeadline(supabase.auth.signOut());
         reportLoginError('This identity is not active yet. Open the secure invitation link issued by your organization owner.');
         setLoading(false);
         return;
@@ -174,14 +202,19 @@ export default function ERPLogin() {
       // Portal selection is a security boundary, including the Owner portal.
       if (!selectedRole || context.role !== selectedRole.role) {
         reportLoginError(`This account belongs to the ${context.role} portal. Please select the correct portal.`);
-        await supabase.auth.signOut();
+        await withStartupDeadline(supabase.auth.signOut());
         setLoading(false);
         return;
       }
       const home = context.home_path || ROLE_HOME[context.role] || '/owner-command-center';
       toast.success(`Welcome back, ${context.full_name || email}!`);
       navigate(postAuthenticationDestination || home, { replace: true });
-    } catch {
+    } catch (error) {
+      if (request !== generation.current) return;
+      if (error?.message === 'ERP_STARTUP_TIMEOUT' || navigator.onLine === false) {
+        setUnavailable(true);
+        return;
+      }
       reportLoginError('Login failed. Please try again.');
     } finally {
       setLoading(false);
@@ -223,6 +256,12 @@ export default function ERPLogin() {
           </p>
         </div>
 
+        {unavailable && <div role="alert" className="mb-4 rounded-xl border border-amber-400/50 p-4 text-white">
+          {lang === 'fa' ? 'بررسی نشست تکمیل نشد. اتصال را بررسی کنید.' : lang === 'ar' ? 'تعذر التحقق من الجلسة. تحقق من الاتصال.' : 'Session verification unavailable. Check your connection.'}
+          <button type="button" className="mx-3 min-h-11 underline" onClick={() => { setUnavailable(false); setRetry(n => n + 1); }}>
+            {lang === 'fa' ? 'تلاش دوباره' : lang === 'ar' ? 'إعادة المحاولة' : 'Try Again'}
+          </button>
+        </div>}
         {step === 'role' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button type="button" className="group flex min-h-24 min-w-0 items-start gap-3 rounded-2xl border border-blue-400/60 bg-gradient-to-r from-blue-600/25 to-indigo-700/20 p-4 text-start text-blue-100 transition-colors hover:bg-blue-500/30" onClick={()=>navigate('/wallet-portal')}>
@@ -250,6 +289,8 @@ export default function ERPLogin() {
                 </button>
               );
             })}
+            {/* Never cover a role or a credential input with an install prompt. */}
+            <React.Suspense fallback={null}><LoginInstallBanner inline /></React.Suspense>
           </div>
         ) : (
           <div className={`bg-white/5 border ${roleConfig?.border} rounded-2xl p-6`}>
@@ -331,6 +372,7 @@ export default function ERPLogin() {
 
         {step === 'credentials' && (
           <button
+            disabled={loading}
             onClick={() => { setLoginError(''); setStep('role'); setSelectedRole(null); setEmail(''); setPassword(''); }}
             className="flex items-center gap-2 text-slate-500 hover:text-slate-300 text-sm mt-4 mx-auto transition-colors"
           >

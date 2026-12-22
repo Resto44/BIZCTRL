@@ -6,7 +6,7 @@ import {
   Warehouse, Zap, Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import PublicPricingCards from '@/components/marketing/PublicPricingCards';
+const PublicPricingCards = React.lazy(() => import('@/components/marketing/PublicPricingCards'));
 import LandingMarketingShowcase from '@/components/marketing/LandingMarketingShowcase';
 import SocialTutorialLinks from '@/components/marketing/SocialTutorialLinks';
 import { useLanguage } from '@/lib/LanguageContext';
@@ -203,7 +203,7 @@ export default function LandingPage() {
           <p>{catalogCopy[catalogStatus]}</p>
           {catalogStatus !== 'loading' && <Button onClick={retryCatalog} className="mt-4">{lang === 'fa' ? 'تلاش دوباره' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</Button>}
         </div>}
-        {catalogPlans.length > 0 && <PublicPricingCards plans={catalogPlans} compact onStartFree={beginPlanCheckout} onContactSales={contactSales} busyPlanId={checkoutPlanId} disabled={isLoadingAuth} enterpriseContactMode />}
+        {catalogPlans.length > 0 && <React.Suspense fallback={<p role="status">{catalogCopy.loading}</p>}><PublicPricingCards plans={catalogPlans} compact onStartFree={beginPlanCheckout} onContactSales={contactSales} busyPlanId={checkoutPlanId} disabled={isLoadingAuth} enterpriseContactMode /></React.Suspense>}
         {checkoutNotice && <p role="status" className="mx-auto mt-6 max-w-3xl rounded-2xl border border-cyan-400/25 bg-cyan-400/10 px-5 py-4 text-center text-sm leading-6 text-cyan-50">{checkoutNotice}</p>}
 
       </ContentSection>

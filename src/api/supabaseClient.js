@@ -1,3 +1,4 @@
+import { RESTAURANT_FIELDS } from '@/lib/restaurantFields';
 /**
  * Supabase client + Base44-compatible entity/auth wrapper.
  * Uses the SDK query interface; unavailable initialization fails closed.
@@ -119,10 +120,13 @@ function mapCategoryPayload(record) {
 }
 
 function createEntity(tableName) {
+  const readRows = () => tableName === 'restaurants'
+    ? supabase.from(tableName).select(RESTAURANT_FIELDS)
+    : supabase.from(tableName).select('*');
   return {
     async list(sortParam = '-created_date', limit = 100) {
       const { column, ascending } = parseSortParam(sortParam);
-      const { data, error } = await supabase.from(tableName).select('*').order(column, { ascending }).limit(limit);
+      const { data, error } = await readRows().order(column, { ascending }).limit(limit);
       if (error) { console.warn(`[entity:${tableName}] list error:`, error.message); return []; }
       const _listData = data || [];
       return tableName === 'categories' ? normalizeCategoryRows(_listData) : _listData;
@@ -130,7 +134,7 @@ function createEntity(tableName) {
 
     async filter(filterObj = {}, sortParam = '-created_date', limit = 100) {
       const { column, ascending } = parseSortParam(sortParam);
-      let q = supabase.from(tableName).select('*');
+      let q = readRows();
       q = applyFilter(q, filterObj);
       q = q.order(column, { ascending }).limit(limit);
       const { data, error } = await q;
@@ -140,7 +144,7 @@ function createEntity(tableName) {
     },
 
     async get(id) {
-      const { data, error } = await supabase.from(tableName).select('*').eq('id', id).single();
+      const { data, error } = await readRows().eq('id', id).single();
       if (error) throw error;
       return data;
     },
@@ -184,7 +188,10 @@ function createEntity(tableName) {
           payload[col] = null;
         }
       });
-      const { data, error } = await supabase.from(tableName).insert(payload).select().single();
+      const request = supabase.from(tableName).insert(payload);
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS).single()
+        : await request.select().single();
       if (error) {
         console.error(`[entity:${tableName}] INSERT ERROR:`, error.code, error.message, error.details, error.hint);
         throw error;
@@ -196,7 +203,7 @@ function createEntity(tableName) {
       const email = await getCurrentUserEmail();
       const now = new Date().toISOString();
       const GENERATED_COLS = ['total'];
-      const { data, error } = await supabase.from(tableName).insert(
+      const request = supabase.from(tableName).insert(
         records.map(r => {
           const safe = Object.fromEntries(Object.entries(r).filter(([k]) => !GENERATED_COLS.includes(k)));
           const payload = { ...safe };
@@ -207,7 +214,10 @@ function createEntity(tableName) {
           }
           return payload;
         })
-      ).select();
+      );
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS)
+        : await request.select();
       if (error) throw error;
       return data || [];
     },
@@ -227,7 +237,10 @@ function createEntity(tableName) {
       const updatePayload = { ...safe };
       // All tables have updated_date column
       updatePayload.updated_date = new Date().toISOString();
-      const { data, error } = await supabase.from(tableName).update(updatePayload).eq('id', id).select().single();
+      const request = supabase.from(tableName).update(updatePayload).eq('id', id);
+      const { data, error } = tableName === 'restaurants'
+        ? await request.select(RESTAURANT_FIELDS).single()
+        : await request.select().single();
       if (error) throw error;
       return data;
     },
@@ -270,6 +283,10 @@ function createEntity(tableName) {
 const auth = {
   async me() {
     try {
+      // Missing local credentials can rule out a session, never grant one.
+      const restored = await supabase.auth.getSession();
+      if (restored.error) throw restored.error;
+      if (!restored.data.session) return null;
       // These independent server checks used to run in sequence, making every
       // portal entry wait for two full network round trips. Run them together.
       // A session is accepted ONLY when both a verified auth user and the
@@ -279,13 +296,18 @@ const auth = {
         supabase.rpc('erp_get_session_context'),
       ]);
       const { data: { user } = {}, error } = verifiedUserResult || {};
+      if (error && error.name !== 'AuthSessionMissingError' && ![401, 403].includes(error.status)) throw error;
       if (error || !user) return null;
       // The DB membership remains the sole authority for role, tenant, branch,
       // account status and effective permissions. No client-side role fallback.
       const { data: sessionContext, error: contextError } = contextResult || {};
       if (contextError || !sessionContext) {
-        if (contextError) console.warn('[auth.me] ERP session rejected:', contextError.message);
+        if (contextError && ![401, 403].includes(contextResult.status)) throw contextError;
         return null;
+      }
+      // The session can change in a different tab between the two reads.
+      if (sessionContext.id !== user.id || user.id !== restored.data.session.user?.id) {
+        throw new Error('ERP_IDENTITY_CHANGED');
       }
       return {
         id: user.id,
@@ -295,8 +317,8 @@ const auth = {
         created_at: user.created_at,
       };
     } catch (e) {
-      console.warn('[auth.me] error:', e.message);
-      return null;
+      // Transport failures must reach the retry screen without exposing SDK details.
+      throw new Error('ERP_VERIFICATION_UNAVAILABLE');
     }
   },
 

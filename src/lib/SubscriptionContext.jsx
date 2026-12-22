@@ -34,6 +34,12 @@ function normalizeError(error) {
 export function SubscriptionProvider({ children }) {
   const { user, isLoadingAuth } = useAuth();
   const { activeRestaurant, loadingRestaurants } = useTenant();
+  // A late response for a previous tenant must never authorize the new one.
+  return <ScopedSubscription key={JSON.stringify([user?.id, activeRestaurant?.id])}
+    {...{ user, isLoadingAuth, activeRestaurant, loadingRestaurants }}>{children}</ScopedSubscription>;
+}
+
+function ScopedSubscription({ children, user, isLoadingAuth, activeRestaurant, loadingRestaurants }) {
   // Authorization is enforced by the server subscription snapshot RPC. It
   // does not need to wait for the unrelated UI-facing portal identity lookup.
   // Both requests can now run once the membership-backed tenant is resolved.
@@ -75,7 +81,7 @@ export function SubscriptionProvider({ children }) {
           .eq('is_active', true)
           .eq('is_public', true)
           .order('sort_order')).catch(error => ({ data: [], error }));
-      const snapshotResult = await withPortalReadDeadline(supabase.rpc('erp_subscription_snapshot'), 9000, 'ERP_SUBSCRIPTION_TIMEOUT');
+      const snapshotResult = await withPortalReadDeadline(supabase.rpc('erp_subscription_snapshot', { p_restaurant_id: activeRestaurant.id }), 9000, 'ERP_SUBSCRIPTION_TIMEOUT');
 
       if (snapshotResult.error) throw snapshotResult.error;
 

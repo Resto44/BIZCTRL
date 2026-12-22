@@ -3,8 +3,8 @@ import React from 'react';
 import {act, create} from 'react-test-renderer';
 import {MemoryRouter,Routes,Route} from 'react-router-dom';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-const mock = vi.hoisted(() => ({signIn:vi.fn(),signOut:vi.fn(),rpc:vi.fn()}));
-vi.mock('@/api/supabaseClient',()=>({supabase:{auth:{getSession:async()=>({data:{session:null}}),signInWithPassword:mock.signIn,signOut:mock.signOut},rpc:mock.rpc}}));
+const mock = vi.hoisted(() => ({restore:vi.fn(),signIn:vi.fn(),signOut:vi.fn(),rpc:vi.fn()}));
+vi.mock('@/api/supabaseClient',()=>({supabase:{auth:{getSession:mock.restore,signInWithPassword:mock.signIn,signOut:mock.signOut},rpc:mock.rpc}}));
 vi.mock('@/lib/LanguageContext',()=>({useLanguage:()=>({lang:'en'})}));
 vi.mock('@/lib/RoleContext',()=>({ROLES:{OWNER:'owner',MANAGER:'manager',EMPLOYEE:'employee',DRIVER:'driver',SUPPLIER:'supplier'},ROLE_HOME:{employee:'/employee-dashboard'}}));
 vi.mock('@/components/help/HelpLink',()=>({default:()=>null}));
@@ -12,7 +12,7 @@ vi.mock('@/components/BrandLogo',()=>({default:()=>null}));
 vi.mock('sonner',()=>({toast:{error:vi.fn(),success:vi.fn()}}));
 import ERPLogin from '@/pages/ERPLogin';
 let tree;
-beforeEach(()=>{vi.clearAllMocks();mock.signOut.mockResolvedValue({});});
+beforeEach(()=>{vi.clearAllMocks();mock.restore.mockResolvedValue({data:{session:null}});mock.signOut.mockResolvedValue({});});
 afterEach(()=>{if(tree)act(()=>tree.unmount());});
 async function mount(){
  await act(async()=>{tree=create(<MemoryRouter initialEntries={['/erp-login?role=manager']}><ERPLogin/></MemoryRouter>);});
@@ -51,5 +51,40 @@ describe('persistent portal sign-in feedback',()=>{
   expect(tree.root.findByProps({role:'alert'}).children.join('')).toContain('employee portal');
   act(()=>tree.root.findAllByType('button').find(b=>JSON.stringify(b.children.map(c=>typeof c==='string'?c:'' )).includes('Back to portal selection')).props.onClick());
   expect(tree.root.findAllByProps({role:'alert'})).toHaveLength(0);
+ });
+});
+
+describe('session verification recovery', () => {
+ it('keeps the form available and lets a delayed restore retry without signing out', async () => {
+  vi.useFakeTimers();
+  try {
+   mock.restore.mockReturnValueOnce(new Promise(() => {}));
+   await mount();
+   expect(tree.root.findByType('form')).toBeTruthy();
+   await act(async()=>vi.advanceTimersByTimeAsync(9001));
+   const retry=tree.root.findAllByType('button').find(b=>b.children.includes('Try Again'));
+   await act(async()=>retry.props.onClick());
+   expect(mock.restore).toHaveBeenCalledTimes(2);
+   expect(mock.signOut).not.toHaveBeenCalled();
+   expect(tree.root.findAllByProps({role:'alert'})).toHaveLength(0);
+  } finally {vi.useRealTimers();}
+ });
+ it('does not infer disabled membership from an RPC transport failure',async()=>{
+  mock.signIn.mockResolvedValue({data:{user:{id:'manager'}},error:null});
+  mock.rpc.mockResolvedValue({data:null,error:{message:'fetch failed',code:''}});
+  await mount();await submit();
+  expect(mock.signOut).not.toHaveBeenCalled();
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+  expect(tree.root.findByProps({role:'alert'})).toBeTruthy();
+  expect(tree.root.findAllByType('button').some(b=>b.children.includes('Try Again'))).toBe(true);
+ });
+ it('ignores a session restored after an explicit sign-in attempt',async()=>{
+  let finish;
+  mock.restore.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+  mock.signIn.mockResolvedValue({error:{message:'Invalid login credentials'}});
+  await mount();await submit();
+  await act(async()=>finish({data:{session:{user:{id:'old'}}}}));
+  expect(mock.rpc).not.toHaveBeenCalled();
+  expect(mock.signOut).not.toHaveBeenCalled();
  });
 });

@@ -531,6 +531,7 @@ function LegacyInvitationRedirect() {
 // is normalized. Only the server-authorized Platform Owner session is moved to
 // the password-setup route; ordinary users remain on their own recovery flow.
 function PlatformOwnerRecoveryCallbackRouter() {
+  const platformUser = React.useRef(/** @type {string|null|undefined} */ (undefined));
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -558,14 +559,26 @@ function PlatformOwnerRecoveryCallbackRouter() {
     }
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') void routeAuthorizedOwnerRecovery(session);
+      // The platform route has no ERP provider. Drop its private queries on
+      // logout or account switch, including changes made in another tab.
+      const id = session?.user?.id || null;
+      const switched = platformUser.current !== undefined && platformUser.current !== id;
+      platformUser.current = id;
+      if (event === 'SIGNED_OUT' || switched) {
+        queryClientInstance.removeQueries({ queryKey: ['platform-owner'] });
+        if (/^\/platform-owner(?:\/|$)/.test(location.pathname) &&
+            !/^\/platform-owner\/(login|recover|new-owner-setup)(?:\/|$)/.test(location.pathname)) {
+          navigate('/platform-owner/login', { replace: true });
+        }
+      }
+      if (event === 'PASSWORD_RECOVERY') setTimeout(() => { if (!cancelled) void routeAuthorizedOwnerRecovery(session); }, 0);
     });
 
     return () => {
       cancelled = true;
       listener.subscription.unsubscribe();
     };
-  }, [location.hash, location.search, navigate]);
+  }, [location.hash, location.search, location.pathname, navigate]);
 
   return null;
 }
@@ -590,7 +603,9 @@ function RootEntryRoute() {
         return;
       }
       try {
-        const { data: sessionData } = await withStartupDeadline(supabase.auth.getSession(), 9000, 'ROOT_GET_SESSION_TIMEOUT');
+        const { data: sessionData, error: sessionError } = await withStartupDeadline(supabase.auth.getSession(), 9000, 'ROOT_GET_SESSION_TIMEOUT');
+        if (cancelled) return;
+        if (sessionError) throw sessionError;
         const session = sessionData?.session;
         if (!session?.access_token || !session?.user?.id) {
           if (!cancelled) setDecision('public');
@@ -600,6 +615,7 @@ function RootEntryRoute() {
         // A persisted browser session never selects a destination by itself. Auth
         // verifies the token first, then the server resolves the owner record.
         const { data: userData, error: userError } = await withStartupDeadline(supabase.auth.getUser(session.access_token), 9000, 'ROOT_VERIFY_USER_TIMEOUT');
+        if (cancelled) return;
         if (userError) throw userError;
         if (userData?.user?.id !== session.user.id) {
           await supabase.auth.signOut({ scope: 'local' });
@@ -620,12 +636,14 @@ function RootEntryRoute() {
 
         // Preserve Platform Owner's priority, including MFA. The check is
         // authoritative and never inferred from client metadata or ERP role.
+        if (cancelled) return;
         if (!snapshotError && snapshot?.authenticated && snapshot.authorized) {
           navigate(snapshot.mfa_required && !snapshot.mfa_verified ? '/platform-owner/login' : '/platform-owner', { replace: true });
           return;
         }
 
         const { data: erpContext, error: erpError } = await erpContextLookup;
+        if (cancelled) return;
         const erpHome = !erpError ? verifiedERPRootHome(erpContext, ROLE_HOME) : null;
         if (erpHome) {
           navigate(erpHome, { replace: true });
@@ -658,7 +676,8 @@ function RootEntryRoute() {
   if (decision === 'authorization-error') {
     return <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-slate-100"><section className="max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center"><h1 className="text-xl font-bold">Authorization check unavailable</h1><p className="mt-3 text-sm leading-6 text-slate-300">Your active session could not be validated for routing. No access has been granted or removed. Retry the server authorization check.</p><button type="button" className="mt-5 min-h-11 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950" onClick={() => setAttempt((value) => value + 1)}>Retry authorization check</button><p className="mt-4 text-xs text-slate-400">ERP users can open the secure login directly, without changing or resetting their account.</p><a href="/erp-login" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">Open ERP login / ورود به ERP</a></section></main>;
   }
-  return <LandingPage />;
+  // Pricing needs the ERP identity only once the public page is selected.
+  return <AuthProvider><LandingPage /></AuthProvider>;
 }
 
 // ── Authenticated app shell ───────────────────────────────────────────────────
@@ -729,25 +748,19 @@ const AuthenticatedApp = () => {
   );
 };
 
-// Install guidance only on entry pages. Mount after initial React routing, not
-// inside preboot HTML, so it never interrupts the branded startup screen.
-const PublicPWAInstallBanner = lazy(() => import('@/components/pwa/PWAInstallBanner'));
-function PublicInstallEntry() {
-  const { pathname } = useLocation();
-  // The home route resolves authentication first; showing the popup there would
-  // cover the branded startup during slow session checks. PublicLayout owns the
-  // landing-page popup once marketing is actually rendered.
-  if (pathname !== '/erp-login') return null;
-  return <Suspense fallback={null}><PublicPWAInstallBanner autoOpen /></Suspense>;
-}
-
 // ── Root app ──────────────────────────────────────────────────────────────────
 // Customer Portal authenticates against its own verified customer invite.
 // Running the ERP AuthProvider here triggers an unrelated ERP user lookup
-// (and can clear the customer's shared query cache). Other paths retain the
+// (and can clear the customer's shared query cache). Protected paths retain the
 // original ERP provider and all existing role/tenant guards.
 function StandaloneCustomerAuthBoundary({ children }) {
   const { pathname } = useLocation();
+  // These exact public routes resolve their own sessions. A protected
+  // destination always mounts a fresh AuthProvider before rendering its guards.
+  const path = pathname.replace(/\/+$/, '');
+  // The platform console verifies its own session and MFA independently.
+  if (path === '/platform-owner' || path.startsWith('/platform-owner/')) return children;
+  if (pathname === '/' || ['/erp-login', '/wallet-portal', '/partner-portal'].includes(path)) return children;
   return pathname.replace(/\/+$/, '') === '/customer-portal'
     ? children
     : <AuthProvider>{children}</AuthProvider>;
@@ -803,7 +816,6 @@ function App() {
             </Routes>
             </Suspense>
             <Toaster />
-            <PublicInstallEntry />
           </StandaloneCustomerAuthBoundary>
         </Router>
       </LanguageProvider>

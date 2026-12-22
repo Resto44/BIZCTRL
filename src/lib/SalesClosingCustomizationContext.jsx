@@ -42,13 +42,16 @@ function useSalesClosingCustomizationValue() {
   const { selectedBranchId, selectedBranchKey, isAllBranches } = useBranchScope();
   const { role, can } = useRole();
   const restaurantId = activeRestaurant?.id || null;
+  // Supplier and driver dashboards have separate statement APIs. Staff
+  // cannot ask for accounting sources until their assigned branch resolves.
+  const closingRole = ['owner', 'manager', 'employee'].includes(role);
   const configKey = useMemo(() => ['sales-closing-config', restaurantId], [restaurantId]);
   const fieldsKey = useMemo(() => ['sales-closing-fields', restaurantId], [restaurantId]);
   const paymentMethodsKey = useMemo(() => ['sales-closing-payment-methods', restaurantId], [restaurantId]);
 
   const configQuery = useQuery({
     queryKey: configKey,
-    enabled: Boolean(restaurantId),
+    enabled: Boolean(closingRole && restaurantId),
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -63,7 +66,7 @@ function useSalesClosingCustomizationValue() {
 
   const fieldsQuery = useQuery({
     queryKey: fieldsKey,
-    enabled: Boolean(restaurantId),
+    enabled: Boolean(closingRole && restaurantId),
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -85,7 +88,7 @@ function useSalesClosingCustomizationValue() {
   const sourcePatchesRef = useRef(new Map());
   const sourceQuery = useQuery({
     queryKey: sourceQueryKey,
-    enabled: Boolean(restaurantId && (isAllBranches || selectedBranchId)),
+    enabled: Boolean(closingRole && restaurantId && (isAllBranches ? role === 'owner' : selectedBranchId)),
     staleTime: 30_000,
     queryFn: async () => {
       // There is intentionally no restaurant-wide source read followed by a
@@ -115,7 +118,7 @@ function useSalesClosingCustomizationValue() {
 
   const paymentMethodsQuery = useQuery({
     queryKey: paymentMethodsKey,
-    enabled: Boolean(restaurantId),
+    enabled: Boolean(closingRole && restaurantId),
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase

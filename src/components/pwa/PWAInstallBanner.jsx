@@ -18,7 +18,7 @@ const TEXT = {
   fa: { title: 'نصب BizCTRL', sub: 'مستقیم از صفحۀ اصلی موبایل وارد شوید', action: 'نصب', guide: 'روش نصب', close: 'بعداً' },
 };
 
-export default function PWAInstallBanner({ autoOpen = false }) {
+export default function PWAInstallBanner({ autoOpen = false, inline = false }) {
   const install = usePWAInstall();
   const { lang = 'en' } = useLanguage();
   const [showModal, setShowModal] = useState(false);
@@ -26,11 +26,11 @@ export default function PWAInstallBanner({ autoOpen = false }) {
   const t = TEXT[lang] || TEXT.en;
 
   useEffect(() => {
-    if (!autoOpen || !install.canInstall || seen || install.isInstalled) return;
+    if (inline || !autoOpen || !install.canInstall || seen || install.isInstalled) return;
     markSeen();
     setSeen(true);
     setShowModal(true);
-  }, [autoOpen, install.canInstall, install.isInstalled, seen]);
+  }, [inline, autoOpen, install.canInstall, install.isInstalled, seen]);
 
   const close = () => {
     setShowModal(false);
@@ -68,7 +68,9 @@ export default function PWAInstallBanner({ autoOpen = false }) {
 
   return (
     <aside aria-label={t.title} data-testid="pwa-install-invitation"
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-[70] mx-auto max-w-md rounded-2xl border border-cyan-300/40 bg-slate-950 p-3 text-white shadow-2xl">
+      className={inline
+        ? 'w-full min-w-0 rounded-2xl border border-cyan-300/40 bg-slate-950 p-3 text-white'
+        : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-[70] mx-auto max-w-md rounded-2xl border border-cyan-300/40 bg-slate-950 p-3 text-white shadow-2xl"}>
       <div className="flex items-center gap-3">
         <img src="/icons/bizctrl-icon-192-v3.png" width="42" height="42" alt="BizCTRL" className="h-11 w-11 rounded-xl object-contain" />
         <div className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import translations from './i18n';
-import { translateInterface } from './translateInterface';
+
 import useDocumentLocalization from './useDocumentLocalization';
 import {
   LANGUAGE_STORAGE_KEY,
@@ -13,6 +13,10 @@ import {
   normalizeLanguage,
   translateDataLabel,
 } from './localization';
+
+function basicTranslation(value, _language, values) {
+  return value == null ? value : interpolate(value, values);
+}
 
 const LanguageContext = createContext(undefined);
 const safeGet = (key, fallback) => {
@@ -57,12 +61,27 @@ export function LanguageProvider({ children }) {
     setLanguage(normalizeLanguage(nextLanguage));
   }, []);
 
+  // Render the built-in translations immediately. The large supplementary
+  // phrase dictionaries are needed only for Arabic and Persian interfaces.
+  const [catalog, setCatalog] = useState(null);
+  useEffect(() => {
+    if (lang === 'en' || catalog) return;
+    let live = true;
+    const load = () => import('./translateInterface').then(module => {
+      if (live) setCatalog(module);
+    }).catch(() => { /* Keep the built-in translations usable offline. */ });
+    load();
+    window.addEventListener('online', load);
+    return () => { live = false; window.removeEventListener('online', load); };
+  }, [lang, catalog]);
+  const translateInterface = catalog?.translateInterface ?? basicTranslation;
+
   const t = useCallback((key, values) => {
     const message = translateInterface(translations[lang]?.[key] ?? translations.en?.[key] ?? key, lang);
     return interpolate(message, values);
-  }, [lang]);
+  }, [lang, translateInterface]);
 
-  const translateLiteral = useCallback((value, values) => translateInterface(value, lang, values), [lang]);
+  const translateLiteral = useCallback((value, values) => translateInterface(value, lang, values), [lang, translateInterface]);
 
   const translateLabel = useCallback((value, fallback) => translateDataLabel(value, t, fallback), [t]);
   const formatNumber = useCallback((value, options = {}) => {

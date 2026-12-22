@@ -1,3 +1,4 @@
+import { PUBLIC_PLAN_FIELDS } from '../src/lib/pricingCatalog.js';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
@@ -32,7 +33,7 @@ describe('BizCTRL launch pricing contract', () => {
     expect(landing).toContain('<PublicPricingCards');
     expect(landing).toContain('id="pricing"');
     expect(catalog).toContain('First month free (${days}-day trial)');
-    expect(catalog).toContain('paddle_price_id');
+    expect(PUBLIC_PLAN_FIELDS.split(', ')).toContain('paddle_price_id');
   });
 
   it('does not retain the legacy Vercel URL as a hardcoded production recovery origin', async () => {
