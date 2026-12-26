@@ -10,7 +10,7 @@ describe('unreconciled closing draft boundary', () => {
     const draftButton = source.slice(source.indexOf('<Button type="submit" data-closing-intent="draft"'), source.indexOf('<Save', source.indexOf('<Button type="submit" data-closing-intent="draft"')));
     expect(draftButton.match(/disabled=\{([^}]+)\}/)[1]).not.toContain('ledgerOverdrawn');
     expect(draftButton).toContain('!canSaveClosingDraft');
-    expect(source).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn}');
+    expect(source).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn || !countedShortageReady}');
   });
   it('only defers the specific overdrawn error for drafts, leaving permissions and finalization intact', () => {
     expect(migration).toContain("v_requested_state <> 'draft' OR SQLERRM <> 'SALES_CLOSING_CASH_LEDGER_OVERDRAWN'");

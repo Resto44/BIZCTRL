@@ -54,7 +54,7 @@ describe('Unified Sales Closing workflow contract', () => {
     expect(workspace).toContain('data-testid="closing-runtime-error-reference"');
     expect(workspace).toContain("ref={formRef} onSubmit={handleSubmit}");
     expect(workspace).toContain('formRef.current?.requestSubmit()');
-    expect(workspace).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn}');
+    expect(workspace).toContain('disabled={isSubmitting || !allValid || !cashContextReady || cashDifference === null || ledgerOverdrawn || !countedShortageReady}');
     expect(workspace).not.toContain('SheetContent side="bottom"');
     expect(workspace).toContain('data-testid="closing-sales-sources-explorer"');
     expect(workspace).toContain('aria-expanded={showFullDetails}');

@@ -14,7 +14,7 @@ export default function ClosingFinalReview({
   cashSales, networkSales, creditSales, otherSales, totalSales,
   openingCash, cashIn, cashOut, expectedCash, actualCash, difference,
   ledgerOverdrawn = false, cashContextReady = false, allValid = false,
-  onEditSales, onEditCash,
+  onEditSales, onEditCash, countedShortageContent,
 }) {
   const tr = COPY[lang] || COPY.en;
   const ledgerValid = cashContextReady && !ledgerOverdrawn && expectedCash !== null && difference !== null;
@@ -39,6 +39,7 @@ export default function ClosingFinalReview({
       <div className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-amber-600" /><h3 className="text-sm font-black text-slate-950">{tr.funding}</h3></div>
       <p className="mt-2 text-xs font-semibold text-slate-800">{ledgerValid ? (isShort ? tr.shortage : tr.clear) : tr.needsFunding}</p>
       <p className="mt-1 text-[11px] text-slate-600">{tr.noSales}</p>
+      {countedShortageContent && <div className="mt-3">{countedShortageContent}</div>}
       {!ledgerValid && <button type="button" onClick={onEditCash} className="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-bold text-blue-700">{tr.editCash}<ArrowRight className="h-4 w-4" /></button>}
     </section>
     <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm" data-testid="closing-finalization-checklist">
